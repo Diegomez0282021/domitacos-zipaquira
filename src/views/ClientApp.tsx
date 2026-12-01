@@ -426,7 +426,7 @@ function FlavorStrip() {
       <div className="flavor-strip__cards">
         <article className="flavor-card">
           <span className="flavor-card__prop flavor-card__prop--taco">
-            <img src="/icons/taco-app.svg" alt="" />
+            <img src="icons/taco-app.svg" alt="" />
           </span>
           <div>
             <strong>Masa nixtamalizada</strong>
@@ -541,7 +541,7 @@ function Hero({
           <div className="hero__frame" />
           <div className="hero__photo">
             <img
-              src="/images/pexels-8448332.jpg"
+              src="images/pexels-8448332.jpg"
               alt="Tacos de birria recién hechos con consomé"
             />
             <div className="hero__photo-shade" />
@@ -570,7 +570,7 @@ function Hero({
             </span>
           </div>
           <div className="floating-card floating-card--product">
-            <img src="/images/pexels-37331926.jpg" alt="" />
+            <img src="images/pexels-37331926.jpg" alt="" />
             <span className="floating-card__copy">
               <small>El más pedido</small>
               <strong>Taco al Pastor</strong>
@@ -758,7 +758,7 @@ function StorySection({
         </div>
         <div className="story__visual">
           <img
-            src="/images/pexels-37331926.jpg"
+            src="images/pexels-37331926.jpg"
             alt="Tacos al pastor servidos en una mesa mexicana"
             loading="lazy"
           />

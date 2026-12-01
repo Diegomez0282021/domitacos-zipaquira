@@ -1,18 +1,24 @@
 /* DomiTacos PWA service worker */
-const VERSION = "domitacos-v3";
+const VERSION = "domitacos-v4";
 const APP_CACHE = `${VERSION}-app`;
 const ASSET_CACHE = `${VERSION}-assets`;
 
+// Resuelve rutas relativas para funcionar tanto en Netlify (raíz) como en
+// GitHub Pages (subcarpeta del repositorio).
+const BASE = new URL("./", self.location.href).href;
+const INDEX_URL = new URL("index.html", BASE).href;
+const SW_PATH = new URL("sw.js", BASE).pathname;
+
 const CORE_ASSETS = [
-  "/",
-  "/index.html",
-  "/manifest.webmanifest",
-  "/favicon.svg",
-  "/icons/taco-app.svg",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/apple-touch-icon.png",
-];
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "favicon.svg",
+  "icons/taco-app.svg",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/apple-touch-icon.png",
+].map((path) => new URL(path, BASE).href);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -43,12 +49,12 @@ async function networkFirst(request) {
     const response = await fetch(request);
     if (response && response.ok) {
       const cache = await caches.open(APP_CACHE);
-      cache.put("/index.html", response.clone());
+      cache.put(INDEX_URL, response.clone());
     }
     return response;
   } catch {
     const cached = await caches.match(request);
-    return cached || (await caches.match("/index.html"));
+    return cached || (await caches.match(INDEX_URL));
   }
 }
 
@@ -61,7 +67,7 @@ async function staleWhileRevalidate(request) {
       return response;
     })
     .catch(() => null);
-  return cached || network || (await caches.match("/index.html"));
+  return cached || network || (await caches.match(INDEX_URL));
 }
 
 self.addEventListener("fetch", (event) => {
@@ -70,7 +76,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/sw.js") return;
+  if (url.pathname === SW_PATH) return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request));

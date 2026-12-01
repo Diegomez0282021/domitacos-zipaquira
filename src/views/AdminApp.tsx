@@ -2121,16 +2121,16 @@ function OrderDetailDrawer({
 }
 
 const imageOptions = [
-  "/images/pexels-37331926.jpg",
-  "/images/pexels-8448332.jpg",
-  "/images/pexels-14179985.jpg",
-  "/images/pexels-10296432.jpg",
-  "/images/pexels-30007063.jpg",
-  "/images/pexels-5458335.jpg",
-  "/images/pexels-39545213.jpg",
-  "/images/pexels-28525164.jpg",
-  "/images/pexels-34566510.jpg",
-  "/images/nachos.jpg",
+  "images/pexels-37331926.jpg",
+  "images/pexels-8448332.jpg",
+  "images/pexels-14179985.jpg",
+  "images/pexels-10296432.jpg",
+  "images/pexels-30007063.jpg",
+  "images/pexels-5458335.jpg",
+  "images/pexels-39545213.jpg",
+  "images/pexels-28525164.jpg",
+  "images/pexels-34566510.jpg",
+  "images/nachos.jpg",
 ];
 
 function emptyProduct(): Product {

@@ -94,7 +94,7 @@ export default function InstallApp() {
         aria-label="Instalar DomiTacos como aplicación"
       >
         <span className="install-fab__taco" aria-hidden="true">
-          <img src="/icons/taco-app.svg" alt="" />
+          <img src="icons/taco-app.svg" alt="" />
         </span>
         <span className="install-fab__copy">
           <strong>Instalar app</strong>
@@ -121,7 +121,7 @@ export default function InstallApp() {
         </button>
         <div className="install-modal__hero">
           <span className={`install-modal__taco ${isIOS ? "is-ios" : ""}`} aria-hidden="true">
-            <img src="/icons/taco-app.svg" alt="" />
+            <img src="icons/taco-app.svg" alt="" />
             <span className="install-modal__spark install-modal__spark--one" />
             <span className="install-modal__spark install-modal__spark--two" />
           </span>
@@ -148,7 +148,7 @@ export default function InstallApp() {
               pantalla de inicio o escritorio.
             </p>
             <button type="button" className="btn btn--primary btn--lg btn--full" onClick={install}>
-              <img src="/icons/taco-app.svg" alt="" className="install-action__icon" />
+              <img src="icons/taco-app.svg" alt="" className="install-action__icon" />
               Instalar ahora
               <ArrowRight size={17} />
             </button>
