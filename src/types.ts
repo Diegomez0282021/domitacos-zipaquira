@@ -1,0 +1,129 @@
+export type Role = "client" | "admin" | "kitchen" | "mesero" | "delivery" | "superadmin";
+
+export type Theme = "light" | "dark";
+
+export type Category = "Tacos" | "Especiales" | "Para compartir" | "Bebidas";
+
+export type ServiceType = "delivery" | "dine_in";
+
+export type TableZone = "Salón" | "Terraza" | "Barra";
+
+export interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: Category;
+  image: string;
+  badge?: string;
+  spicy: 0 | 1 | 2 | 3;
+  available: boolean;
+  popular: boolean;
+  prepTime: string;
+}
+
+export interface CartLine {
+  productId: string;
+  quantity: number;
+  notes: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  notes: string;
+  image: string;
+}
+
+export type OrderStatus =
+  | "pending"
+  /** Estado legado: la cocina actual solo usa pendiente y listo. */
+  | "preparing"
+  | "ready"
+  | "picked_up"
+  | "on_the_way"
+  | "delivered";
+
+export type PaymentMethod = "cash" | "card";
+
+export interface Order {
+  id: string;
+  code: string;
+  createdAt: number;
+  updatedAt: number;
+  status: OrderStatus;
+  serviceType: ServiceType;
+  tableNumber?: number;
+  tableZone?: TableZone;
+  customerName: string;
+  phone: string;
+  address: string;
+  addressNotes: string;
+  paymentMethod: PaymentMethod;
+  items: OrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  etaMinutes: number;
+  courier?: string;
+  /** Mesero que tomó y sirve la comanda (solo servicio en mesa). */
+  waiter?: string;
+  /** Momento en que el mesero confirmó que la mesa quedó libre. */
+  tableReleasedAt?: number;
+  /** Momento en que se cobró esta comanda. */
+  paidAt?: number;
+}
+
+export interface TableOrderLineInput {
+  productId: string;
+  quantity: number;
+  notes?: string;
+}
+
+export interface TableOrderInput {
+  tableNumber: number;
+  customerName: string;
+  phone?: string;
+  paymentMethod: PaymentMethod;
+  waiter: string;
+  items: TableOrderLineInput[];
+}
+
+export interface CustomerDetails {
+  name: string;
+  phone: string;
+  serviceType: ServiceType;
+  tableNumber?: number;
+  tableZone?: TableZone;
+  address: string;
+  addressNotes: string;
+}
+
+export type StaffRole = "Administradora" | "Taquero" | "Domiciliario" | "Cocina" | "Mesero";
+export type StaffStatus = "active" | "break" | "off";
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: StaffRole;
+  phone: string;
+  shift: string;
+  status: StaffStatus;
+  deliveries: number;
+  rating?: number;
+}
+
+export interface AppState {
+  products: Product[];
+  orders: Order[];
+  cart: CartLine[];
+  customer: CustomerDetails;
+  activeOrderId: string | null;
+  role: Role;
+  theme: Theme;
+  staff: StaffMember[];
+}
+
+export type AdminView = "overview" | "orders" | "tables" | "products" | "team" | "reports";

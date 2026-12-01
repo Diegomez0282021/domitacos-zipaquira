@@ -1,0 +1,298 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1240" viewBox="0 0 1900 1240">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57534E"/>
+    </marker>
+    <marker id="arrowOpen" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M1,1 L13,7 L1,13" fill="none" stroke="#57534E" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect width="1900" height="1240" fill="#FFFBF5"/>
+
+  <g>
+    <path d="M240,359 L330,372.9" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="159.8" y="405.6" width="170.4" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="245" y="416.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">productos y cantidades</text><text x="245" y="431.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ resumen, envío y total</text>
+  </g>
+
+  <g>
+    <path d="M762.5,175 L515,340" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="597.5" y="217.1" width="150.6" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="672.8" y="227.8" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">productos disponibles</text><text x="672.8" y="243.2" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">y precios</text>
+  </g>
+
+  <g>
+    <path d="M550,390 L700,390" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="556.3" y="363.3" width="137.4" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="625" y="374" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">carrito actualizado</text>
+  </g>
+
+  <g>
+    <path d="M440,440 L440,590" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="450.8" y="530.6" width="170.4" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="536" y="541.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">carrito confirmado, mesa</text><text x="536" y="556.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">o dirección y pago</text>
+  </g>
+
+  <g>
+    <path d="M550,640 L700,640" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="553" y="595.6" width="144" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="625" y="606.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">nuevo pedido:</text><text x="625" y="621.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">código, ítems, total</text>
+  </g>
+
+  <g>
+    <path d="M550,688.4 L735.5,770" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="610.6" y="726.5" width="124.2" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="672.7" y="737.2" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">datos del cliente</text>
+  </g>
+
+  <g>
+    <path d="M1192.9,395 L869,605" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="951.5" y="511.6" width="130.8" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1016.9" y="522.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">comandas ⇄ estado</text><text x="1016.9" y="537.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">(pendiente, listo)</text>
+  </g>
+
+  <g>
+    <path d="M1650,345 L1380,345" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="1443" y="298.6" width="144" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1515" y="309.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">comandas en pantalla</text><text x="1515" y="324.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ cambio de estado</text>
+  </g>
+
+  <g>
+    <path d="M930,631.2 L1160,613.5" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="980.3" y="633.9" width="137.4" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1049" y="644.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">listos para recoger</text><text x="1049" y="660" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ entregado</text>
+  </g>
+
+  <g>
+    <path d="M1650,605 L1380,605" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="1446.3" y="552.6" width="137.4" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1515" y="563.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">acepta y entrega</text><text x="1515" y="578.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ dirección y datos</text>
+  </g>
+
+  <g>
+    <path d="M894.6,770 L1160,653.4" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="1005" y="675.3" width="84.6" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1047.3" y="686" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">dirección y</text><text x="1047.3" y="701.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">teléfono</text>
+  </g>
+
+  <g>
+    <path d="M1380,650.2 L1650,761" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="1450" y="678.9" width="78" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1489" y="689.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">abrir ruta</text>
+  </g>
+
+  <g>
+    <path d="M768,605 L600,480 L160,480 L153.3,390" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="457" y="441.6" width="157.2" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="535.6" y="452.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">seguimiento del pedido</text><text x="535.6" y="467.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">y ETA</text>
+  </g>
+
+  <g>
+    <path d="M169.6,760 L418.2,190" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="205.8" y="500.6" width="124.2" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="267.9" y="511.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">producto, precio,</text><text x="267.9" y="526.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">disponibilidad</text>
+  </g>
+
+  <g>
+    <path d="M550,140 L700,140" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="553" y="109.3" width="144" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="625" y="120" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">catálogo actualizado</text>
+  </g>
+
+  <g>
+    <path d="M150,850 L150,1035 L1270,1035 L1270,985" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="547.4" y="994.6" width="190.2" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="642.5" y="1005.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">consultas ⇄ ventas, equipo,</text><text x="642.5" y="1020.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">reportes y CSV</text>
+  </g>
+
+  <g>
+    <path d="M869,675 L1192.9,885" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="992.9" y="749.3" width="144" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1064.9" y="760" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">historial de pedidos</text>
+  </g>
+
+  <g>
+    <path d="M930,935 L1160,935" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="989.5" y="906.3" width="111" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1045" y="917" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">equipo y turnos</text>
+  </g>
+
+  <g>
+    <path d="M1380,935 L1650,935" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       marker-end="url(#arrow)"/>
+    <rect x="1476" y="890.6" width="78" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1515" y="901.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">KPIs y</text><text x="1515" y="916.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">proyección</text>
+  </g>
+
+  <g>
+    <path d="M444.2,690 L476.7,1080" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="472.3" y="866.6" width="124.2" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="534.4" y="877.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">guarda y recupera</text><text x="534.4" y="892.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">el estado (JSON)</text>
+  </g>
+
+  <g>
+    <path d="M240,700 L240,700 L300,700 L300,640 L330,640" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="258.1" y="706.6" width="163.8" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="340" y="717.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">comanda de mesa</text><text x="340" y="732.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">y pago ⇄ código y total</text>
+  </g>
+
+  <g>
+    <path d="M60,665 L30,665 L30,1195 L1110,1195 L1160,1174.7" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="235.1" y="1162.6" width="163.8" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="317" y="1173.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">comandas listas</text><text x="317" y="1188.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ servir y liberar mesa</text>
+  </g>
+
+  <g>
+    <path d="M1380,1130 L1430,1130 L1430,700 L930,651.2" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+      marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+    <rect x="1383.5" y="710.6" width="130.8" height="36.7" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1448.9" y="721.2" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">comandas listas</text><text x="1448.9" y="736.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">⇄ servidas en mesa</text>
+  </g>
+
+  <g>
+    <rect x="60" y="300" width="180" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="150" y="345" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Cliente</text>
+  </g>
+
+  <g>
+    <rect x="60" y="760" width="180" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="150" y="805" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Administrador</text>
+  </g>
+
+  <g>
+    <rect x="60" y="620" width="180" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="150" y="665" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Mesero</text>
+  </g>
+
+  <g>
+    <rect x="1650" y="890" width="190" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="1745" y="935" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Superadministrador</text>
+  </g>
+
+  <g>
+    <rect x="1650" y="300" width="190" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="1745" y="345" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Taquero / Cocina</text>
+  </g>
+
+  <g>
+    <rect x="1650" y="560" width="190" height="90" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="1745" y="605" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Domiciliario</text>
+  </g>
+
+  <g>
+    <rect x="1650" y="760" width="190" height="80" fill="#FFEDD5"
+      stroke="#9A3412" stroke-width="1.7"/>
+    <text x="1745" y="800" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#292524">Google Maps</text>
+  </g>
+
+  <g>
+    <rect x="330" y="90" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="440" y="123.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">1.0</text><text x="440" y="140" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar catálogo</text><text x="440" y="156.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y menú</text>
+  </g>
+
+  <g>
+    <rect x="330" y="340" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="440" y="373.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">2.0</text><text x="440" y="390" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar carrito</text><text x="440" y="406.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y checkout</text>
+  </g>
+
+  <g>
+    <rect x="330" y="590" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="440" y="623.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">3.0</text><text x="440" y="640" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Registrar pedido</text><text x="440" y="656.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y pago</text>
+  </g>
+
+  <g>
+    <rect x="1160" y="295" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="1270" y="328.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">4.0</text><text x="1270" y="345" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Preparar pedido</text><text x="1270" y="361.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">(cocina)</text>
+  </g>
+
+  <g>
+    <rect x="1160" y="555" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="1270" y="588.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">5.0</text><text x="1270" y="605" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar entrega</text><text x="1270" y="621.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">a domicilio</text>
+  </g>
+
+  <g>
+    <rect x="1160" y="885" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="1270" y="918.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">6.0</text><text x="1270" y="935" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Administrar operación</text><text x="1270" y="951.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y reportes</text>
+  </g>
+
+  <g>
+    <rect x="1160" y="1080" width="220" height="100" rx="14" ry="14"
+      fill="#FFDDC2" stroke="#C2410C" stroke-width="1.8"/>
+    <text x="1270" y="1113.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">7.0</text><text x="1270" y="1130" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Servir mesa y</text><text x="1270" y="1146.6" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">liberar mesa</text>
+  </g>
+
+  <g>
+    <rect x="700" y="105" width="230" height="70" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="758" y1="105" x2="758" y2="175" stroke="#78716C" stroke-width="1.5"/>
+    <text x="729" y="140" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D1</text>
+    <text x="844" y="140" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Productos</text>
+  </g>
+
+  <g>
+    <rect x="700" y="355" width="230" height="70" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="758" y1="355" x2="758" y2="425" stroke="#78716C" stroke-width="1.5"/>
+    <text x="729" y="390" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D3</text>
+    <text x="844" y="390" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Carrito</text>
+  </g>
+
+  <g>
+    <rect x="700" y="605" width="230" height="70" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="758" y1="605" x2="758" y2="675" stroke="#78716C" stroke-width="1.5"/>
+    <text x="729" y="640" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D2</text>
+    <text x="844" y="640" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Pedidos</text>
+  </g>
+
+  <g>
+    <rect x="700" y="770" width="230" height="70" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="758" y1="770" x2="758" y2="840" stroke="#78716C" stroke-width="1.5"/>
+    <text x="729" y="805" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D4</text>
+    <text x="844" y="805" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Clientes</text>
+  </g>
+
+  <g>
+    <rect x="700" y="900" width="230" height="70" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="758" y1="900" x2="758" y2="970" stroke="#78716C" stroke-width="1.5"/>
+    <text x="729" y="935" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D5</text>
+    <text x="844" y="935" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Equipo</text>
+  </g>
+
+  <g>
+    <rect x="330" y="1080" width="300" height="80" fill="#F3EFE9" stroke="#78716C" stroke-width="1.5"/>
+    <line x1="388" y1="1080" x2="388" y2="1160" stroke="#78716C" stroke-width="1.5"/>
+    <text x="359" y="1120" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">D6</text>
+    <text x="509" y="1112" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">Estado local</text><text x="509" y="1128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#292524">(localStorage)</text>
+  </g>
+</svg>

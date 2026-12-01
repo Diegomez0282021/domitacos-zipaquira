@@ -1,0 +1,15 @@
+@import "./styles/base.css";
+@import "./styles/client.css";
+@import "./styles/client-flow.css";
+@import "./styles/admin.css";
+@import "./styles/kitchen.css";
+@import "./styles/waiter.css";
+@import "./styles/delivery.css";
+@import "./styles/super.css";
+@import "./styles/fiesta.css";
+@import "./styles/pwa.css";
+@import "./styles/responsive.css";
+@import "./styles/premium.css";
+@import "./styles/ops-premium.css";
+@import "./styles/dashboard-premium.css";
+@import "./styles/theme.css";

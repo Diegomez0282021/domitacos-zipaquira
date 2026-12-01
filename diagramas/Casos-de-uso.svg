@@ -1,0 +1,482 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1860" viewBox="0 0 2000 1860">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57534E"/>
+    </marker>
+    <marker id="arrowOpen" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M1,1 L13,7 L1,13" fill="none" stroke="#57534E" stroke-width="1.5"/>
+    </marker>
+  </defs>
+  <rect width="2000" height="1860" fill="#FFFBF5"/>
+
+  <g>
+    <path d="M196,415 L330,415 L330,140 L470,140" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,415 L330,415 L330,360 L470,360" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,415 L330,415 L330,470 L470,470" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,415 L330,415 L330,580 L470,580" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,415 L330,415 L330,700 L470,700" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,415 L330,415 L330,820 L470,820" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,935 L330,935 L330,925 L470,925" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,935 L330,935 L330,1145 L470,1145" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,935 L330,935 L330,1255 L470,1255" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M610,215 L610,175" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="623.6" y="184.3" width="64.8" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="656" y="195" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«extend»</text>
+  </g>
+
+  <g>
+    <path d="M881.3,552.9 L698.7,497.1" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="713.6" y="508.3" width="64.8" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="746" y="519" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«extend»</text>
+  </g>
+
+  <g>
+    <path d="M750,700 L830,700" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="754.3" y="689.3" width="71.4" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="790" y="700" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«include»</text>
+  </g>
+
+  <g>
+    <path d="M750,820 L830,820" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="754.3" y="809.3" width="71.4" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="790" y="820" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«include»</text>
+  </g>
+
+  <g>
+    <path d="M650.9,733.5 L929.1,961.5" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="728.3" y="862.8" width="71.4" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="764" y="873.5" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«include»</text>
+  </g>
+
+  <g>
+    <path d="M674,851.1 L906,963.9" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="796.3" y="902.8" width="71.4" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="832" y="913.5" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«include»</text>
+  </g>
+
+  <g>
+    <path d="M610,1000 L610,960" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="627.6" y="969.3" width="64.8" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="660" y="980" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«extend»</text>
+  </g>
+
+  <g>
+    <path d="M1830,215 L1700,215 L1700,130 L1550,130" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,215 L1700,215 L1700,240 L1550,240" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,215 L1700,215 L1700,350 L1550,350" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,645 L1700,645 L1700,475 L1550,475" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,645 L1700,645 L1700,585 L1550,585" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,645 L1700,645 L1700,695 L1550,695" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,645 L1700,645 L1700,815 L1550,815" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1410,780 L1410,730" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="1425.6" y="744.3" width="64.8" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1458" y="755" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«extend»</text>
+  </g>
+
+  <g>
+    <path d="M1830,1155 L1700,1155 L1700,995 L1550,995" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,1155 L1700,1155 L1700,1105 L1550,1105" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,1155 L1700,1155 L1700,1215 L1550,1215" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1830,1155 L1700,1155 L1700,1325 L1550,1325" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M1149.2,1399.5 L1317.8,1351.3" fill="none" stroke="#57534E" stroke-width="1.5"
+      stroke-dasharray="6 5"
+       marker-end="url(#arrowOpen)"/>
+    <rect x="1201.1" y="1380.8" width="64.8" height="21.4" rx="4" fill="#FFFBF5" fill-opacity="0.92" stroke="none"/><text x="1233.5" y="1391.4" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#44403C">«extend»</text>
+  </g>
+
+  <g>
+    <path d="M196,1475 L330,1475 L330,1365 L470,1365" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,1475 L330,1475 L330,1475 L470,1475" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <path d="M196,1475 L330,1475 L330,1585 L470,1585" fill="none" stroke="#57534E" stroke-width="1.5"
+      
+       />
+    
+  </g>
+
+  <g>
+    <rect x="400" y="60" width="1250" height="1740" rx="6" fill="none"
+      stroke="#78716C" stroke-width="1.4" stroke-dasharray="0"/>
+    <text x="416" y="86" text-anchor="start" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#78716C">DomiTacos — gestión de pedidos en mesa y a domicilio</text>
+  </g>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="168" cy="391" r="9" fill="#FFFBF5"/>
+    <line x1="168" y1="402" x2="168" y2="430"/>
+    <line x1="153" y1="414" x2="183" y2="414"/>
+    <line x1="168" y1="430" x2="156" y2="448"/>
+    <line x1="168" y1="430" x2="180" y2="448"/>
+  </g>
+  <text x="168" y="466" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Cliente</text>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="168" cy="911" r="9" fill="#FFFBF5"/>
+    <line x1="168" y1="922" x2="168" y2="950"/>
+    <line x1="153" y1="934" x2="183" y2="934"/>
+    <line x1="168" y1="950" x2="156" y2="968"/>
+    <line x1="168" y1="950" x2="180" y2="968"/>
+  </g>
+  <text x="168" y="986" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Mesero</text>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="1858" cy="191" r="9" fill="#FFFBF5"/>
+    <line x1="1858" y1="202" x2="1858" y2="230"/>
+    <line x1="1843" y1="214" x2="1873" y2="214"/>
+    <line x1="1858" y1="230" x2="1846" y2="248"/>
+    <line x1="1858" y1="230" x2="1870" y2="248"/>
+  </g>
+  <text x="1858" y="266" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Taquero</text>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="1858" cy="621" r="9" fill="#FFFBF5"/>
+    <line x1="1858" y1="632" x2="1858" y2="660"/>
+    <line x1="1843" y1="644" x2="1873" y2="644"/>
+    <line x1="1858" y1="660" x2="1846" y2="678"/>
+    <line x1="1858" y1="660" x2="1870" y2="678"/>
+  </g>
+  <text x="1858" y="696" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Domiciliario</text>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="1858" cy="1131" r="9" fill="#FFFBF5"/>
+    <line x1="1858" y1="1142" x2="1858" y2="1170"/>
+    <line x1="1843" y1="1154" x2="1873" y2="1154"/>
+    <line x1="1858" y1="1170" x2="1846" y2="1188"/>
+    <line x1="1858" y1="1170" x2="1870" y2="1188"/>
+  </g>
+  <text x="1858" y="1206" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Administrador</text>
+
+  <g stroke="#44403C" stroke-width="1.7" fill="none" stroke-linecap="round">
+    <circle cx="168" cy="1451" r="9" fill="#FFFBF5"/>
+    <line x1="168" y1="1462" x2="168" y2="1490"/>
+    <line x1="153" y1="1474" x2="183" y2="1474"/>
+    <line x1="168" y1="1490" x2="156" y2="1508"/>
+    <line x1="168" y1="1490" x2="180" y2="1508"/>
+  </g>
+  <text x="168" y="1526" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#292524">Superadministrador</text>
+
+  <g>
+    <ellipse cx="610" cy="140" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="131.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver menú y filtrar</text><text x="610" y="148.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">productos</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="250" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="241.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Consultar detalle</text><text x="610" y="258.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">del producto</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="360" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="360" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar carrito</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="470" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="461.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Seguir estado</text><text x="610" y="478.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">del pedido</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="580" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="571.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Repetir pedido</text><text x="610" y="588.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">anterior</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="700" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="700" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Pedir a domicilio</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="820" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="820" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Pedir en mesa</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="925" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="916.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Tomar comanda</text><text x="610" y="933.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">de mesa</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1035" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1026.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Agregar ronda</text><text x="610" y="1043.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">a la mesa</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1145" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1136.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Servir comanda</text><text x="610" y="1153.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">en la mesa</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1255" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1255" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Liberar mesa</text>
+  </g>
+
+  <g>
+    <ellipse cx="970" cy="995" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="970" y="986.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Realizar pago</text><text x="970" y="1003.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">(efectivo o tarjeta)</text>
+  </g>
+
+  <g>
+    <ellipse cx="970" cy="700" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="970" y="691.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Registrar dirección</text><text x="970" y="708.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">de entrega</text>
+  </g>
+
+  <g>
+    <ellipse cx="970" cy="820" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="970" y="820" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Elegir mesa y zona</text>
+  </g>
+
+  <g>
+    <ellipse cx="970" cy="580" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="970" y="580" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver ruta en el mapa</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="130" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="121.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver comandas</text><text x="1410" y="138.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">por estado</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="240" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="240" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Cambiar estado del pedido</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="350" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="350" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Imprimir comanda</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="475" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="466.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver pedidos</text><text x="1410" y="483.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">disponibles</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="585" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="585" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Aceptar pedido</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="695" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="686.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Actualizar estado</text><text x="1410" y="703.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">de entrega</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="815" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="806.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Consultar ruta</text><text x="1410" y="823.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">en el mapa</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="995" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="986.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar menú</text><text x="1410" y="1003.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y productos</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="1105" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="1096.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Gestionar equipo</text><text x="1410" y="1113.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y turnos</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="1215" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="1206.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Consultar pedidos</text><text x="1410" y="1223.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">y ventas</text>
+  </g>
+
+  <g>
+    <ellipse cx="1410" cy="1325" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1410" y="1316.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver reportes</text><text x="1410" y="1333.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">de ventas</text>
+  </g>
+
+  <g>
+    <ellipse cx="1060" cy="1425" rx="130" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="1060" y="1416.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Exportar reporte</text><text x="1060" y="1433.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">CSV</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1365" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1356.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Ver impacto</text><text x="610" y="1373.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">del negocio</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1475" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1466.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Consultar reporte</text><text x="610" y="1483.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">ejecutivo</text>
+  </g>
+
+  <g>
+    <ellipse cx="610" cy="1585" rx="140" ry="35"
+      fill="#FFF1D6" stroke="#C2410C" stroke-width="1.5"/>
+    <text x="610" y="1576.7" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">Proyectar</text><text x="610" y="1593.3" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#292524">expansión</text>
+  </g>
+
+  <g>
+    <path d="M430,1660 H776 L790,1674 V1780 H430 Z"
+      fill="#FEF9E7" stroke="#D97706" stroke-width="1.3"/>
+    <path d="M776,1660 V1674 H790" fill="none" stroke="#D97706" stroke-width="1.1"/>
+    <text x="442" y="1684" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#78350F">Prototipo sin autenticación:</text><text x="442" y="1700" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#78350F">el rol se cambia con el selector</text><text x="442" y="1716" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#78350F">«Ver como». Los datos viven en</text><text x="442" y="1732" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" fill="#78350F">localStorage, no en un servidor.</text>
+  </g>
+</svg>

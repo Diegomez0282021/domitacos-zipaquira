@@ -1,0 +1,411 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  BarChart3,
+  Bike,
+  Check,
+  CheckCircle2,
+  ChefHat,
+  ChevronDown,
+  Crown,
+  HandPlatter,
+  Info,
+  Moon,
+  RotateCcw,
+  ShoppingBag,
+  Sun,
+  X,
+  XCircle,
+} from "lucide-react";
+import { createPortal } from "react-dom";
+import { useApp } from "../store";
+import {
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  STATUS_LABELS,
+  statusTone,
+} from "../lib";
+import type { OrderStatus, Role, ServiceType } from "../types";
+
+export function TacoMark({ size = 26 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M5.2 17.2C5.8 10.9 10.4 6.2 16 6.2s10.2 4.7 10.8 11H5.2Z"
+        fill="currentColor"
+        opacity=".95"
+      />
+      <path
+        d="M4.4 17.2h23.2c1 0 1.7.9 1.4 1.8l-.6 2.3a2 2 0 0 1-1.9 1.4H5.5a2 2 0 0 1-1.9-1.4L3 19c-.3-.9.4-1.8 1.4-1.8Z"
+        fill="currentColor"
+      />
+      <path
+        d="M9 21.7h14"
+        stroke="#A63D32"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity=".45"
+      />
+      <circle cx="12" cy="13" r="1.1" fill="#A63D32" opacity=".55" />
+      <circle cx="18.7" cy="11.8" r=".9" fill="#A63D32" opacity=".55" />
+      <circle cx="21.2" cy="14.7" r=".7" fill="#A63D32" opacity=".55" />
+    </svg>
+  );
+}
+
+export function Brand({
+  tone = "light",
+  compact = false,
+}: {
+  tone?: "light" | "dark";
+  compact?: boolean;
+}) {
+  return (
+    <div className={`brand brand--${tone} ${compact ? "brand--compact" : ""}`}>
+      <span className="brand__mark">
+        <TacoMark size={28} />
+      </span>
+      {!compact && (
+        <span className="brand__word">
+          Domi<span>Tacos</span>
+          <i className="brand__dot" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+const roleIcons: Record<Role, ReactNode> = {
+  client: <ShoppingBag size={17} />,
+  admin: <BarChart3 size={17} />,
+  kitchen: <ChefHat size={17} />,
+  mesero: <HandPlatter size={17} />,
+  delivery: <Bike size={17} />,
+  superadmin: <Crown size={17} />,
+};
+
+const roles: Role[] = ["client", "admin", "kitchen", "mesero", "delivery", "superadmin"];
+
+interface ToastItem {
+  id: number;
+  message: string;
+  kind: "success" | "info" | "error";
+}
+
+const ToastContext = createContext<{
+  notify: (message: string, kind?: ToastItem["kind"]) => void;
+} | null>(null);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const counter = useRef(0);
+
+  const notify = useCallback((message: string, kind: ToastItem["kind"] = "success") => {
+    counter.current += 1;
+    const id = counter.current;
+    setToasts((prev) => [...prev.slice(-2), { id, message, kind }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    }, 3400);
+  }, []);
+
+  const value = useMemo(() => ({ notify }), [notify]);
+
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <div className="toast-stack" aria-live="polite" aria-atomic="false">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast toast--${toast.kind}`}>
+            <span className="toast__icon">
+              {toast.kind === "success" ? (
+                <CheckCircle2 size={17} />
+              ) : toast.kind === "error" ? (
+                <XCircle size={17} />
+              ) : (
+                <Info size={17} />
+              )}
+            </span>
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              className="toast__close"
+              onClick={() =>
+                setToasts((prev) => prev.filter((item) => item.id !== toast.id))
+              }
+              aria-label="Cerrar notificación"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  const context = useContext(ToastContext);
+  if (!context) throw new Error("useToast must be used inside ToastProvider");
+  return context;
+}
+
+export function RoleSwitcher({
+  tone = "light",
+  align = "right",
+}: {
+  tone?: "light" | "dark";
+  align?: "left" | "right";
+}) {
+  const { state, setRole, setTheme, resetDemo } = useApp();
+  const { notify } = useToast();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open]);
+
+  const choose = (role: Role) => {
+    setRole(role);
+    setOpen(false);
+  };
+
+  return (
+    <div className={`role-switch role-switch--${tone}`} data-role={state.role}>
+      <button
+        type="button"
+        className={`role-switch__trigger ${open ? "is-open" : ""}`}
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <span className="role-switch__live" />
+        <span className="role-switch__theme-icon" aria-hidden="true">
+          {state.theme === "dark" ? <Moon size={12} /> : <Sun size={12} />}
+        </span>
+        <span className="role-switch__caption">Ver como</span>
+        <strong>{ROLE_LABELS[state.role]}</strong>
+        <ChevronDown size={14} className="role-switch__chevron" />
+      </button>
+      {open &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              className="role-switch__scrim"
+              aria-label="Cerrar selector de rol"
+              onClick={() => setOpen(false)}
+            />
+            <div className="role-menu" role="menu">
+              <div className="role-menu__head">
+                <span className="role-menu__eyebrow">Experiencia demo</span>
+                <p>Cambia de rol y elige el tema de la interfaz. Todo se guarda en este navegador.</p>
+              </div>
+              <div className="role-menu__theme">
+                <span>
+                  {state.theme === "dark" ? <Moon size={14} /> : <Sun size={14} />}
+                  Tema
+                </span>
+                <div>
+                  <button
+                    type="button"
+                    className={state.theme === "light" ? "is-active" : ""}
+                    onClick={() => setTheme("light")}
+                  >
+                    <Sun size={12} />
+                    Claro
+                  </button>
+                  <button
+                    type="button"
+                    className={state.theme === "dark" ? "is-active" : ""}
+                    onClick={() => setTheme("dark")}
+                  >
+                    <Moon size={12} />
+                    Oscuro
+                  </button>
+                </div>
+              </div>
+              <div className="role-menu__options">
+                {roles.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={state.role === role}
+                    className={`role-option ${state.role === role ? "is-active" : ""}`}
+                    onClick={() => choose(role)}
+                  >
+                    <span className="role-option__icon">{roleIcons[role]}</span>
+                    <span className="role-option__text">
+                      <strong>{ROLE_LABELS[role]}</strong>
+                      <small>{ROLE_DESCRIPTIONS[role]}</small>
+                    </span>
+                    {state.role === role ? (
+                      <span className="role-option__check">
+                        <Check size={13} />
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              <div className="role-menu__foot">
+                <button
+                  type="button"
+                  className="role-menu__reset"
+                  onClick={() => {
+                    resetDemo();
+                    setOpen(false);
+                    notify("Datos de la demo restablecidos", "info");
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  Reiniciar datos demo
+                </button>
+                <span>v2.1</span>
+              </div>
+            </div>
+          </>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+export function StatusBadge({
+  status,
+  label,
+  kitchen = false,
+  dot = true,
+  serviceType,
+}: {
+  status: OrderStatus;
+  label?: string;
+  kitchen?: boolean;
+  dot?: boolean;
+  serviceType?: ServiceType;
+}) {
+  const kitchenLabels: Record<OrderStatus, string> = {
+    pending: "Pendiente",
+    preparing: "Pendiente",
+    ready: "Listo",
+    picked_up: "Recogido",
+    on_the_way: "En camino",
+    delivered: "Entregado",
+  };
+  const dineInLabels: Record<OrderStatus, string> = {
+    pending: "Recibido",
+    preparing: "En cocina",
+    ready: "Listo para servir",
+    picked_up: "En tu mesa",
+    on_the_way: "En tu mesa",
+    delivered: "Servido",
+  };
+  const text = label
+    ? label
+    : kitchen
+      ? kitchenLabels[status]
+      : serviceType === "dine_in"
+        ? dineInLabels[status]
+        : STATUS_LABELS[status];
+  return (
+    <span className={`status-badge status-badge--${statusTone[status]}`}>
+      {dot && <span className="status-badge__dot" />}
+      {text}
+    </span>
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  children,
+  className = "",
+  position = "center",
+  label,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  position?: "center" | "right" | "full";
+  label: string;
+}) {
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className={`modal modal--${position}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <button
+        type="button"
+        className="modal__backdrop"
+        aria-label={label}
+        onClick={onClose}
+      />
+      <div className={`modal__panel ${className}`} id={titleId}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Avatar({
+  name,
+  size = "md",
+  tone = "warm",
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg";
+  tone?: "warm" | "green" | "dark";
+}) {
+  const letters = name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <span className={`avatar avatar--${size} avatar--${tone}`} aria-hidden="true">
+      {letters}
+    </span>
+  );
+}
+
+export function EmptyIcon({ role }: { role: Role }) {
+  return <span className={`empty-icon empty-icon--${role}`}>{roleIcons[role]}</span>;
+}

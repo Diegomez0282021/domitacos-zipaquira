@@ -1,0 +1,670 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowRight,
+  Bike,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  CreditCard,
+  ExternalLink,
+  Home,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  PackageCheck,
+  Phone,
+  ShieldCheck,
+  Star,
+  Store,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { useApp } from "../store";
+import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
+import type { Order } from "../types";
+import { formatClock, money, orderItemsCount, timeAgo } from "../lib";
+
+const COURIER = "Diego Ramírez";
+
+export default function DeliveryApp() {
+  const { state, updateOrderStatus } = useApp();
+  const { notify } = useToast();
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [completedOpen, setCompletedOpen] = useState(false);
+
+  const readyOrders = state.orders.filter(
+    (order) =>
+      order.serviceType === "delivery" &&
+      order.status === "ready" &&
+      (!order.courier || order.courier === COURIER),
+  );
+  const activeOrders = state.orders.filter(
+    (order) =>
+      order.serviceType === "delivery" &&
+      (order.status === "picked_up" || order.status === "on_the_way") &&
+      (!order.courier || order.courier === COURIER),
+  );
+  const completedOrders = useMemo(
+    () =>
+      state.orders
+        .filter((order) => order.serviceType === "delivery" && order.status === "delivered")
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [state.orders],
+  );
+
+  const acceptOrder = (order: Order) => {
+    updateOrderStatus(order.id, "picked_up", COURIER);
+    notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
+  };
+  const startRoute = (order: Order) => {
+    updateOrderStatus(order.id, "on_the_way", COURIER);
+    notify(`Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}`);
+  };
+  const deliver = (order: Order) => {
+    updateOrderStatus(order.id, "delivered", COURIER);
+    notify(`Pedido ${order.code} entregado. ¡Bien hecho!`);
+    setSelectedOrder(null);
+  };
+
+  return (
+    <div className="delivery-app">
+      <header className="delivery-topbar">
+        <div className="delivery-topbar__brand">
+          <Brand />
+          <span className="courier-mode">
+            <Bike size={13} />
+            Modo domiciliario
+          </span>
+        </div>
+        <div className="delivery-topbar__right">
+          <span className="courier-online">
+            <span className="live-dot" /> Conectado
+          </span>
+          <RoleSwitcher />
+          <button type="button" className="icon-button icon-button--soft" aria-label="Notificaciones" onClick={() => notify("No tienes notificaciones nuevas", "info")}>
+            <MessageCircle size={17} />
+          </button>
+          <div className="courier-user">
+            <Avatar name={COURIER} size="sm" tone="green" />
+            <span>
+              <strong>{COURIER}</strong>
+              <small>Domiciliario</small>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="delivery-content">
+        <div className="delivery-head">
+          <div>
+            <span className="eyebrow eyebrow--small">
+              <span className="eyebrow__line" />
+              {new Intl.DateTimeFormat("es-CO", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              }).format(new Date())}
+            </span>
+            <h1>Tu ruta de hoy</h1>
+            <p>Recoge, entrega y mantén a todos felices. Tú marcas el ritmo.</p>
+          </div>
+          <div className="delivery-shift">
+            <span className="delivery-shift__icon">
+              <Clock3 size={17} />
+            </span>
+            <span>
+              <small>Turno actual</small>
+              <strong>12:00 p.m. – 8:00 p.m.</strong>
+            </span>
+            <span className="delivery-shift__progress">
+              <span style={{ width: "46%" }} />
+            </span>
+            <small>46% completado</small>
+          </div>
+        </div>
+
+        <div className="delivery-stats">
+          <div className="delivery-stat">
+            <span className="delivery-stat__icon delivery-stat__icon--green">
+              <CircleCheck size={19} />
+            </span>
+            <div>
+              <small>Entregas completadas</small>
+              <strong>{completedOrders.length}</strong>
+            </div>
+            <span className="delivery-stat__foot">
+              <TrendingUp size={12} /> +2 hoy
+            </span>
+          </div>
+          <div className="delivery-stat">
+            <span className="delivery-stat__icon delivery-stat__icon--orange">
+              <Navigation size={19} />
+            </span>
+            <div>
+              <small>En curso</small>
+              <strong>{activeOrders.length}</strong>
+            </div>
+            <span className="delivery-stat__foot">Ahora mismo</span>
+          </div>
+          <div className="delivery-stat">
+            <span className="delivery-stat__icon delivery-stat__icon--red">
+              <Wallet size={19} />
+            </span>
+            <div>
+              <small>Ganancias de hoy</small>
+              <strong>$38.400</strong>
+            </div>
+            <span className="delivery-stat__foot">+ $9.600 propinas</span>
+          </div>
+          <div className="delivery-stat">
+            <span className="delivery-stat__icon delivery-stat__icon--blue">
+              <Star size={19} />
+            </span>
+            <div>
+              <small>Calificación</small>
+              <strong>4.9</strong>
+            </div>
+            <span className="delivery-stat__foot">420 entregas</span>
+          </div>
+        </div>
+
+        <div className="delivery-layout">
+          <div className="delivery-main">
+            <section className="delivery-section">
+              <div className="delivery-section__head">
+                <div>
+                  <span className="delivery-section__eyebrow">
+                    <span className="live-dot" /> Listos para recoger
+                  </span>
+                  <h2>Pedidos disponibles</h2>
+                </div>
+                <span className="delivery-section__count">{readyOrders.length} {readyOrders.length === 1 ? "pedido" : "pedidos"}</span>
+              </div>
+
+              {readyOrders.length ? (
+                <div className="delivery-cards">
+                  {readyOrders.map((order) => (
+                    <ReadyOrderCard
+                      key={order.id}
+                      order={order}
+                      onAccept={() => acceptOrder(order)}
+                      onOpen={() => setSelectedOrder(order)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="delivery-empty">
+                  <span><PackageCheck size={22} /></span>
+                  <div>
+                    <strong>No hay pedidos esperando</strong>
+                    <p>Te avisaremos en cuanto la cocina marque uno como listo.</p>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="delivery-section">
+              <div className="delivery-section__head">
+                <div>
+                  <span className="delivery-section__eyebrow">
+                    <Bike size={13} /> En tu ruta
+                  </span>
+                  <h2>Entregas activas</h2>
+                </div>
+                <span className="delivery-section__count">{activeOrders.length} en curso</span>
+              </div>
+
+              {activeOrders.length ? (
+                <div className="delivery-cards delivery-cards--active">
+                  {activeOrders.map((order) => (
+                    <ActiveOrderCard
+                      key={order.id}
+                      order={order}
+                      onStart={() => startRoute(order)}
+                      onDeliver={() => deliver(order)}
+                      onOpen={() => setSelectedOrder(order)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="delivery-empty">
+                  <span><Bike size={22} /></span>
+                  <div>
+                    <strong>Ruta despejada</strong>
+                    <p>Recoge un pedido disponible para comenzar una entrega.</p>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="delivery-completed">
+              <button
+                type="button"
+                className="delivery-completed__toggle"
+                onClick={() => setCompletedOpen((value) => !value)}
+              >
+                <span>
+                  <CircleCheck size={17} />
+                  Completadas hoy
+                  <b>{completedOrders.length}</b>
+                </span>
+                <ChevronRight size={16} className={completedOpen ? "is-open" : ""} />
+              </button>
+              {completedOpen && (
+                <div className="delivery-completed__list">
+                  {completedOrders.slice(0, 5).map((order) => (
+                    <div key={order.id}>
+                      <span className="delivery-completed__check"><Check size={12} /></span>
+                      <span>
+                        <strong>{order.customerName}</strong>
+                        <small>{order.code} · {order.address}</small>
+                      </span>
+                      <span>
+                        <strong>{formatClock(order.updatedAt)}</strong>
+                        <small>{money(order.deliveryFee)} domicilio</small>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <aside className="delivery-side">
+            <DeliveryMap orders={[...activeOrders, ...readyOrders]} onOpen={() => {
+              if (activeOrders[0]) setSelectedOrder(activeOrders[0]);
+            }} />
+
+            <div className="delivery-turn-card">
+              <div className="delivery-turn-card__head">
+                <span className="eyebrow eyebrow--small">Tu turno</span>
+                <span className="courier-online"><span className="live-dot" /> Activo</span>
+              </div>
+              <div className="delivery-turn-card__earnings">
+                <small>Ganancias estimadas</small>
+                <strong>$52.800</strong>
+                <span>Incluye propinas y bonificación</span>
+              </div>
+              <div className="delivery-turn-card__metrics">
+                <div>
+                  <strong>8</strong>
+                  <small>Entregas</small>
+                </div>
+                <div>
+                  <strong>2.4 km</strong>
+                  <small>Distancia</small>
+                </div>
+                <div>
+                  <strong>98%</strong>
+                  <small>Efectividad</small>
+                </div>
+              </div>
+              <div className="delivery-turn-card__meter">
+                <div><span>Meta del turno</span><strong>8/12</strong></div>
+                <div className="delivery-turn-card__bar"><span style={{ width: "66%" }} /></div>
+              </div>
+            </div>
+
+            <div className="delivery-support">
+              <span className="delivery-support__icon">
+                <HeadsetIcon />
+              </span>
+              <div>
+                <strong>¿Necesitas ayuda?</strong>
+                <p>Central de domiciliarios</p>
+              </div>
+              <a href="tel:3001234567" className="icon-button icon-button--soft" aria-label="Llamar central">
+                <Phone size={15} />
+              </a>
+            </div>
+
+            <div className="delivery-safety">
+              <ShieldCheck size={16} />
+              <p>
+                Recuerda confirmar la entrega solo cuando el cliente tenga el pedido en sus
+                manos.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      <DeliveryOrderModal
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        onStart={(order) => {
+          startRoute(order);
+          setSelectedOrder(null);
+        }}
+        onDeliver={(order) => deliver(order)}
+        onAccept={(order) => {
+          acceptOrder(order);
+          setSelectedOrder(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function ReadyOrderCard({
+  order,
+  onAccept,
+  onOpen,
+}: {
+  order: Order;
+  onAccept: () => void;
+  onOpen: () => void;
+}) {
+  const notes = order.items.filter((item) => item.notes);
+  return (
+    <article className="delivery-card delivery-card--ready">
+      <div className="delivery-card__head">
+        <div>
+          <StatusBadge status={order.status} />
+          <span className="delivery-card__code">{order.code}</span>
+        </div>
+        <span className="delivery-card__time">
+          <Clock3 size={13} /> Listo {timeAgo(order.updatedAt)}
+        </span>
+      </div>
+      <div className="delivery-card__body">
+        <div className="delivery-card__customer">
+          <Avatar name={order.customerName} />
+          <div>
+            <strong>{order.customerName}</strong>
+            <span>{orderItemsCount(order)} ítems · {money(order.total)}</span>
+          </div>
+          <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar cliente">
+            <Phone size={15} />
+          </a>
+        </div>
+        <div className="delivery-card__route">
+          <div className="delivery-route-line">
+            <span className="delivery-route-dot delivery-route-dot--store"><Store size={11} /></span>
+            <span className="delivery-route-track" />
+            <span className="delivery-route-dot delivery-route-dot--home"><Home size={11} /></span>
+          </div>
+          <div className="delivery-route-labels">
+            <span>
+              <small>Recoge en</small>
+              DomiTacos Zipaquirá
+            </span>
+            <span>
+              <small>Entrega en</small>
+              {order.address}
+            </span>
+          </div>
+        </div>
+        {notes.length > 0 && (
+          <div className="delivery-card__note">
+            <MessageCircle size={13} />
+            <span>{notes.map((item) => item.notes).join(" · ")}</span>
+          </div>
+        )}
+        <div className="delivery-card__meta">
+          <span><Navigation size={13} /> 2.4 km</span>
+          <span><Bike size={13} /> 12 min aprox.</span>
+          <span><CreditCard size={13} /> {order.paymentMethod === "cash" ? "Efectivo" : "Pagado"}</span>
+        </div>
+      </div>
+      <div className="delivery-card__actions">
+        <button type="button" className="btn btn--outline btn--sm" onClick={onOpen}>
+          Ver detalle
+        </button>
+        <button type="button" className="btn btn--primary btn--grow" onClick={onAccept}>
+          Recoger pedido
+          <ArrowRight size={16} />
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function ActiveOrderCard({
+  order,
+  onStart,
+  onDeliver,
+  onOpen,
+}: {
+  order: Order;
+  onStart: () => void;
+  onDeliver: () => void;
+  onOpen: () => void;
+}) {
+  const onTheWay = order.status === "on_the_way";
+  return (
+    <article className={`delivery-card delivery-card--active ${onTheWay ? "is-on-way" : ""}`}>
+      <div className="delivery-card__head">
+        <div>
+          <StatusBadge status={order.status} />
+          <span className="delivery-card__code">{order.code}</span>
+        </div>
+        <span className="delivery-card__time">
+          <Clock3 size={13} /> {onTheWay ? "En ruta" : "Recogido"} {timeAgo(order.updatedAt)}
+        </span>
+      </div>
+
+      <div className="delivery-active-body">
+        <div className="delivery-active-route">
+          <span className="delivery-active-route__icon">
+            <Navigation size={18} />
+          </span>
+          <div>
+            <small>{onTheWay ? "Dirígete a" : "Inicia la ruta hacia"}</small>
+            <strong>{order.address}</strong>
+            <span>{order.addressNotes || "Sin indicaciones adicionales"}</span>
+          </div>
+          <a href={`https://maps.google.com/?q=${encodeURIComponent(order.address)}`} target="_blank" rel="noreferrer" className="icon-button icon-button--soft" aria-label="Abrir en mapas">
+            <ExternalLink size={15} />
+          </a>
+        </div>
+
+        <div className="delivery-active-customer">
+          <Avatar name={order.customerName} />
+          <div>
+            <strong>{order.customerName}</strong>
+            <span>{orderItemsCount(order)} ítems · {money(order.total)} · {order.paymentMethod === "cash" ? "Cobrar en efectivo" : "Pagado"}</span>
+          </div>
+          <div className="delivery-active-customer__actions">
+            <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar">
+              <Phone size={15} />
+            </a>
+            <a href={`sms:${order.phone}`} className="icon-button icon-button--soft" aria-label="Enviar mensaje">
+              <MessageCircle size={15} />
+            </a>
+          </div>
+        </div>
+
+        <div className="delivery-active-steps">
+          <span className="is-done"><Check size={10} /> Recogido</span>
+          <i />
+          <span className={onTheWay ? "is-done" : ""}><Bike size={11} /> En camino</span>
+          <i />
+          <span><Home size={11} /> Entregado</span>
+        </div>
+      </div>
+
+      <div className="delivery-card__actions">
+        <button type="button" className="btn btn--outline btn--sm" onClick={onOpen}>
+          Ver detalle
+        </button>
+        {onTheWay ? (
+          <button type="button" className="btn btn--success btn--grow" onClick={onDeliver}>
+            <Check size={16} />
+            Confirmar entrega
+          </button>
+        ) : (
+          <button type="button" className="btn btn--primary btn--grow" onClick={onStart}>
+            Iniciar ruta
+            <Navigation size={15} />
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function DeliveryMap({ orders, onOpen }: { orders: Order[]; onOpen: () => void }) {
+  return (
+    <div className="delivery-map-card">
+      <div className="delivery-map-card__head">
+        <div>
+          <span className="eyebrow eyebrow--small">Mapa de ruta</span>
+          <h3>Zipaquirá, Cundinamarca</h3>
+        </div>
+        <span className="live-pill"><span className="live-dot" /> En vivo</span>
+      </div>
+      <div className="delivery-map">
+        <div className="delivery-map__grid" />
+        <svg viewBox="0 0 420 300" fill="none" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M45 235 C 100 230, 95 140, 165 145 S 250 225, 310 165 S 350 75, 385 75" stroke="#A63D32" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="7 6" className="delivery-map__route" />
+          <path d="M45 235 C 100 230, 95 140, 165 145 S 250 225, 310 165 S 350 75, 385 75" stroke="#A63D32" strokeOpacity=".12" strokeWidth="10" strokeLinecap="round" />
+        </svg>
+        <span className="delivery-map__street delivery-map__street--one">Calle 4</span>
+        <span className="delivery-map__street delivery-map__street--two">Carrera 6</span>
+        <span className="delivery-map__pin delivery-map__pin--store"><Store size={14} /></span>
+        <span className="delivery-map__pin delivery-map__pin--one"><Home size={12} /></span>
+        <span className="delivery-map__pin delivery-map__pin--two"><Home size={12} /></span>
+        <span className="delivery-map__courier"><Bike size={18} /></span>
+        <div className="delivery-map__summary">
+          <span><strong>{orders.length}</strong> paradas</span>
+          <span><strong>8.6</strong> km</span>
+          <span><strong>~42</strong> min</span>
+        </div>
+        <button type="button" className="delivery-map__open" onClick={onOpen}>
+          Abrir ruta
+          <ChevronRight size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DeliveryOrderModal({
+  order,
+  onClose,
+  onStart,
+  onDeliver,
+  onAccept,
+}: {
+  order: Order | null;
+  onClose: () => void;
+  onStart: (order: Order) => void;
+  onDeliver: (order: Order) => void;
+  onAccept: (order: Order) => void;
+}) {
+  if (!order) return null;
+  const isReady = order.status === "ready";
+  const isOnTheWay = order.status === "on_the_way";
+  return (
+    <Modal
+      open={Boolean(order)}
+      onClose={onClose}
+      position="right"
+      className="order-drawer delivery-detail"
+      label="Cerrar detalle de entrega"
+    >
+      <div className="order-drawer__head">
+        <div>
+          <span className="eyebrow eyebrow--small">Detalle de entrega</span>
+          <h2>{order.code}</h2>
+          <span>{orderItemsCount(order)} ítems · {money(order.total)}</span>
+        </div>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+          <XIcon />
+        </button>
+      </div>
+
+      <div className="delivery-detail__status">
+        <StatusBadge status={order.status} />
+        <span>{isReady ? "Listo para recoger en la taquería" : isOnTheWay ? "En camino al cliente" : "Pedido recogido"}</span>
+      </div>
+
+      <div className="delivery-detail__customer">
+        <Avatar name={order.customerName} />
+        <div>
+          <strong>{order.customerName}</strong>
+          <small>{order.phone}</small>
+        </div>
+        <a href={`tel:${order.phone}`} className="btn btn--outline btn--sm">
+          <Phone size={14} /> Llamar
+        </a>
+      </div>
+
+      <div className="drawer-section">
+        <span className="drawer-label">Dirección de entrega</span>
+        <div className="delivery-detail__address">
+          <span className="delivery-detail__address-icon"><MapPin size={17} /></span>
+          <div>
+            <strong>{order.address}</strong>
+            <small>{order.addressNotes || "Sin indicaciones adicionales"}</small>
+          </div>
+        </div>
+        <div className="delivery-detail__meta">
+          <span><Navigation size={13} /> 2.4 km · 12 min</span>
+          <span><CreditCard size={13} /> {order.paymentMethod === "cash" ? "Cobrar en efectivo" : "Pagado con tarjeta"}</span>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span className="drawer-label">Resumen del pedido</span>
+        <div className="drawer-items">
+          {order.items.map((item) => (
+            <div className="drawer-item" key={`${item.productId}-${item.notes}`}>
+              <img src={item.image} alt="" />
+              <div>
+                <strong><span>{item.quantity}×</span> {item.name}</strong>
+                {item.notes && <small>{item.notes}</small>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="drawer-totals">
+        <div><span>Total pedido</span><strong>{money(order.total)}</strong></div>
+        <div><span>Propina domiciliario</span><span>$4.000</span></div>
+      </div>
+
+      <div className="order-drawer__actions">
+        {isReady ? (
+          <button type="button" className="btn btn--primary btn--grow" onClick={() => onAccept(order)}>
+            Recoger pedido
+            <ArrowRight size={16} />
+          </button>
+        ) : isOnTheWay ? (
+          <button type="button" className="btn btn--success btn--grow" onClick={() => onDeliver(order)}>
+            <Check size={16} />
+            Confirmar entrega
+          </button>
+        ) : (
+          <button type="button" className="btn btn--primary btn--grow" onClick={() => onStart(order)}>
+            Iniciar ruta
+            <Navigation size={15} />
+          </button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function HeadsetIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+      <path d="M18 19c0 1.1-.9 2-2 2h-3" />
+      <rect x="2" y="13" width="4" height="7" rx="2" />
+      <rect x="18" y="13" width="4" height="7" rx="2" />
+    </svg>
+  );
+}
+
+function XIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}

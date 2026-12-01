@@ -1,0 +1,54 @@
+# DomiTacos Zipaquirá
+
+Prototipo funcional de taquería mexicana con seis roles, servicio en mesa y a domicilio.
+Funciona sin base de datos: todo el estado se guarda en `localStorage`.
+
+## Demo
+
+- Cliente: menú, carrito, pedido en mesa o domicilio, seguimiento.
+- Administrador: resumen, pedidos, mesas y cobros, menú, equipo, reportes y exportación CSV.
+- Taquero: cocina en vivo con dos estados, pendiente y listo. Cada comanda muestra la mesa.
+- Mesero: toma comandas, sirve, cobra mesas y libera la mesa. No muestra ventas del día.
+- Domiciliario: pedidos y rutas solo a domicilio.
+- Superadministrador: impacto del negocio, reporte ejecutivo y proyección de expansión.
+
+La app es instalable como PWA: en Android/escritorio aparece la opción nativa y en iPhone/iPad se instala desde Compartir → Añadir a pantalla de inicio.
+
+Cambia de rol y de tema desde el selector "Ver como" en la esquina superior derecha.
+El modo claro es el predeterminado; el modo oscuro se activa desde ese mismo panel.
+Para volver a los datos iniciales usa **Reiniciar datos demo**.
+
+## Repositorio
+
+```bash
+git clone https://github.com/mbordaborda-ui/domitacos-zipaquira.git
+cd domitacos-zipaquira
+npm install
+npm run dev
+```
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev
+```
+
+## Producción
+
+```bash
+npm run build
+npm run preview
+```
+
+## Netlify
+
+El proyecto incluye `netlify.toml` con:
+
+- Comando de build: `npm run build`
+- Carpeta publicada: `dist`
+- Redirección SPA a `index.html`
+- Caché para assets e `index.html`
+
+Para desplegar: conecta el repositorio en Netlify o arrastra la carpeta `dist` al panel de Netlify.
+No requiere variables de entorno ni base de datos.

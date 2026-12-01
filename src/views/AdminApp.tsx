@@ -1,0 +1,2358 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Banknote,
+  BarChart3,
+  Bell,
+  Bike,
+  Check,
+  ChefHat,
+  ChevronDown,
+  ChevronRight,
+  CircleDollarSign,
+  ClipboardList,
+  Clock3,
+  Copy,
+  CreditCard,
+  Download,
+  ExternalLink,
+  Flame,
+  ImagePlus,
+  LayoutDashboard,
+  Leaf,
+  MapPin,
+  MoreHorizontal,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  Printer,
+  Search,
+  ShoppingBag,
+  SlidersHorizontal,
+  Store,
+  Timer,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Users,
+  UtensilsCrossed,
+  Wallet,
+  X,
+} from "lucide-react";
+import { useApp } from "../store";
+import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
+import type {
+  AdminView,
+  Category,
+  Order,
+  OrderStatus,
+  PaymentMethod,
+  Product,
+  StaffMember,
+  StaffStatus,
+} from "../types";
+import {
+  compactMoney,
+  downloadFile,
+  formatClock,
+  initials,
+  money,
+  orderEta,
+  orderItemsCount,
+  orderLocation,
+  PAYMENT_LABELS,
+  statusLabelFor,
+  statusProgress,
+  tablePaymentSummary,
+  toCsv,
+  timeAgo,
+} from "../lib";
+import { STORE, TABLES } from "../data";
+
+const navItems: Array<{
+  id: AdminView;
+  label: string;
+  short: string;
+  icon: ReactNode;
+}> = [
+  { id: "overview", label: "Resumen", short: "Resumen", icon: <LayoutDashboard size={18} /> },
+  { id: "orders", label: "Pedidos", short: "Pedidos", icon: <ClipboardList size={18} /> },
+  { id: "tables", label: "Mesas y cobros", short: "Cobros", icon: <Wallet size={18} /> },
+  { id: "products", label: "Menú y productos", short: "Menú", icon: <UtensilsCrossed size={18} /> },
+  { id: "team", label: "Equipo", short: "Equipo", icon: <Users size={18} /> },
+  { id: "reports", label: "Reportes", short: "Reportes", icon: <BarChart3 size={18} /> },
+];
+
+const categories: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+
+const statusOrder: OrderStatus[] = [
+  "pending",
+  "ready",
+  "picked_up",
+  "on_the_way",
+  "delivered",
+];
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Buenos días";
+  if (hour < 19) return "Buenas tardes";
+  return "Buenas noches";
+}
+
+function todayLabel() {
+  const label = new Intl.DateTimeFormat("es-CO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+export default function AdminApp() {
+  const {
+    state,
+    productById,
+    toggleProductAvailability,
+    deleteProduct,
+    saveProduct,
+    trackOrder,
+    addStaffMember,
+    toggleStaffStatus,
+    payTable,
+    reopenTable,
+  } = useApp();
+  const { notify } = useToast();
+  const [view, setView] = useState<AdminView>("overview");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [storeOpen, setStoreOpen] = useState(false);
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+
+  const activeOrders = state.orders.filter((order) => order.status !== "delivered");
+  const completedOrders = state.orders.filter((order) => order.status === "delivered");
+  const sales = state.orders.reduce((sum, order) => sum + order.total, 0);
+  const avgTicket = state.orders.length ? Math.round(sales / state.orders.length) : 0;
+  const dineInCount = state.orders.filter((order) => order.serviceType === "dine_in").length;
+  const deliveryCount = state.orders.length - dineInCount;
+
+  const openEditor = (product?: Product) => {
+    setEditingProduct(product ?? null);
+    setEditorOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!deletingProduct) return;
+    deleteProduct(deletingProduct.id);
+    notify(`${deletingProduct.name} eliminado del menú`, "info");
+    setDeletingProduct(null);
+  };
+
+  const handlePayTable = (tableNumber: number, method: PaymentMethod) => {
+    const amount = payTable(tableNumber, method);
+    if (amount > 0) {
+      notify(
+        `Mesa ${tableNumber} cobrada: ${money(amount)} · ${PAYMENT_LABELS[method]}`,
+      );
+    } else {
+      notify("Esta mesa ya está pagada", "info");
+    }
+  };
+
+  const handleReopenTable = (tableNumber: number) => {
+    if (reopenTable(tableNumber)) {
+      notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
+    }
+  };
+
+  const exportOrders = () => {
+    const rows: Array<Array<string | number>> = [
+      [
+        "Código",
+        "Fecha",
+        "Servicio",
+        "Mesa",
+        "Zona",
+        "Cliente",
+        "Teléfono",
+        "Dirección",
+        "Estado",
+        "Ítems",
+        "Subtotal",
+        "Domicilio",
+        "Total",
+        "Pago",
+      ],
+      ...state.orders.map((order) => [
+        order.code,
+        new Date(order.createdAt).toLocaleString("es-CO"),
+        order.serviceType === "dine_in" ? "En mesa" : "Domicilio",
+        order.tableNumber ?? "",
+        order.tableZone ?? "",
+        order.customerName,
+        order.phone,
+        orderLocation(order),
+        statusLabelFor(order),
+        orderItemsCount(order),
+        order.subtotal,
+        order.deliveryFee,
+        order.total,
+        order.paymentMethod === "card" ? "Tarjeta" : "Efectivo",
+      ]),
+    ];
+    downloadFile(`domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+    notify("Reporte de pedidos descargado en CSV");
+  };
+
+  const headers: Record<AdminView, { eyebrow: string; title: string; subtitle: string }> = {
+    overview: {
+      eyebrow: `${todayLabel()} · Zipaquirá`,
+      title: `${greeting()}, Valentina`,
+      subtitle: `Esto es lo que está pasando hoy en ${STORE.name}.`,
+    },
+    orders: {
+      eyebrow: "Operación en vivo",
+      title: "Pedidos",
+      subtitle: "Revisa, filtra y acompaña cada pedido de principio a fin.",
+    },
+    tables: {
+      eyebrow: "Salón y caja",
+      title: "Mesas y cobros",
+      subtitle: "Consulta cuánto debe cada mesa, cobra y separa las cuentas pagadas.",
+    },
+    products: {
+      eyebrow: "Tu carta",
+      title: "Menú y productos",
+      subtitle: "Administra precios, disponibilidad y cada detalle del menú.",
+    },
+    team: {
+      eyebrow: "Gente DomiTacos",
+      title: "Equipo",
+      subtitle: "Turnos, disponibilidad y desempeño de todo el local.",
+    },
+    reports: {
+      eyebrow: "Inteligencia del negocio",
+      title: "Reportes",
+      subtitle: "Ventas, canales y productos descargables en un clic.",
+    },
+  };
+
+  const header = headers[view];
+
+  return (
+    <div className="admin-app">
+      <aside className="admin-sidebar">
+        <button type="button" className="sidebar-brand" onClick={() => setView("overview")}>
+          <Brand />
+        </button>
+        <button type="button" className="store-selector" onClick={() => setStoreOpen(true)}>
+          <span className="store-selector__icon">
+            <Store size={17} />
+          </span>
+          <span>
+            <small>Sucursal activa</small>
+            <strong>Zipaquirá</strong>
+          </span>
+          <ChevronDown size={14} />
+        </button>
+
+        <nav className="admin-nav" aria-label="Navegación administrador">
+          <span className="admin-nav__label">Principal</span>
+          {navItems.slice(0, 4).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={view === item.id ? "is-active" : ""}
+              onClick={() => setView(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.id === "orders" && activeOrders.length > 0 && (
+                <b className="admin-nav__badge">{activeOrders.length}</b>
+              )}
+            </button>
+          ))}
+          <span className="admin-nav__label admin-nav__label--spaced">Equipo</span>
+          {navItems.slice(4).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={view === item.id ? "is-active" : ""}
+              onClick={() => setView(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-status">
+          <div className="sidebar-status__head">
+            <span className="live-dot" />
+            <strong>Local abierto</strong>
+            <span>12:00 – 22:00</span>
+          </div>
+          <div className="sidebar-status__meter">
+            <span style={{ width: "68%" }} />
+          </div>
+          <small>68% de capacidad en cocina</small>
+        </div>
+
+        <div className="sidebar-user">
+          <Avatar name="Valentina Ruiz" />
+          <span>
+            <strong>Valentina Ruiz</strong>
+            <small>Administradora</small>
+          </span>
+          <MoreHorizontal size={17} />
+        </div>
+      </aside>
+
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <div className="admin-topbar__mobile-brand">
+            <Brand />
+          </div>
+          <div className="admin-topbar__crumb">
+            <span>DomiTacos</span>
+            <ChevronRight size={13} />
+            <strong>{header.title}</strong>
+          </div>
+          <div className="admin-topbar__actions">
+            <span className="open-pill">
+              <span className="live-dot" /> En vivo
+            </span>
+            <div className="admin-role">
+              <RoleSwitcher tone="light" />
+            </div>
+            <button
+              type="button"
+              className="icon-button icon-button--soft admin-bell"
+              aria-label="Notificaciones"
+              onClick={() => notify("2 pedidos nuevos por revisar", "info")}
+            >
+              <Bell size={18} />
+              <i />
+            </button>
+            <Avatar name="Valentina Ruiz" size="sm" />
+          </div>
+        </header>
+
+        <main className="admin-content">
+          <div className="admin-page-head">
+            <div>
+              <span className="eyebrow eyebrow--small">{header.eyebrow}</span>
+              <h1>{header.title}</h1>
+              <p>{header.subtitle}</p>
+            </div>
+            {view === "overview" && (
+              <div className="admin-page-head__actions">
+                <button type="button" className="btn btn--outline btn--sm" onClick={exportOrders}>
+                  <Download size={15} />
+                  Exportar
+                </button>
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => setView("orders")}>
+                  Ver pedidos
+                  <ArrowUpRight size={15} />
+                </button>
+              </div>
+            )}
+            {view === "products" && (
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => openEditor()}>
+                <Plus size={16} />
+                Nuevo producto
+              </button>
+            )}
+            {view === "team" && (
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => setTeamModalOpen(true)}>
+                <Plus size={16} />
+                Agregar al equipo
+              </button>
+            )}
+            {view === "reports" && (
+              <button type="button" className="btn btn--primary btn--sm" onClick={exportOrders}>
+                <Download size={16} />
+                Descargar reporte
+              </button>
+            )}
+          </div>
+
+          {view === "overview" && (
+            <Overview
+              sales={sales}
+              ordersCount={state.orders.length}
+              avgTicket={avgTicket}
+              activeOrders={activeOrders}
+              completedOrders={completedOrders}
+              onOrder={setSelectedOrder}
+              onShowOrders={() => setView("orders")}
+            />
+          )}
+          {view === "orders" && (
+            <OrdersView
+              orders={state.orders}
+              onOrder={setSelectedOrder}
+              onShowProducts={() => setView("products")}
+            />
+          )}
+          {view === "tables" && (
+            <TablesView
+              orders={state.orders}
+              onPay={handlePayTable}
+              onReopen={handleReopenTable}
+            />
+          )}
+          {view === "products" && (
+            <ProductsView
+              products={state.products}
+              onEdit={openEditor}
+              onDelete={setDeletingProduct}
+              onDuplicate={(product) => {
+                saveProduct({
+                  ...product,
+                  id: `product-${Date.now()}`,
+                  name: `${product.name} (copia)`,
+                  popular: false,
+                  badge: "Nuevo",
+                });
+                notify(`${product.name} duplicado en el menú`);
+              }}
+              onToggle={(product) => {
+                toggleProductAvailability(product.id);
+                notify(
+                  `${product.name} ${product.available ? "marcado como agotado" : "disponible de nuevo"}`,
+                  "info",
+                );
+              }}
+            />
+          )}
+          {view === "team" && (
+            <TeamView
+              staff={state.staff}
+              onToggleStatus={toggleStaffStatus}
+              onAdd={() => setTeamModalOpen(true)}
+            />
+          )}
+          {view === "reports" && (
+            <ReportsView
+              orders={state.orders}
+              sales={sales}
+              dineInCount={dineInCount}
+              deliveryCount={deliveryCount}
+              onExport={exportOrders}
+            />
+          )}
+        </main>
+      </div>
+
+      <AdminMobileNav view={view} onChange={setView} ordersCount={activeOrders.length} />
+
+      <OrderDetailDrawer
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+        productImage={(id) => productById(id)?.image ?? ""}
+        onTrack={(order) => {
+          trackOrder(order.id);
+          setSelectedOrder(null);
+          notify(`Siguiendo el pedido ${order.code}`, "info");
+        }}
+      />
+
+      <Modal
+        open={storeOpen}
+        onClose={() => setStoreOpen(false)}
+        className="store-modal"
+        label="Información de la sucursal"
+      >
+        <div className="store-modal__head">
+          <span className="store-modal__icon">
+            <Store size={22} />
+          </span>
+          <div>
+            <span className="eyebrow eyebrow--small">Sucursal activa</span>
+            <h2>{STORE.name}</h2>
+          </div>
+        </div>
+        <div className="store-modal__rows">
+          <div>
+            <MapPin size={16} />
+            <span>
+              <small>Dirección</small>
+              <strong>{STORE.address}</strong>
+              <em>{STORE.city}</em>
+            </span>
+          </div>
+          <div>
+            <Phone size={16} />
+            <span>
+              <small>Teléfono</small>
+              <strong>{STORE.phone}</strong>
+            </span>
+          </div>
+          <div>
+            <Clock3 size={16} />
+            <span>
+              <small>Horario</small>
+              <strong>Lunes a domingo · {STORE.hours}</strong>
+            </span>
+          </div>
+          <div>
+            <UtensilsCrossed size={16} />
+            <span>
+              <small>Salón</small>
+              <strong>{TABLES.length} mesas · Salón, terraza y barra</strong>
+            </span>
+          </div>
+        </div>
+        <div className="store-modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={() => setStoreOpen(false)}>
+            Cerrar
+          </button>
+          <a
+            className="btn btn--primary"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              `${STORE.address}, ${STORE.city}`,
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ExternalLink size={15} />
+            Ver en mapas
+          </a>
+        </div>
+      </Modal>
+
+      <StaffModal
+        open={teamModalOpen}
+        onClose={() => setTeamModalOpen(false)}
+        onSave={(member) => {
+          addStaffMember(member);
+          notify(`${member.name} agregado al equipo`);
+          setTeamModalOpen(false);
+        }}
+      />
+
+      <ProductEditor
+        open={editorOpen}
+        product={editingProduct}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditingProduct(null);
+        }}
+        onSave={(product) => {
+          saveProduct(product);
+          notify(editingProduct ? "Producto actualizado" : "Producto agregado al menú");
+          setEditorOpen(false);
+          setEditingProduct(null);
+        }}
+      />
+
+      <Modal
+        open={Boolean(deletingProduct)}
+        onClose={() => setDeletingProduct(null)}
+        className="confirm-modal"
+        label="Cerrar confirmación"
+      >
+        {deletingProduct && (
+          <>
+            <span className="confirm-modal__icon">
+              <Trash2 size={22} />
+            </span>
+            <h2>¿Eliminar {deletingProduct.name}?</h2>
+            <p>
+              Saldrá del menú para tus clientes. Los pedidos anteriores no se verán
+              afectados.
+            </p>
+            <div className="confirm-modal__actions">
+              <button type="button" className="btn btn--ghost" onClick={() => setDeletingProduct(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--danger" onClick={handleDelete}>
+                Sí, eliminar
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function TeamView({
+  staff,
+  onToggleStatus,
+  onAdd,
+}: {
+  staff: StaffMember[];
+  onToggleStatus: (id: string) => void;
+  onAdd: () => void;
+}) {
+  const statusLabel: Record<StaffStatus, string> = {
+    active: "En turno",
+    break: "En descanso",
+    off: "Fuera de turno",
+  };
+  const active = staff.filter((member) => member.status === "active");
+  const rating =
+    staff.filter((member) => member.rating).reduce((sum, member) => sum + (member.rating ?? 0), 0) /
+    Math.max(1, staff.filter((member) => member.rating).length);
+
+  return (
+    <div className="team-view">
+      <div className="team-summary">
+        <div>
+          <span className="team-summary__icon"><Users size={19} /></span>
+          <span>
+            <small>En el equipo</small>
+            <strong>{staff.length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--green"><Check size={19} /></span>
+          <span>
+            <small>En turno ahora</small>
+            <strong>{active.length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--orange"><StarIcon /></span>
+          <span>
+            <small>Calificación promedio</small>
+            <strong>{rating.toFixed(1)}</strong>
+          </span>
+        </div>
+        <button type="button" className="team-summary__add" onClick={onAdd}>
+          <Plus size={18} />
+          Agregar
+        </button>
+      </div>
+
+      <div className="team-grid">
+        {staff.map((member) => (
+          <article className="team-card" key={member.id}>
+            <div className="team-card__head">
+              <Avatar name={member.name} />
+              <span>
+                <strong>{member.name}</strong>
+                <small>{member.role}</small>
+              </span>
+              <span className={`staff-status staff-status--${member.status}`}>
+                <i />
+                {statusLabel[member.status]}
+              </span>
+            </div>
+            <div className="team-card__meta">
+              <span>
+                <Clock3 size={13} />
+                {member.shift}
+              </span>
+              <span>
+                <Phone size={13} />
+                {member.phone}
+              </span>
+            </div>
+            <div className="team-card__stats">
+              <span>
+                <small>{member.role === "Domiciliario" ? "Entregas" : "Estado"}</small>
+                <strong>{member.role === "Domiciliario" ? member.deliveries : statusLabel[member.status]}</strong>
+              </span>
+              <span>
+                <small>Calificación</small>
+                <strong>{member.rating ? `${member.rating.toFixed(1)} ★` : "—"}</strong>
+              </span>
+            </div>
+            <button type="button" className="btn btn--outline btn--sm team-card__action" onClick={() => onToggleStatus(member.id)}>
+              {member.status === "active" ? "Poner en descanso" : member.status === "break" ? "Cerrar turno" : "Iniciar turno"}
+            </button>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StarIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2.6l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.66l-5.91 3.1 1.13-6.57L2.45 9.54l6.6-.96L12 2.6Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function ReportsView({
+  orders,
+  sales,
+  dineInCount,
+  deliveryCount,
+  onExport,
+}: {
+  orders: Order[];
+  sales: number;
+  dineInCount: number;
+  deliveryCount: number;
+  onExport: () => void;
+}) {
+  const topProducts = useMemo(() => {
+    const map = new Map<string, { name: string; quantity: number; revenue: number }>();
+    orders.forEach((order) => {
+      order.items.forEach((item) => {
+        const current = map.get(item.productId) ?? { name: item.name, quantity: 0, revenue: 0 };
+        current.quantity += item.quantity;
+        current.revenue += item.price * item.quantity;
+        map.set(item.productId, current);
+      });
+    });
+    return [...map.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 6);
+  }, [orders]);
+
+  const averageTicket = orders.length ? Math.round(sales / orders.length) : 0;
+  const maxQuantity = Math.max(1, ...topProducts.map((product) => product.quantity));
+  const dineInShare = orders.length ? Math.round((dineInCount / orders.length) * 100) : 0;
+
+  const exportProducts = () => {
+    const rows: Array<Array<string | number>> = [
+      ["Producto", "Unidades", "Ingresos"],
+      ...topProducts.map((product) => [product.name, product.quantity, product.revenue]),
+    ];
+    downloadFile(`domitacos-productos-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
+  };
+
+  return (
+    <div className="reports-view">
+      <div className="report-kpis">
+        <article className="report-kpi report-kpi--red">
+          <span className="report-kpi__icon"><Wallet size={19} /></span>
+          <small>Ventas registradas</small>
+          <strong>{money(sales)}</strong>
+          <span className="report-kpi__hint">Todos los pedidos del prototipo</span>
+        </article>
+        <article className="report-kpi report-kpi--orange">
+          <span className="report-kpi__icon"><ClipboardList size={19} /></span>
+          <small>Ticket promedio</small>
+          <strong>{money(averageTicket)}</strong>
+          <span className="report-kpi__hint">{orders.length} pedidos analizados</span>
+        </article>
+        <article className="report-kpi report-kpi--green">
+          <span className="report-kpi__icon"><UtensilsCrossed size={19} /></span>
+          <small>Consumo en mesa</small>
+          <strong>{dineInShare}%</strong>
+          <span className="report-kpi__hint">{dineInCount} pedidos en el local</span>
+        </article>
+        <article className="report-kpi report-kpi--blue">
+          <span className="report-kpi__icon"><Bike size={19} /></span>
+          <small>Domicilios</small>
+          <strong>{deliveryCount}</strong>
+          <span className="report-kpi__hint">Pedidos a domicilio</span>
+        </article>
+      </div>
+
+      <div className="report-grid">
+        <section className="report-card">
+          <div className="report-card__head">
+            <div>
+              <span className="eyebrow eyebrow--small">Más vendidos</span>
+              <h3>Productos estrella</h3>
+            </div>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={exportProducts}>
+              <Download size={14} />
+              CSV
+            </button>
+          </div>
+          <div className="report-bars">
+            {topProducts.map((product) => (
+              <div className="report-bar" key={product.name}>
+                <div>
+                  <strong>{product.name}</strong>
+                  <span>{product.quantity} uds · {money(product.revenue)}</span>
+                </div>
+                <div className="report-bar__track">
+                  <span style={{ width: `${(product.quantity / maxQuantity) * 100}%` }} />
+                </div>
+              </div>
+            ))}
+            {topProducts.length === 0 && <p className="report-empty">Aún no hay ventas registradas.</p>}
+          </div>
+        </section>
+
+        <section className="report-card">
+          <div className="report-card__head">
+            <div>
+              <span className="eyebrow eyebrow--small">Canales</span>
+              <h3>Mesa vs. domicilio</h3>
+            </div>
+          </div>
+          <div className="channel-split">
+            <div className="channel-split__visual" style={{ ["--share" as string]: `${dineInShare}%` }}>
+              <span>{dineInShare}%</span>
+              <small>en mesa</small>
+            </div>
+            <div className="channel-split__legend">
+              <span>
+                <i className="channel-dot channel-dot--table" />
+                En mesa <strong>{dineInCount}</strong>
+              </span>
+              <span>
+                <i className="channel-dot channel-dot--delivery" />
+                A domicilio <strong>{deliveryCount}</strong>
+              </span>
+            </div>
+          </div>
+          <div className="report-card__note">
+            <InfoIcon />
+            Los pedidos en mesa se marcan como servidos y no generan cobro de domicilio.
+          </div>
+        </section>
+
+        <section className="report-card report-card--wide">
+          <div className="report-card__head">
+            <div>
+              <span className="eyebrow eyebrow--small">Exportación</span>
+              <h3>Reportes listos para descargar</h3>
+            </div>
+            <button type="button" className="btn btn--primary btn--sm" onClick={onExport}>
+              <Download size={15} />
+              Descargar todo
+            </button>
+          </div>
+          <div className="export-grid">
+            <button type="button" className="export-card" onClick={onExport}>
+              <span className="export-card__icon"><ClipboardList size={18} /></span>
+              <span>
+                <strong>Pedidos detallados</strong>
+                <small>Servicio, mesa, cliente, estado y totales</small>
+              </span>
+              <Download size={15} />
+            </button>
+            <button type="button" className="export-card" onClick={exportProducts}>
+              <span className="export-card__icon export-card__icon--orange"><Flame size={18} /></span>
+              <span>
+                <strong>Ventas por producto</strong>
+                <small>Unidades e ingresos por plato</small>
+              </span>
+              <Download size={15} />
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 10.6v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+function StaffModal({
+  open,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSave: (member: StaffMember) => void;
+}) {
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<StaffMember["role"]>("Mesero");
+  const [phone, setPhone] = useState("");
+  const [shift, setShift] = useState("12:00 p.m. – 8:00 p.m.");
+
+  useEffect(() => {
+    if (!open) {
+      setName("");
+      setRole("Mesero");
+      setPhone("");
+      setShift("12:00 p.m. – 8:00 p.m.");
+    }
+  }, [open]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim().length < 3) return;
+    onSave({
+      id: `staff-${Date.now()}`,
+      name: name.trim(),
+      role,
+      phone: phone.trim() || "300 000 0000",
+      shift,
+      status: "active",
+      deliveries: 0,
+      rating: 5,
+    });
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="staff-modal" label="Agregar integrante del equipo">
+      <form onSubmit={submit}>
+        <div className="staff-modal__head">
+          <span className="confirm-modal__icon">
+            <Users size={22} />
+          </span>
+          <h2>Agregar al equipo</h2>
+          <p>Registra a la persona y su turno para tener el local bajo control.</p>
+        </div>
+        <label className="form-field">
+          <span>Nombre completo</span>
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Ana María Gómez" />
+        </label>
+        <div className="form-row">
+          <label className="form-field">
+            <span>Rol</span>
+            <select value={role} onChange={(event) => setRole(event.target.value as StaffMember["role"])}>
+              {["Administradora", "Taquero", "Cocina", "Mesero", "Domiciliario"].map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>Teléfono</span>
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="300 000 0000" inputMode="tel" />
+          </label>
+        </div>
+        <label className="form-field">
+          <span>Turno</span>
+          <input value={shift} onChange={(event) => setShift(event.target.value)} placeholder="12:00 p.m. – 8:00 p.m." />
+        </label>
+        <div className="staff-modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="btn btn--primary" disabled={name.trim().length < 3}>
+            <Plus size={15} />
+            Agregar al equipo
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function TablesView({
+  orders,
+  onPay,
+  onReopen,
+}: {
+  orders: Order[];
+  onPay: (tableNumber: number, method: PaymentMethod) => void;
+  onReopen: (tableNumber: number) => void;
+}) {
+  const groups = TABLES.map((table) => {
+    const tableOrders = orders.filter(
+      (order) =>
+        order.serviceType === "dine_in" &&
+        order.tableNumber === table.number &&
+        !order.tableReleasedAt,
+    );
+    return {
+      table,
+      orders: tableOrders,
+      bill: tablePaymentSummary(tableOrders),
+    };
+  }).filter((group) => group.orders.length > 0);
+
+  const unpaid = groups.filter((group) => group.bill.dueTotal > 0);
+  const paid = groups.filter((group) => group.bill.dueTotal === 0);
+  const pendingAmount = unpaid.reduce((sum, group) => sum + group.bill.dueTotal, 0);
+  const paidAmount = groups.reduce((sum, group) => sum + group.bill.paidTotal, 0);
+
+  return (
+    <div className="payments-view">
+      <div className="payment-summary">
+        <div>
+          <span className="payment-summary__icon"><Users size={18} /></span>
+          <span>
+            <small>Mesas ocupadas</small>
+            <strong>{groups.length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="payment-summary__icon payment-summary__icon--navy"><Wallet size={18} /></span>
+          <span>
+            <small>Por cobrar</small>
+            <strong>{money(pendingAmount)}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="payment-summary__icon payment-summary__icon--green"><Check size={18} /></span>
+          <span>
+            <small>Cobrado en mesas</small>
+            <strong>{money(paidAmount)}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="payment-summary__icon payment-summary__icon--gold"><Wallet size={18} /></span>
+          <span>
+            <small>Cuentas pagadas</small>
+            <strong>{paid.length}</strong>
+          </span>
+        </div>
+      </div>
+
+      <section className="payments-section payments-section--due">
+        <div className="payments-section__head">
+          <div>
+            <span className="eyebrow eyebrow--small">Caja pendiente</span>
+            <h2>Cuentas por cobrar</h2>
+          </div>
+          <span className="payments-section__count">{unpaid.length} mesas</span>
+        </div>
+        {unpaid.length ? (
+          <div className="payments-grid">
+            {unpaid.map((group) => (
+              <TableBillCard
+                key={group.table.number}
+                group={group}
+                onPay={onPay}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="payments-empty">
+            <Check size={20} />
+            <strong>No hay cuentas pendientes</strong>
+            <span>Todas las mesas activas están pagadas.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="payments-section payments-section--paid">
+        <div className="payments-section__head">
+          <div>
+            <span className="eyebrow eyebrow--small">Caja cerrada</span>
+            <h2>Cuentas pagadas</h2>
+          </div>
+          <span className="payments-section__count">{paid.length} mesas</span>
+        </div>
+        {paid.length ? (
+          <div className="payments-grid">
+            {paid.map((group) => (
+              <TableBillCard
+                key={group.table.number}
+                group={group}
+                onPay={onPay}
+                onReopen={onReopen}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="payments-empty">
+            <Wallet size={20} />
+            <strong>Aún no hay cuentas pagadas</strong>
+            <span>Cuando cobres una mesa aparecerá en este apartado.</span>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function TableBillCard({
+  group,
+  onPay,
+  onReopen,
+}: {
+  group: {
+    table: (typeof TABLES)[number];
+    orders: Order[];
+    bill: ReturnType<typeof tablePaymentSummary>;
+  };
+  onPay: (tableNumber: number, method: PaymentMethod) => void;
+  onReopen?: (tableNumber: number) => void;
+}) {
+  const [method, setMethod] = useState<PaymentMethod>("card");
+  const paid = group.bill.allPaid;
+  const partial = group.bill.partiallyPaid;
+
+  return (
+    <article className={`pay-table ${paid ? "is-paid" : "is-due"}`}>
+      <div className="pay-table__head">
+        <span className="pay-table__number">{group.table.number}</span>
+        <div className="pay-table__title">
+          <strong>Mesa {group.table.number}</strong>
+          <small>
+            {group.table.zone} · {group.orders.length}{" "}
+            {group.orders.length === 1 ? "comanda" : "comandas"}
+          </small>
+        </div>
+        <span className={`pay-table__status ${paid ? "is-paid" : ""}`}>
+          {paid ? "Pagada" : partial ? "Pago parcial" : "Por cobrar"}
+        </span>
+      </div>
+
+      <div className="pay-table__amounts">
+        <div>
+          <small>Total mesa</small>
+          <strong>{money(group.bill.total)}</strong>
+        </div>
+        <div>
+          <small>{paid ? "Cobrado" : "Por cobrar"}</small>
+          <strong className={paid ? "is-paid" : "is-due"}>
+            {money(paid ? group.bill.paidTotal : group.bill.dueTotal)}
+          </strong>
+        </div>
+        {partial && (
+          <div>
+            <small>Pagado antes</small>
+            <strong>{money(group.bill.paidTotal)}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="pay-table__orders">
+        {group.orders.map((order) => (
+          <div className="pay-order" key={order.id}>
+            <span className="pay-order__code">{order.code}</span>
+            <span className="pay-order__copy">
+              <strong>{order.customerName}</strong>
+              <small>{orderItemsCount(order)} ítems · {formatClock(order.createdAt)}</small>
+            </span>
+            <StatusBadge status={order.status} serviceType="dine_in" />
+            <span className="pay-order__total">{money(order.total)}</span>
+            <span className={`pay-order__paid ${order.paidAt ? "is-paid" : ""}`}>
+              {order.paidAt ? <Check size={12} /> : <Wallet size={12} />}
+              {order.paidAt ? "Pagada" : "Pendiente"}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {!paid ? (
+        <div className="pay-table__actions">
+          <div className="pay-methods" role="group" aria-label="Método de pago">
+            <button
+              type="button"
+              className={method === "cash" ? "is-active" : ""}
+              onClick={() => setMethod("cash")}
+            >
+              <Banknote size={14} />
+              Efectivo
+            </button>
+            <button
+              type="button"
+              className={method === "card" ? "is-active" : ""}
+              onClick={() => setMethod("card")}
+            >
+              <CreditCard size={14} />
+              Tarjeta
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn btn--success btn--full"
+            onClick={() => onPay(group.table.number, method)}
+          >
+            <Check size={15} />
+            Marcar como pagada · {money(group.bill.dueTotal)}
+          </button>
+        </div>
+      ) : (
+        <div className="pay-table__done">
+          <span>
+            <Check size={14} />
+            {PAYMENT_LABELS[group.bill.paidMethod ?? "card"]}
+            {group.bill.lastPaidAt ? ` · ${formatClock(group.bill.lastPaidAt)}` : ""}
+          </span>
+          {onReopen && (
+            <button type="button" onClick={() => onReopen(group.table.number)}>
+              Reabrir cuenta
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Overview({
+  sales,
+  ordersCount,
+  avgTicket,
+  activeOrders,
+  completedOrders,
+  onOrder,
+  onShowOrders,
+}: {
+  sales: number;
+  ordersCount: number;
+  avgTicket: number;
+  activeOrders: Order[];
+  completedOrders: Order[];
+  onOrder: (order: Order) => void;
+  onShowOrders: () => void;
+}) {
+  const { state } = useApp();
+  const [period, setPeriod] = useState<"today" | "week" | "month">("today");
+  const popular = useMemo(() => {
+    const map = new Map<string, { quantity: number; revenue: number; name: string; image: string }>();
+    state.orders.forEach((order) => {
+      order.items.forEach((item) => {
+        const current = map.get(item.productId) ?? {
+          quantity: 0,
+          revenue: 0,
+          name: item.name,
+          image: item.image,
+        };
+        current.quantity += item.quantity;
+        current.revenue += item.price * item.quantity;
+        map.set(item.productId, current);
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+  }, [state.orders]);
+
+  const statusCounts = statusOrder.map((status) => ({
+    status,
+    count: state.orders.filter((order) => order.status === status).length,
+  }));
+
+  return (
+    <div className="admin-overview">
+      <div className="kpi-grid">
+        <KpiCard
+          label="Ventas de hoy"
+          value={money(sales)}
+          trend="+18,2%"
+          positive
+          caption="vs. ayer"
+          icon={<Wallet size={19} />}
+          data={[22, 26, 21, 33, 30, 38, 35, 46, 42, 55, 51, 63]}
+          tone="red"
+        />
+        <KpiCard
+          label="Pedidos"
+          value={String(ordersCount)}
+          trend="+9,4%"
+          positive
+          caption="vs. ayer"
+          icon={<ShoppingBag size={19} />}
+          data={[4, 7, 5, 8, 6, 9, 7, 11, 9, 12, 10, 14]}
+          tone="orange"
+        />
+        <KpiCard
+          label="Ticket promedio"
+          value={money(avgTicket)}
+          trend="+5,1%"
+          positive
+          caption="vs. ayer"
+          icon={<CircleDollarSign size={19} />}
+          data={[30, 31, 32, 34, 33, 36, 35, 37, 39, 38, 41, 42]}
+          tone="green"
+        />
+        <KpiCard
+          label="Tiempo promedio"
+          value="34 min"
+          trend="−8,2%"
+          positive
+          caption="más rápido"
+          icon={<Timer size={19} />}
+          data={[42, 41, 43, 39, 40, 37, 38, 35, 36, 34, 35, 33]}
+          tone="blue"
+        />
+      </div>
+
+      <div className="overview-grid">
+        <section className="panel panel--chart">
+          <div className="panel__head">
+            <div>
+              <span className="panel__eyebrow">Rendimiento</span>
+              <h2>Ventas del negocio</h2>
+            </div>
+            <div className="segmented">
+              {(["today", "week", "month"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={period === item ? "is-active" : ""}
+                  onClick={() => setPeriod(item)}
+                >
+                  {item === "today" ? "Hoy" : item === "week" ? "Semana" : "Mes"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="chart-summary">
+            <div>
+              <strong>{money(sales)}</strong>
+              <span className="trend trend--positive">
+                <TrendingUp size={14} /> +18,2%
+              </span>
+            </div>
+            <span>
+              <i className="legend-dot legend-dot--primary" /> Período actual
+              <i className="legend-dot legend-dot--muted" /> Período anterior
+            </span>
+          </div>
+          <SalesChart period={period} />
+          <div className="chart-footer">
+            <span>
+              <Clock3 size={13} /> Actualizado hace 2 min
+            </span>
+            <span>Meta diaria: <strong>82%</strong></span>
+          </div>
+        </section>
+
+        <section className="panel popular-panel">
+          <div className="panel__head">
+            <div>
+              <span className="panel__eyebrow">Lo que más sale</span>
+              <h2>Productos populares</h2>
+            </div>
+            <button type="button" className="panel__link" onClick={onShowOrders}>
+              Ver menú <ChevronRight size={14} />
+            </button>
+          </div>
+          <div className="popular-list">
+            {popular.map((product, index) => {
+              const top = popular[0]?.quantity || 1;
+              return (
+                <div className="popular-item" key={product.name}>
+                  <span className="popular-item__rank">{String(index + 1).padStart(2, "0")}</span>
+                  <img src={product.image} alt="" />
+                  <div className="popular-item__copy">
+                    <strong>{product.name}</strong>
+                    <div className="popular-item__bar">
+                      <span style={{ width: `${(product.quantity / top) * 100}%` }} />
+                    </div>
+                    <small>{product.quantity} vendidos</small>
+                  </div>
+                  <strong className="popular-item__revenue">{compactMoney(product.revenue)}</strong>
+                </div>
+              );
+            })}
+          </div>
+          <div className="popular-panel__foot">
+            <span>
+              <Flame size={14} /> Top 5 del día
+            </span>
+            <span>{popular.reduce((sum, item) => sum + item.quantity, 0)} unidades</span>
+          </div>
+        </section>
+      </div>
+
+      <div className="overview-grid overview-grid--bottom">
+        <section className="panel recent-panel">
+          <div className="panel__head">
+            <div>
+              <span className="panel__eyebrow">En vivo</span>
+              <h2>Últimos pedidos</h2>
+            </div>
+            <button type="button" className="panel__link" onClick={onShowOrders}>
+              Ver todos <ChevronRight size={14} />
+            </button>
+          </div>
+          <div className="recent-table">
+            <div className="recent-table__head">
+              <span>Pedido</span>
+              <span>Cliente</span>
+              <span>Hora</span>
+              <span>Total</span>
+              <span>Estado</span>
+              <span />
+            </div>
+            {state.orders.slice(0, 6).map((order) => (
+              <button
+                type="button"
+                className="recent-row"
+                key={order.id}
+                onClick={() => onOrder(order)}
+              >
+                <span className="recent-row__code">{order.code}</span>
+                <span className="recent-row__client">
+                  <Avatar name={order.customerName} size="sm" tone="warm" />
+                  <span>
+                    <strong>{order.customerName}</strong>
+                    <small>{orderItemsCount(order)} ítems</small>
+                  </span>
+                </span>
+                <span>{formatClock(order.createdAt)}</span>
+                <span className="recent-row__total">{money(order.total)}</span>
+                <StatusBadge status={order.status} />
+                <ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel live-panel">
+          <div className="panel__head">
+            <div>
+              <span className="panel__eyebrow">Cocina y entrega</span>
+              <h2>Estado de la operación</h2>
+            </div>
+            <span className="live-pill">
+              <span className="live-dot" /> En vivo
+            </span>
+          </div>
+          <div className="live-stats">
+            {statusCounts
+              .filter((item) => item.status !== "delivered")
+              .map((item) => (
+                <button type="button" key={item.status} onClick={onShowOrders}>
+                  <span className={`live-stat__dot live-stat__dot--${item.status}`} />
+                  <strong>{item.count}</strong>
+                  <small>
+                    {item.status === "pending" && "Pendientes"}
+                    {item.status === "preparing" && "En cocina"}
+                    {item.status === "ready" && "Listos"}
+                    {item.status === "picked_up" && "Recogidos"}
+                    {item.status === "on_the_way" && "En camino"}
+                  </small>
+                </button>
+              ))}
+          </div>
+          <div className="live-progress">
+            <div>
+              <span>Pedidos completados hoy</span>
+              <strong>
+                {completedOrders.length}/{state.orders.length}
+              </strong>
+            </div>
+            <div className="live-progress__bar">
+              <span style={{ width: `${(completedOrders.length / Math.max(1, state.orders.length)) * 100}%` }} />
+            </div>
+          </div>
+          <div className="live-kitchen">
+            <span className="live-kitchen__icon">
+              <ChefHat size={20} />
+            </span>
+            <div>
+              <small>Taquero en turno</small>
+              <strong>Beto Domínguez</strong>
+            </div>
+            <span className="live-kitchen__status">
+              <span className="live-dot" />
+              Activo
+            </span>
+          </div>
+          <div className="live-actions">
+            <button type="button" className="btn btn--outline btn--sm" onClick={onShowOrders}>
+              <ClipboardList size={14} />
+              Ver pedidos activos
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  trend,
+  positive,
+  caption,
+  icon,
+  data,
+  tone,
+}: {
+  label: string;
+  value: string;
+  trend: string;
+  positive: boolean;
+  caption: string;
+  icon: ReactNode;
+  data: number[];
+  tone: "red" | "orange" | "green" | "blue";
+}) {
+  return (
+    <div className={`kpi-card kpi-card--${tone}`}>
+      <div className="kpi-card__head">
+        <span className="kpi-card__icon">{icon}</span>
+        <span className={`trend ${positive ? "trend--positive" : "trend--negative"}`}>
+          {positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+          {trend}
+        </span>
+      </div>
+      <span className="kpi-card__label">{label}</span>
+      <div className="kpi-card__value-row">
+        <strong>{value}</strong>
+        <Sparkline data={data} tone={tone} />
+      </div>
+      <small className="kpi-card__caption">{caption}</small>
+    </div>
+  );
+}
+
+function Sparkline({ data, tone }: { data: number[]; tone: string }) {
+  const max = Math.max(...data);
+  const min = Math.min(...data);
+  const range = max - min || 1;
+  const points = data
+    .map((value, index) => {
+      const x = (index / (data.length - 1)) * 78;
+      const y = 28 - ((value - min) / range) * 24;
+      return `${x},${y}`;
+    })
+    .join(" ");
+  return (
+    <svg className={`sparkline sparkline--${tone}`} viewBox="0 0 78 32" aria-hidden="true">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+const chartSets = {
+  today: {
+    primary: [18, 30, 26, 44, 38, 55, 49, 67, 61, 78, 72, 92],
+    secondary: [12, 22, 20, 29, 26, 37, 35, 47, 44, 51, 53, 62],
+    labels: ["9am", "10am", "11am", "12pm", "1pm", "2pm", "3pm", "4pm", "5pm", "6pm", "7pm", "8pm"],
+    total: "$1.248.900",
+    growth: "+18,2%",
+  },
+  week: {
+    primary: [42, 56, 48, 70, 63, 84, 91],
+    secondary: [34, 40, 39, 53, 51, 66, 71],
+    labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
+    total: "$7.842.600",
+    growth: "+22,6%",
+  },
+  month: {
+    primary: [180, 205, 192, 240, 228, 276, 264, 309, 290, 334, 318, 360],
+    secondary: [150, 169, 166, 194, 190, 220, 214, 246, 238, 268, 259, 288],
+    labels: ["1", "4", "7", "10", "13", "16", "19", "22", "25", "27", "29", "30"],
+    total: "$31.480.200",
+    growth: "+27,4%",
+  },
+};
+
+function SalesChart({ period }: { period: "today" | "week" | "month" }) {
+  const chart = chartSets[period];
+  const width = 760;
+  const height = 250;
+  const padX = 20;
+  const padY = 24;
+  const all = [...chart.primary, ...chart.secondary];
+  const max = Math.max(...all) * 1.12;
+  const toPoint = (value: number, index: number, length: number) => {
+    const x = padX + (index / (length - 1)) * (width - padX * 2);
+    const y = height - padY - (value / max) * (height - padY * 2);
+    return [x, y] as const;
+  };
+  const primaryPoints = chart.primary.map((value, index) =>
+    toPoint(value, index, chart.primary.length),
+  );
+  const secondaryPoints = chart.secondary.map((value, index) =>
+    toPoint(value, index, chart.secondary.length),
+  );
+  const makeSmooth = (points: ReadonlyArray<readonly [number, number]>) => {
+    if (!points.length) return "";
+    return points.reduce((path, point, index) => {
+      if (index === 0) return `M ${point[0]} ${point[1]}`;
+      const previous = points[index - 1];
+      const controlX = (previous[0] + point[0]) / 2;
+      return `${path} C ${controlX} ${previous[1]}, ${controlX} ${point[1]}, ${point[0]} ${point[1]}`;
+    }, "");
+  };
+  const primaryLine = makeSmooth(primaryPoints);
+  const area = `${primaryLine} L ${primaryPoints[primaryPoints.length - 1][0]} ${height - padY} L ${primaryPoints[0][0]} ${height - padY} Z`;
+  const gridLines = [0.2, 0.4, 0.6, 0.8];
+
+  return (
+    <div className="sales-chart">
+      <div className="sales-chart__y">
+        {[100, 75, 50, 25, 0].map((value) => (
+          <span key={value}>{Math.round((max * value) / 100)}k</span>
+        ))}
+      </div>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de ventas ${period}`}>
+        <defs>
+          <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#A63D32" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#A63D32" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {gridLines.map((line) => {
+          const y = padY + line * (height - padY * 2);
+          return (
+            <line
+              key={line}
+              x1={padX}
+              x2={width - padX}
+              y1={y}
+              y2={y}
+              stroke="rgba(30,20,16,0.075)"
+              strokeDasharray="3 5"
+            />
+          );
+        })}
+        <path d={area} fill={`url(#area-${period})`} />
+        <path
+          d={makeSmooth(secondaryPoints)}
+          fill="none"
+          stroke="rgba(30,20,16,0.22)"
+          strokeWidth="2"
+          strokeDasharray="5 6"
+          strokeLinecap="round"
+        />
+        <path
+          d={primaryLine}
+          fill="none"
+          stroke="#A63D32"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        {primaryPoints.map(([x, y], index) => (
+          <circle
+            key={index}
+            cx={x}
+            cy={y}
+            r={index === primaryPoints.length - 1 ? 4.5 : 2.5}
+            fill={index === primaryPoints.length - 1 ? "#A63D32" : "#fff8ef"}
+            stroke="#A63D32"
+            strokeWidth={index === primaryPoints.length - 1 ? 3 : 2}
+            className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
+          />
+        ))}
+      </svg>
+      <div className="sales-chart__x">
+        {chart.labels.map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OrdersView({
+  orders,
+  onOrder,
+  onShowProducts,
+}: {
+  orders: Order[];
+  onOrder: (order: Order) => void;
+  onShowProducts: () => void;
+}) {
+  const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
+  const [showFilters, setShowFilters] = useState(false);
+
+  const filtered = orders.filter((order) => {
+    const groupMatch =
+      filter === "all" ||
+      (filter === "active" && order.status !== "delivered") ||
+      (filter === "completed" && order.status === "delivered");
+    const statusMatch = statusFilter === "all" || order.status === statusFilter;
+    const queryMatch =
+      !query.trim() ||
+      `${order.code} ${order.customerName} ${orderLocation(order)} ${order.tableNumber ?? ""}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase());
+    return groupMatch && statusMatch && queryMatch;
+  });
+
+  const active = orders.filter((order) => order.status !== "delivered");
+  const completed = orders.filter((order) => order.status === "delivered");
+
+  return (
+    <div className="orders-view">
+      <div className="orders-toolbar">
+        <div className="orders-tabs">
+          <button
+            type="button"
+            className={filter === "all" ? "is-active" : ""}
+            onClick={() => setFilter("all")}
+          >
+            Todos <span>{orders.length}</span>
+          </button>
+          <button
+            type="button"
+            className={filter === "active" ? "is-active" : ""}
+            onClick={() => setFilter("active")}
+          >
+            Activos <span>{active.length}</span>
+          </button>
+          <button
+            type="button"
+            className={filter === "completed" ? "is-active" : ""}
+            onClick={() => setFilter("completed")}
+          >
+            Completados <span>{completed.length}</span>
+          </button>
+        </div>
+        <div className="orders-tools">
+          <label className="table-search">
+            <Search size={15} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Buscar pedido o cliente..."
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda">
+                <X size={13} />
+              </button>
+            )}
+          </label>
+          <div className="filter-wrap">
+            <button
+              type="button"
+              className={`btn btn--outline btn--sm ${showFilters ? "is-active" : ""}`}
+              onClick={() => setShowFilters((value) => !value)}
+            >
+              <SlidersHorizontal size={15} />
+              Filtrar
+              {statusFilter !== "all" && <span className="filter-count">1</span>}
+            </button>
+            {showFilters && (
+              <div className="filter-popover">
+                <span>Estado del pedido</span>
+                <button
+                  type="button"
+                  className={statusFilter === "all" ? "is-active" : ""}
+                  onClick={() => setStatusFilter("all")}
+                >
+                  Todos los estados
+                  {statusFilter === "all" && <Check size={13} />}
+                </button>
+                {statusOrder.map((status) => (
+                  <button
+                    type="button"
+                    key={status}
+                    className={statusFilter === status ? "is-active" : ""}
+                    onClick={() => setStatusFilter(status)}
+                  >
+                    {status === "pending" && "Recibido"}
+                    {status === "ready" && "Listo"}
+                    {status === "picked_up" && "Recogido"}
+                    {status === "on_the_way" && "En camino"}
+                    {status === "delivered" && "Entregado"}
+                    {statusFilter === status && <Check size={13} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button type="button" className="icon-button icon-button--soft" onClick={onShowProducts} aria-label="Ir a productos">
+            <UtensilsCrossed size={17} />
+          </button>
+        </div>
+      </div>
+
+      <div className="orders-table-card">
+        <div className="orders-table__head">
+          <span>Pedido</span>
+          <span>Cliente</span>
+          <span>Dirección</span>
+          <span>Hora</span>
+          <span>Ítems</span>
+          <span>Total</span>
+          <span>Estado</span>
+          <span />
+        </div>
+        {filtered.map((order) => (
+          <button
+            type="button"
+            className="order-row"
+            key={order.id}
+            onClick={() => onOrder(order)}
+          >
+            <span className="order-row__code">
+              <strong>{order.code}</strong>
+              {order.status !== "delivered" && <i className="live-dot" />}
+            </span>
+            <span className="order-row__client">
+              <Avatar name={order.customerName} size="sm" />
+              <span>
+                <strong>{order.customerName}</strong>
+                <small>{order.phone}</small>
+              </span>
+            </span>
+            <span className="order-row__address">
+              {order.serviceType === "dine_in" ? <UtensilsCrossed size={13} /> : <MapPin size={13} />}
+              {orderLocation(order)}
+            </span>
+            <span>{formatClock(order.createdAt)}</span>
+            <span>{orderItemsCount(order)}</span>
+            <span className="order-row__total">{money(order.total)}</span>
+            <StatusBadge status={order.status} serviceType={order.serviceType} />
+            <span className="order-row__arrow">
+              <ChevronRight size={16} />
+            </span>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <div className="table-empty">
+            <Search size={22} />
+            <strong>No encontramos pedidos</strong>
+            <span>Prueba con otro filtro o término de búsqueda.</span>
+          </div>
+        )}
+      </div>
+      <div className="orders-footer">
+        <span>Mostrando {filtered.length} de {orders.length} pedidos</span>
+        <span>
+          <span className="live-dot" /> Actualización en tiempo real
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ProductsView({
+  products,
+  onEdit,
+  onDelete,
+  onDuplicate,
+  onToggle,
+}: {
+  products: Product[];
+  onEdit: (product: Product) => void;
+  onDelete: (product: Product) => void;
+  onDuplicate: (product: Product) => void;
+  onToggle: (product: Product) => void;
+}) {
+  const [category, setCategory] = useState<Category | "Todos">("Todos");
+  const [query, setQuery] = useState("");
+  const filtered = products.filter((product) => {
+    const categoryMatch = category === "Todos" || product.category === category;
+    const queryMatch =
+      !query.trim() ||
+      product.name.toLowerCase().includes(query.trim().toLowerCase());
+    return categoryMatch && queryMatch;
+  });
+
+  return (
+    <div className="products-view">
+      <div className="products-summary">
+        <div>
+          <span className="products-summary__icon">
+            <UtensilsCrossed size={19} />
+          </span>
+          <span>
+            <small>Productos activos</small>
+            <strong>{products.filter((product) => product.available).length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="products-summary__icon products-summary__icon--orange">
+            <Package size={19} />
+          </span>
+          <span>
+            <small>Agotados</small>
+            <strong>{products.filter((product) => !product.available).length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="products-summary__icon products-summary__icon--green">
+            <Flame size={19} />
+          </span>
+          <span>
+            <small>Destacados</small>
+            <strong>{products.filter((product) => product.popular).length}</strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="products-toolbar">
+        <div className="products-filters">
+          <button
+            type="button"
+            className={`category-pill category-pill--sm ${category === "Todos" ? "is-active" : ""}`}
+            onClick={() => setCategory("Todos")}
+          >
+            Todos
+          </button>
+          {categories.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className={`category-pill category-pill--sm ${category === item ? "is-active" : ""}`}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <label className="table-search">
+          <Search size={15} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar producto..."
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda">
+              <X size={13} />
+            </button>
+          )}
+        </label>
+      </div>
+
+      <div className="products-table-card">
+        <div className="products-table__head">
+          <span>Producto</span>
+          <span>Categoría</span>
+          <span>Precio</span>
+          <span>Preparación</span>
+          <span>Disponible</span>
+          <span>Acciones</span>
+        </div>
+        {filtered.map((product) => (
+          <div className="product-row" key={product.id}>
+            <div className="product-row__product">
+              <img src={product.image} alt="" />
+              <span>
+                <strong>
+                  {product.name}
+                  {product.popular && <Flame size={12} className="product-row__popular" />}
+                </strong>
+                <small>{product.badge || (product.spicy ? "Con picante" : "Suave")}</small>
+              </span>
+            </div>
+            <span className="product-row__category">{product.category}</span>
+            <strong className="product-row__price">{money(product.price)}</strong>
+            <span className="product-row__prep">
+              <Clock3 size={13} /> {product.prepTime}
+            </span>
+            <label className="switch">
+              <input
+                type="checkbox"
+                checked={product.available}
+                onChange={() => onToggle(product)}
+                aria-label={`Disponibilidad de ${product.name}`}
+              />
+              <span className="switch__track">
+                <span className="switch__thumb" />
+              </span>
+            </label>
+            <div className="product-row__actions">
+              <button type="button" className="icon-button icon-button--soft" onClick={() => onEdit(product)} aria-label={`Editar ${product.name}`}>
+                <Pencil size={15} />
+              </button>
+              <button type="button" className="icon-button icon-button--soft" onClick={() => onDuplicate(product)} aria-label={`Duplicar ${product.name}`}>
+                <Copy size={15} />
+              </button>
+              <button type="button" className="icon-button icon-button--soft icon-button--danger" onClick={() => onDelete(product)} aria-label={`Eliminar ${product.name}`}>
+                <Trash2 size={15} />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="orders-footer">
+        <span>{filtered.length} productos en esta vista</span>
+        <span>Los cambios se reflejan de inmediato en el menú del cliente.</span>
+      </div>
+    </div>
+  );
+}
+
+function AdminMobileNav({
+  view,
+  onChange,
+  ordersCount,
+}: {
+  view: AdminView;
+  onChange: (view: AdminView) => void;
+  ordersCount: number;
+}) {
+  return (
+    <nav className="admin-mobile-nav" aria-label="Navegación administrador">
+      {navItems.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={view === item.id ? "is-active" : ""}
+          onClick={() => onChange(item.id)}
+        >
+          <span className="admin-mobile-nav__icon">
+            {item.icon}
+            {item.id === "orders" && ordersCount > 0 && <i>{ordersCount}</i>}
+          </span>
+          <span>{item.short}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function OrderDetailDrawer({
+  order,
+  onClose,
+  productImage,
+  onTrack,
+}: {
+  order: Order | null;
+  onClose: () => void;
+  productImage: (id: string) => string;
+  onTrack: (order: Order) => void;
+}) {
+  const { notify } = useToast();
+  if (!order) return null;
+  const progress = statusProgress(order.status);
+  const dineIn = order.serviceType === "dine_in";
+  return (
+    <Modal
+      open={Boolean(order)}
+      onClose={onClose}
+      position="right"
+      className="order-drawer"
+      label="Cerrar detalles del pedido"
+    >
+      <div className="order-drawer__head">
+        <div>
+          <span className="eyebrow eyebrow--small">Detalle del pedido</span>
+          <h2>{order.code}</h2>
+          <span>{formatClock(order.createdAt)} · {timeAgo(order.createdAt)}</span>
+        </div>
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+          <X size={19} />
+        </button>
+      </div>
+
+      <div className="order-drawer__status">
+        <div>
+          <StatusBadge status={order.status} serviceType={order.serviceType} />
+          <span>
+            {order.status === "delivered"
+              ? dineIn
+                ? "Pedido servido en mesa"
+                : "Pedido completado"
+              : `${dineIn ? "Servicio en mesa" : "Entrega"} · ${orderEta(order)}`}
+          </span>
+        </div>
+        <div className="order-drawer__progress">
+          {[0, 1, 2, 3, 4].map((step) => (
+            <span key={step} className={step <= progress ? "is-done" : ""} />
+          ))}
+        </div>
+      </div>
+
+      {dineIn && (
+        <div className="table-highlight">
+          <span className="table-highlight__number">{order.tableNumber}</span>
+          <span>
+            <small>Servir en</small>
+            <strong>Mesa {order.tableNumber} · {order.tableZone}</strong>
+          </span>
+          <span className="table-highlight__tag">
+            <UtensilsCrossed size={12} /> En local
+          </span>
+        </div>
+      )}
+
+      <div className="drawer-section">
+        <span className="drawer-label">{dineIn ? "Cliente y mesa" : "Cliente y entrega"}</span>
+        <div className="customer-block">
+          <Avatar name={order.customerName} />
+          <div>
+            <strong>{order.customerName}</strong>
+            <small>{order.phone}</small>
+          </div>
+          <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar cliente">
+            <Phone size={15} />
+          </a>
+        </div>
+        <div className="address-block">
+          {dineIn ? <UtensilsCrossed size={16} /> : <MapPin size={16} />}
+          <span>
+            <strong>{orderLocation(order)}</strong>
+            <small>{order.addressNotes || (dineIn ? "Servicio en mesa · Local físico" : "Sin indicaciones adicionales")}</small>
+          </span>
+        </div>
+      </div>
+
+      <div className="drawer-section">
+        <span className="drawer-label">Productos · {orderItemsCount(order)} ítems</span>
+        <div className="drawer-items">
+          {order.items.map((item) => (
+            <div className="drawer-item" key={`${item.productId}-${item.notes}`}>
+              <img src={productImage(item.productId) || item.image} alt="" />
+              <div>
+                <strong><span>{item.quantity}×</span> {item.name}</strong>
+                {item.notes && <small>{item.notes}</small>}
+              </div>
+              <span>{money(item.price * item.quantity)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="drawer-totals">
+        <div><span>Subtotal</span><span>{money(order.subtotal)}</span></div>
+        <div>
+          <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
+          <span>{dineIn ? "Incluido" : money(order.deliveryFee)}</span>
+        </div>
+        <div><span>Total</span><strong>{money(order.total)}</strong></div>
+      </div>
+
+      <div className="drawer-meta">
+        <div>
+          <CreditCard size={15} />
+          <span>
+            <small>Método de pago</small>
+            <strong>{order.paymentMethod === "card" ? "Tarjeta · •••• 4242" : "Efectivo contra entrega"}</strong>
+          </span>
+        </div>
+        <div>
+          {dineIn ? <UtensilsCrossed size={15} /> : <Bike size={15} />}
+          <span>
+            <small>{dineIn ? "Servicio" : "Domiciliario"}</small>
+            <strong>{dineIn ? `${orderLocation(order)} · Local físico` : order.courier || "Asignación pendiente"}</strong>
+          </span>
+        </div>
+      </div>
+
+      <div className="order-drawer__actions">
+        <button type="button" className="btn btn--outline" onClick={() => notify("Comanda enviada a impresión", "info")}>
+          <Printer size={15} />
+          Imprimir
+        </button>
+        <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
+          <ExternalLink size={15} />
+          Seguimiento
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+const imageOptions = [
+  "/images/pexels-37331926.jpg",
+  "/images/pexels-8448332.jpg",
+  "/images/pexels-14179985.jpg",
+  "/images/pexels-10296432.jpg",
+  "/images/pexels-30007063.jpg",
+  "/images/pexels-5458335.jpg",
+  "/images/pexels-39545213.jpg",
+  "/images/pexels-28525164.jpg",
+  "/images/pexels-34566510.jpg",
+  "/images/nachos.jpg",
+];
+
+function emptyProduct(): Product {
+  return {
+    id: `product-${Date.now()}`,
+    name: "",
+    description: "",
+    price: 15900,
+    category: "Tacos",
+    image: imageOptions[0],
+    spicy: 0,
+    available: true,
+    popular: false,
+    prepTime: "8 min",
+  };
+}
+
+function ProductEditor({
+  open,
+  product,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  product: Product | null;
+  onClose: () => void;
+  onSave: (product: Product) => void;
+}) {
+  const [form, setForm] = useState<Product>(product ?? emptyProduct());
+  const [error, setError] = useState("");
+
+  // Reset the form whenever a different product is opened.
+  useEffect(() => {
+    if (!open) return;
+    setForm(product ? { ...product } : emptyProduct());
+    setError("");
+  }, [open, product]);
+
+  const update = <K extends keyof Product>(key: K, value: Product[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (form.name.trim().length < 3) {
+      setError("Agrega un nombre de al menos 3 caracteres.");
+      return;
+    }
+    if (!form.description.trim()) {
+      setError("Una descripción corta ayuda a vender el antojo.");
+      return;
+    }
+    if (!form.price || form.price < 1000) {
+      setError("Ingresa un precio válido.");
+      return;
+    }
+    onSave({ ...form, name: form.name.trim(), description: form.description.trim() });
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      position="right"
+      className="editor-drawer"
+      label="Cerrar editor de producto"
+    >
+      <form onSubmit={submit}>
+        <div className="order-drawer__head">
+          <div>
+            <span className="eyebrow eyebrow--small">{product ? "Editar producto" : "Nuevo producto"}</span>
+            <h2>{product ? product.name : "Agrega un antojo"}</h2>
+            <span>Los cambios se publican en el menú al guardar.</span>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="editor-preview">
+          <img src={form.image} alt="Vista previa del producto" />
+          <div>
+            <span className="product-card__category">{form.category}</span>
+            <strong>{form.name || "Nombre del producto"}</strong>
+            <span>{money(form.price)}</span>
+          </div>
+          <span className="editor-preview__badge">{form.available ? "Visible" : "Agotado"}</span>
+        </div>
+
+        <div className="editor-form">
+          <label className="form-field">
+            <span>Nombre</span>
+            <input
+              value={form.name}
+              onChange={(event) => update("name", event.target.value)}
+              placeholder="Ej. Taco de cochinita"
+            />
+          </label>
+          <label className="form-field">
+            <span>Descripción</span>
+            <textarea
+              value={form.description}
+              onChange={(event) => update("description", event.target.value)}
+              placeholder="Ingredientes, preparación y ese detalle que lo hace único..."
+              rows={3}
+            />
+          </label>
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Precio (COP)</span>
+              <input
+                type="number"
+                min={1000}
+                step={100}
+                value={form.price}
+                onChange={(event) => update("price", Number(event.target.value))}
+              />
+            </label>
+            <label className="form-field">
+              <span>Categoría</span>
+              <select
+                value={form.category}
+                onChange={(event) => update("category", event.target.value as Category)}
+              >
+                {categories.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="form-grid">
+            <label className="form-field">
+              <span>Tiempo de preparación</span>
+              <input
+                value={form.prepTime}
+                onChange={(event) => update("prepTime", event.target.value)}
+                placeholder="8 min"
+              />
+            </label>
+            <label className="form-field">
+              <span>Nivel de picante</span>
+              <select
+                value={form.spicy}
+                onChange={(event) => update("spicy", Number(event.target.value) as Product["spicy"])}
+              >
+                <option value={0}>Sin picante</option>
+                <option value={1}>Suave</option>
+                <option value={2}>Medio</option>
+                <option value={3}>Alto</option>
+              </select>
+            </label>
+          </div>
+          <label className="form-field">
+            <span>Etiqueta <em>Opcional</em></span>
+            <input
+              value={form.badge ?? ""}
+              onChange={(event) => update("badge", event.target.value)}
+              placeholder="Ej. Nuevo, Favorito, El más pedido"
+            />
+          </label>
+
+          <div className="editor-image-picker">
+            <span>Fotografía</span>
+            <div className="editor-image-grid">
+              {imageOptions.map((image) => (
+                <button
+                  type="button"
+                  key={image}
+                  className={form.image === image ? "is-active" : ""}
+                  onClick={() => update("image", image)}
+                >
+                  <img src={image} alt="" />
+                  {form.image === image && (
+                    <span><Check size={13} /></span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="editor-toggles">
+            <label>
+              <span>
+                <strong>Disponible en el menú</strong>
+                <small>Los clientes pueden pedirlo ahora</small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.available}
+                  onChange={(event) => update("available", event.target.checked)}
+                />
+                <span className="switch__track"><span className="switch__thumb" /></span>
+              </span>
+            </label>
+            <label>
+              <span>
+                <strong>Producto destacado</strong>
+                <small>Aparece en recomendaciones y populares</small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.popular}
+                  onChange={(event) => update("popular", event.target.checked)}
+                />
+                <span className="switch__track"><span className="switch__thumb" /></span>
+              </span>
+            </label>
+          </div>
+
+          {error && <div className="form-error">{error}</div>}
+
+          <div className="editor-actions">
+            <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
+            <button type="submit" className="btn btn--primary">
+              <Check size={16} />
+              {product ? "Guardar cambios" : "Agregar al menú"}
+            </button>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}

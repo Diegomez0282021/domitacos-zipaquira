@@ -1,0 +1,69 @@
+<mxfile host="app.diagrams.net" agent="DomiTacos diagram builder" version="24.7.17">
+  <diagram id="dfd-contexto" name="DFD - Contexto (nivel 0)">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p0" value="0&lt;br&gt;Sistema DomiTacos&lt;br&gt;&lt;br&gt;Pedidos en mesa y a domicilio" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;fillColor=#FFDDC2;strokeColor=#C2410C;strokeWidth=1.8;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="610" y="420" width="390" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="cliente" value="Cliente&lt;br&gt;(mesa / domicilio)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="190" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="mesero" value="Mesero" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="470" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="Administrador" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="760" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="super" value="Superadministrador" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="665" y="70" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="taquero" value="Taquero / Cocina" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="170" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="domi" value="Domiciliario" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="470" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="maps" value="Google Maps&lt;br&gt;(rutas externas)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#9A3412;strokeWidth=1.7;fontColor=#292524;fontSize=12.5;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1350" y="790" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="pedido, pago y datos de mesa/entrega&lt;br&gt;⇄ menú, total y seguimiento" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="cliente" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-34" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="comandas de mesa y servicio&lt;br&gt;⇄ comandas listas y mesas" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="mesero" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-34" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="comandas y estados&lt;br&gt;⇄ prioridades de cocina" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="taquero" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-34" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="aceptación y entrega&lt;br&gt;⇄ pedidos listos y dirección" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="domi" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="productos, menú y equipo&lt;br&gt;⇄ pedidos, ventas y reportes" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="admin" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-40" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="consulta de indicadores ⇄ KPIs y proyección" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;startArrow=classic;startFill=1;" edge="1" parent="1" source="super" target="p0">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-22" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="dirección de entrega" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=classic;" edge="1" parent="1" source="p0" target="maps">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-20" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
