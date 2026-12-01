@@ -18,7 +18,10 @@ Cambia de rol y de tema desde el selector "Ver como" en la esquina superior dere
 El modo claro es el predeterminado; el modo oscuro se activa desde ese mismo panel.
 Para volver a los datos iniciales usa **Reiniciar datos demo**.
 
-## Repositorio
+## Repositorio y demo online
+
+- Código: https://github.com/mbordaborda-ui/domitacos-zipaquira
+- App pública: https://mbordaborda-ui.github.io/domitacos-zipaquira/
 
 ```bash
 git clone https://github.com/mbordaborda-ui/domitacos-zipaquira.git
