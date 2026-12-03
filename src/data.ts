@@ -15,7 +15,7 @@ export const STORE = {
   name: "DomiTacos Zipaquirá",
   address: "Calle 4 # 6-12, Centro",
   city: "Zipaquirá, Cundinamarca",
-  phone: "300 123 4567",
+  phone: "310 555 2214",
   hours: "12:00 p.m. – 10:00 p.m.",
 };
 

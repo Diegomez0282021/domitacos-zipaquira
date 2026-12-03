@@ -46,6 +46,8 @@ interface AppContextValue {
   placeTableOrder: (input: TableOrderInput) => Order | null;
   releaseTable: (tableNumber: number) => boolean;
   payTable: (tableNumber: number, method: PaymentMethod) => number;
+  payOrder: (orderId: string, method: PaymentMethod) => number;
+  confirmOrderWhatsApp: (orderId: string) => void;
   reopenTable: (tableNumber: number) => boolean;
   updateOrderStatus: (orderId: string, status: OrderStatus, courier?: string) => void;
   saveProduct: (product: Product) => void;
@@ -272,6 +274,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   /**
+   * Registra que el pedido fue validado por WhatsApp. En producción este
+   * estado debería confirmarlo el webhook de WhatsApp Cloud API; aquí deja
+   * la trazabilidad para que administración pueda revisar el pedido.
+   */
+  const confirmOrderWhatsApp = useCallback((orderId: string) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              whatsappConfirmedAt: Date.now(),
+              updatedAt: Date.now(),
+            }
+          : order,
+      ),
+    }));
+  }, []);
+
+  /**
    * Crea una comanda de mesa desde el rol mesero. Cada ronda se envía como
    * una comanda independiente para que cocina y mesero sigan el mismo código.
    */
@@ -368,6 +390,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ),
       }));
       return amount;
+    },
+    [state.orders],
+  );
+
+  /**
+   * Cobra una sola comanda con el medio elegido. Se usa desde el detalle del
+   * pedido en administración; las mesas siguen cobrándose con payTable.
+   */
+  const payOrder = useCallback(
+    (orderId: string, method: PaymentMethod): number => {
+      const order = state.orders.find((item) => item.id === orderId);
+      if (!order || order.paidAt) return 0;
+      const paidAt = Date.now();
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((item) =>
+          item.id === orderId
+            ? {
+                ...item,
+                paidAt,
+                paymentMethod: method,
+                updatedAt: paidAt,
+              }
+            : item,
+        ),
+      }));
+      return order.total;
     },
     [state.orders],
   );
@@ -513,6 +562,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       placeTableOrder,
       releaseTable,
       payTable,
+      payOrder,
+      confirmOrderWhatsApp,
       reopenTable,
       updateOrderStatus,
       saveProduct,
@@ -538,6 +589,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       placeTableOrder,
       releaseTable,
       payTable,
+      payOrder,
+      confirmOrderWhatsApp,
       reopenTable,
       updateOrderStatus,
       saveProduct,

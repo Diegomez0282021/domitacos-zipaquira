@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
   BadgeCheck,
   Banknote,
   Bike,
@@ -24,17 +23,19 @@ import {
   PackageCheck,
   Phone,
   Plus,
-  ReceiptText,
+  Quote,
   Repeat2,
   Search,
   ShieldCheck,
   ShoppingBag,
+  Soup,
   Sparkles,
   Star,
   Timer,
   Trash2,
   Users,
   UtensilsCrossed,
+  Wheat,
   X,
 } from "lucide-react";
 import { useApp } from "../store";
@@ -66,7 +67,11 @@ import {
   timeAgo,
 } from "../lib";
 import { DELIVERY_FEE, STORE, TABLES, tableZone } from "../data";
-import { Avocado, PapelPicado, SalsaBowl } from "../components/Fiesta";
+import { Cactus, PapelPicado, Pinata } from "../components/Fiesta";
+import {
+  buildGeneralWhatsAppLink,
+  buildRestaurantOrderWhatsAppLink,
+} from "../lib/whatsapp";
 
 const categories: Array<"Todos" | Category> = [
   "Todos",
@@ -119,6 +124,11 @@ export default function ClientApp() {
     }
   };
 
+  const goHome = () => {
+    setPage("home");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   const openTracking = () => {
     setPage("tracking");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -139,10 +149,7 @@ export default function ClientApp() {
         onTracking={openTracking}
         onMenu={() => goToSection("menu")}
         onStory={() => goToSection("story")}
-        onHome={() => {
-          setPage("home");
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onHome={goHome}
       />
       {page === "home" && <PapelPicado />}
 
@@ -151,13 +158,7 @@ export default function ClientApp() {
           <Hero
             onOrder={() => goToSection("menu")}
             onStory={() => goToSection("story")}
-            onQuickAdd={() => {
-              const pastor = state.products.find((product) => product.id === "pastor");
-              if (pastor) quickAdd(pastor);
-            }}
           />
-
-          <FlavorStrip />
 
           {activeOrder && (
             <ActiveOrderBanner order={activeOrder} onTrack={openTracking} />
@@ -259,6 +260,10 @@ export default function ClientApp() {
             </div>
           </section>
 
+          <FlavorStrip />
+
+          <ReviewsSection />
+
           <StorySection
             onOrder={() => goToSection("menu")}
             onQuickAdd={() => {
@@ -285,15 +290,10 @@ export default function ClientApp() {
 
       <MobileNav
         page={page}
-        cartCount={cartItems}
         activeOrder={activeOrder}
-        onHome={() => {
-          setPage("home");
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onHome={goHome}
         onMenu={() => goToSection("menu")}
         onTracking={openTracking}
-        onCart={() => setCartOpen(true)}
       />
 
       <ProductModal
@@ -330,7 +330,7 @@ export default function ClientApp() {
         }}
         onHome={() => {
           setCheckoutOpen(false);
-          setPage("home");
+          goHome();
         }}
       />
     </div>
@@ -403,7 +403,11 @@ function ClientHeader({
           <button type="button" className="cart-button" onClick={onCart}>
             <ShoppingBag size={18} />
             <span className="cart-button__label">Mi pedido</span>
-            {cartCount > 0 && <span className="cart-button__count">{cartCount}</span>}
+            {cartCount > 0 && (
+              <span key={cartCount} className="cart-button__count">
+                {cartCount}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -425,8 +429,8 @@ function FlavorStrip() {
       </div>
       <div className="flavor-strip__cards">
         <article className="flavor-card">
-          <span className="flavor-card__prop flavor-card__prop--taco">
-            <img src="icons/taco-app.svg" alt="" />
+          <span className="flavor-card__prop flavor-card__prop--masa" aria-hidden="true">
+            <Wheat size={24} />
           </span>
           <div>
             <strong>Masa nixtamalizada</strong>
@@ -434,8 +438,8 @@ function FlavorStrip() {
           </div>
         </article>
         <article className="flavor-card">
-          <span className="flavor-card__prop flavor-card__prop--avocado">
-            <Avocado />
+          <span className="flavor-card__prop flavor-card__prop--avocado" aria-hidden="true">
+            <Leaf size={24} />
           </span>
           <div>
             <strong>Aguacate del día</strong>
@@ -443,8 +447,8 @@ function FlavorStrip() {
           </div>
         </article>
         <article className="flavor-card">
-          <span className="flavor-card__prop flavor-card__prop--salsa">
-            <SalsaBowl />
+          <span className="flavor-card__prop flavor-card__prop--salsa" aria-hidden="true">
+            <Soup size={24} />
           </span>
           <div>
             <strong>Salsas de la casa</strong>
@@ -456,152 +460,68 @@ function FlavorStrip() {
   );
 }
 
-function Hero({
-  onOrder,
-  onStory,
-  onQuickAdd,
-}: {
-  onOrder: () => void;
-  onStory: () => void;
-  onQuickAdd: () => void;
-}) {
+function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }) {
   return (
     <section className="hero">
-      <div className="hero__texture" />
       <div className="hero__inner">
         <div className="hero__copy">
-          <div className="hero__eyebrow">
-            <span className="hero__eyebrow-icon">
-              <Flame size={13} />
-            </span>
+          <span className="hero__eyebrow">
+            <Flame size={13} />
             Taquería mexicana · Zipaquirá
-          </div>
+          </span>
           <h1>
             Tacos con <em>alma mexicana</em>, en tu mesa o en tu casa.
           </h1>
           <p className="hero__lede">
-            Masa nixtamalizada, carne al carbón y salsas de la casa. Siéntate en el
-            salón, pide en la terraza o recibe tus tacos calientitos en Zipaquirá.
+            Masa nixtamalizada, carne al carbón y salsas de la casa. Pide en el
+            salón o recibe tus tacos calientitos en Zipaquirá.
           </p>
           <div className="hero__actions">
             <button type="button" className="btn btn--primary btn--lg" onClick={onOrder}>
-              Pedir ahora
+              Ver el menú
               <ArrowRight size={18} />
             </button>
             <button type="button" className="btn btn--ghost btn--lg" onClick={onStory}>
-              Conoce la cocina
-              <ArrowUpRight size={17} />
+              Nuestra cocina
             </button>
-          </div>
-          <div className="hero__proof">
-            <div className="proof-avatars" aria-hidden="true">
-              <span className="proof-avatar proof-avatar--1">MR</span>
-              <span className="proof-avatar proof-avatar--2">JC</span>
-              <span className="proof-avatar proof-avatar--3">AL</span>
-            </div>
-            <div className="proof-copy">
-              <span className="stars">
-                <Star size={13} fill="currentColor" />
-                <Star size={13} fill="currentColor" />
-                <Star size={13} fill="currentColor" />
-                <Star size={13} fill="currentColor" />
-                <Star size={13} fill="currentColor" />
-              </span>
-              <small>
-                <strong>4.9</strong> · 1.200+ tacos felices
-              </small>
-            </div>
           </div>
           <div className="hero__meta">
             <div>
-              <Clock3 size={17} />
+              <Star size={16} fill="currentColor" />
+              <span>
+                <strong>4.9 · 1.200+ pedidos</strong>
+                <small>Lo mejor de la zona</small>
+              </span>
+            </div>
+            <div>
+              <Clock3 size={16} />
               <span>
                 <strong>15–25 min</strong>
                 <small>Servicio en mesa</small>
               </span>
             </div>
             <div>
-              <Bike size={17} />
+              <Bike size={16} />
               <span>
                 <strong>$6.000</strong>
                 <small>Domicilio Zipaquirá</small>
-              </span>
-            </div>
-            <div>
-              <UtensilsCrossed size={17} />
-              <span>
-                <strong>12 mesas</strong>
-                <small>Salón, terraza y barra</small>
               </span>
             </div>
           </div>
         </div>
 
         <div className="hero__visual">
-          <div className="hero__frame" />
-          <div className="hero__photo">
-            <img
-              src="images/pexels-8448332.jpg"
-              alt="Tacos de birria recién hechos con consomé"
-            />
-            <div className="hero__photo-shade" />
-            <div className="hero__stamp" aria-hidden="true">
-              <span className="hero__stamp-inner">
-                <Flame size={20} />
-                <small>HECHO AL</small>
-                <strong>CARBÓN</strong>
-              </span>
-            </div>
-            <div className="hero__photo-tag">
-              <UtensilsCrossed size={15} />
-              <span>
-                <small>También en mesa</small>
-                <strong>12 mesas · Zipaquirá</strong>
-              </span>
-            </div>
-          </div>
-          <div className="floating-card floating-card--rating">
-            <span className="floating-card__icon">
-              <Star size={16} fill="currentColor" />
-            </span>
-            <span>
-              <strong>4.9 / 5</strong>
-              <small>Lo mejor de la zona</small>
-            </span>
-          </div>
-          <div className="floating-card floating-card--product">
-            <img src="images/pexels-37331926.jpg" alt="" />
-            <span className="floating-card__copy">
-              <small>El más pedido</small>
-              <strong>Taco al Pastor</strong>
-              <em>$16.900</em>
-            </span>
-            <button
-              type="button"
-              className="floating-card__add"
-              onClick={onQuickAdd}
-              aria-label="Agregar Taco al Pastor al pedido"
-            >
-              <Plus size={17} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="marquee" aria-hidden="true">
-        <div className="marquee__track">
-          {[0, 1].map((group) => (
-            <div className="marquee__group" key={group}>
-              <span>MASA ARTESANAL</span>
-              <i>✦</i>
-              <span>SALSA DE LA CASA</span>
-              <i>✦</i>
-              <span>CARNE AL CARBÓN</span>
-              <i>✦</i>
-              <span>ENTREGA CALIENTITA</span>
-              <i>✦</i>
-            </div>
-          ))}
+          <img
+            src="images/pexels-8448332.jpg"
+            alt="Tacos de birria recién hechos con consomé"
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
+          />
+          <span className="hero__tag">
+            <UtensilsCrossed size={14} />
+            Hecho al carbón, todos los días
+          </span>
         </div>
       </div>
     </section>
@@ -679,7 +599,12 @@ function ProductCard({
       onClick={product.available ? onOpen : undefined}
     >
       <div className="product-card__media">
-        <img src={product.image} alt={product.name} />
+        <img
+          src={product.image}
+          alt={product.name}
+          loading="lazy"
+          decoding="async"
+        />
         {product.badge && <span className="product-card__badge">{product.badge}</span>}
         {product.spicy > 0 && (
           <span className="product-card__spice" title={`Picante nivel ${product.spicy}`}>
@@ -718,6 +643,82 @@ function ProductCard({
   );
 }
 
+function ReviewsSection() {
+  const reviews = [
+    {
+      name: "Mariana R.",
+      zone: "Terraza · Zipaquirá",
+      initials: "MR",
+      quote:
+        "Los tacos al pastor saben a comal de verdad. Pedí por WhatsApp y llegaron calientitos, bien empacados.",
+    },
+    {
+      name: "Andrés C.",
+      zone: "Centro · Zipaquirá",
+      initials: "AC",
+      quote:
+        "La quesabirria es otro nivel. Me gustó que confirmaran el pedido por WhatsApp.",
+    },
+    {
+      name: "Laura G.",
+      zone: "La Pradera · Zipaquirá",
+      initials: "LG",
+      quote:
+        "Pedido rápido y con ese toque casero que no encontrás en las apps grandes. Ya somos clientes fieles.",
+    },
+  ];
+
+  return (
+    <section className="reviews" aria-label="Reseñas de clientes">
+      <div className="reviews__head">
+        <div>
+          <span className="eyebrow">
+            <span className="eyebrow__line" />
+            Hecho en Zipaquirá
+          </span>
+          <h2>
+            Vecinos que <em>vuelven.</em>
+          </h2>
+        </div>
+        <div className="reviews__score">
+          <span className="stars" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((star) => (
+              <Star key={star} size={13} fill="currentColor" />
+            ))}
+          </span>
+          <strong>4.9</strong>
+          <small>1.200+ pedidos · Desde 2020</small>
+        </div>
+      </div>
+      <div className="reviews__grid">
+        {reviews.map((review) => (
+          <article className="review-card" key={review.name}>
+            <div className="review-card__head">
+              <span className="review-card__avatar" aria-hidden="true">
+                {review.initials}
+              </span>
+              <span>
+                <strong>{review.name}</strong>
+                <small>{review.zone}</small>
+              </span>
+              <Quote className="review-card__quote" size={18} aria-hidden="true" />
+            </div>
+            <span className="stars" aria-label="5 de 5 estrellas">
+              {[0, 1, 2, 3, 4].map((star) => (
+                <Star key={star} size={12} fill="currentColor" />
+              ))}
+            </span>
+            <p>“{review.quote}”</p>
+            <span className="review-card__tag">
+              <BadgeCheck size={12} /> Cliente verificado
+            </span>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function StorySection({
   onOrder,
   onQuickAdd,
@@ -748,7 +749,7 @@ function StorySection({
             </span>
             <span>
               <strong>Mariana & Beto</strong>
-              <small>Cocina · DomiTacos</small>
+              <small>Cocina · DomiTacos · Desde 2020</small>
             </span>
           </div>
           <button type="button" className="btn btn--cream" onClick={onOrder}>
@@ -826,7 +827,11 @@ function ProductModal({
         <X size={18} />
       </button>
       <div className="product-modal__media">
-        <img src={product.image} alt={product.name} />
+        <img
+          src={product.image}
+          alt={product.name}
+          decoding="async"
+        />
         {product.badge && <span className="product-card__badge">{product.badge}</span>}
         <div className="product-modal__media-note">
           <Flame size={14} />
@@ -863,6 +868,12 @@ function ProductModal({
             </span>
           )}
         </div>
+
+        <p className="product-modal__allergens">
+          <ShieldCheck size={13} />
+          Puede contener maíz, lácteos y cebolla. Si tienes una alergia, déjanos una
+          nota.
+        </p>
 
         <label className="notes-field">
           <span>¿Alguna observación?</span>
@@ -1020,7 +1031,12 @@ function CartDrawer({
           <div className="cart-lines">
             {lines.map((line) => (
               <div className="cart-line" key={`${line.productId}-${line.notes}`}>
-                <img src={line.product.image} alt={line.product.name} />
+                <img
+                  src={line.product.image}
+                  alt={line.product.name}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="cart-line__body">
                   <div className="cart-line__top">
                     <span>
@@ -1193,6 +1209,35 @@ function CheckoutFlow({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
+  const successConfirmed = Boolean(
+    successOrder &&
+      state.orders.find((item) => item.id === successOrder.id)?.whatsappConfirmedAt,
+  );
+  const needsWhatsAppConfirmation = Boolean(successOrder && !successConfirmed);
+
+  const requireWhatsAppConfirmation = (
+    message = "Confirma tu pedido por WhatsApp para continuar",
+  ) => {
+    if (needsWhatsAppConfirmation) {
+      notify(message, "info");
+      return false;
+    }
+    return true;
+  };
+
+  const guardedClose = () => {
+    if (requireWhatsAppConfirmation("Confirma tu pedido por WhatsApp para cerrar")) {
+      onClose();
+    }
+  };
+
+  const guardedHome = () => {
+    if (requireWhatsAppConfirmation()) onHome();
+  };
+
+  const guardedTrack = () => {
+    if (requireWhatsAppConfirmation()) onTrack();
+  };
   const [card, setCard] = useState({
     number: "4242 4242 4242 4242",
     expiry: "12/29",
@@ -1265,7 +1310,7 @@ function CheckoutFlow({
       setLoading(false);
       if (created) {
         setSuccessOrder(created);
-        notify("¡Pedido confirmado! Ya está en cocina");
+        notify("Pedido recibido. Confirma por WhatsApp para validarlo", "info");
       } else {
         notify("Tu carrito está vacío", "error");
       }
@@ -1275,13 +1320,15 @@ function CheckoutFlow({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guardedClose}
       position="full"
       className="checkout-modal"
       label="Cerrar checkout"
     >
       <div className="checkout-topbar">
-        <Brand />
+        <button type="button" className="brand-button" onClick={guardedHome} aria-label="Ir al inicio">
+          <Brand />
+        </button>
         <div className="checkout-steps">
           {!successOrder && (
             <>
@@ -1301,17 +1348,17 @@ function CheckoutFlow({
               <i>
                 <Check size={11} />
               </i>
-              Confirmado
+              {successConfirmed ? "Confirmado" : "Recibido"}
             </span>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar checkout">
+        <button type="button" className="icon-button" onClick={guardedClose} aria-label="Cerrar checkout">
           <X size={19} />
         </button>
       </div>
 
       {successOrder ? (
-        <OrderSuccess order={successOrder} onTrack={onTrack} onHome={onHome} />
+        <OrderSuccess order={successOrder} onTrack={guardedTrack} onHome={guardedHome} />
       ) : (
         <form className="checkout-body" onSubmit={handleSubmit}>
           <div className="checkout-main">
@@ -1581,7 +1628,7 @@ function CheckoutFlow({
 
                 <button
                   type="submit"
-                  className="btn btn--primary btn--lg btn--full checkout-continue"
+                  className="btn btn--primary btn--confirm btn--lg btn--full checkout-continue"
                   disabled={loading}
                 >
                   {loading ? (
@@ -1596,6 +1643,19 @@ function CheckoutFlow({
                     </>
                   )}
                 </button>
+
+                <div className="checkout-trust">
+                  <span>
+                    <ShieldCheck size={13} /> Pago seguro
+                  </span>
+                  <span>
+                    <Clock3 size={13} /> Entrega estimada
+                  </span>
+                  <span>
+                    <MessageCircle size={13} /> Validación por WhatsApp
+                  </span>
+                </div>
+
                 <p className="checkout-terms">
                   Al confirmar aceptas nuestras condiciones de servicio y política de
                   privacidad. Demo sin cobros reales.
@@ -1648,7 +1708,7 @@ function CheckoutFlow({
             </div>
             <div className="checkout-summary__help">
               <Phone size={14} />
-              ¿Dudas? Escríbenos al 300 123 4567
+              ¿Dudas? Escríbenos al 310 555 2214
             </div>
           </aside>
         </form>
@@ -1666,57 +1726,121 @@ function OrderSuccess({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const dineIn = order.serviceType === "dine_in";
+  const { state, confirmOrderWhatsApp } = useApp();
+  const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
+  const dineIn = liveOrder.serviceType === "dine_in";
+  const confirmed = Boolean(liveOrder.whatsappConfirmedAt);
+
   return (
     <div className="order-success">
-      <div className="order-success__burst" aria-hidden="true">
+      <Pinata className="order-success__pinata" size={64} />
+      <div
+        className={`order-success__burst ${confirmed ? "is-confirmed" : "is-pending"}`}
+        aria-hidden="true"
+      >
         <span className="order-success__check">
-          <Check size={34} strokeWidth={2.5} />
+          {confirmed ? (
+            <Check size={34} strokeWidth={2.5} />
+          ) : (
+            <ShieldCheck size={30} strokeWidth={2.2} />
+          )}
         </span>
         {Array.from({ length: 10 }).map((_, index) => (
           <i key={index} className={`spark spark--${index + 1}`} />
         ))}
       </div>
-      <span className="eyebrow eyebrow--small">Pedido confirmado</span>
-      <h1>{dineIn ? `¡Mesa ${order.tableNumber} está lista!` : "¡Ya está en la cocina!"}</h1>
+      <span className={`eyebrow eyebrow--small ${confirmed ? "is-confirmed" : "is-pending"}`}>
+        {confirmed ? "Pedido confirmado" : "Validación pendiente"}
+      </span>
+      <h1>
+        {confirmed
+          ? dineIn
+            ? `¡Mesa ${liveOrder.tableNumber} está lista!`
+            : "¡Ya está en la cocina!"
+          : "¡Recibimos tu pedido!"}
+      </h1>
       <p>
-        Gracias, {order.customerName.split(" ")[0]}.{" "}
-        {dineIn
-          ? `Estamos preparando todo para servirte en la mesa ${order.tableNumber} (${order.tableZone}).`
-          : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."}
+        Gracias, {liveOrder.customerName.split(" ")[0]}.{" "}
+        {confirmed
+          ? dineIn
+            ? `Estamos preparando todo para servirte en la mesa ${liveOrder.tableNumber} (${liveOrder.tableZone}).`
+            : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."
+          : "Para validarlo, confirma tu pedido por WhatsApp. Es un paso obligatorio."}
       </p>
       <div className="order-success__card">
         <div>
           <small>Número de pedido</small>
-          <strong>{order.code}</strong>
+          <strong>{liveOrder.code}</strong>
         </div>
         <div>
           <small>{dineIn ? "Mesa" : "Llegada estimada"}</small>
-          <strong>{dineIn ? `${order.tableNumber} · ${order.tableZone}` : "35–45 min"}</strong>
+          <strong>{dineIn ? `${liveOrder.tableNumber} · ${liveOrder.tableZone}` : "35–45 min"}</strong>
         </div>
         <div>
           <small>Total</small>
-          <strong>{money(order.total)}</strong>
+          <strong>{money(liveOrder.total)}</strong>
         </div>
       </div>
       <div className={`order-success__address ${dineIn ? "order-success__address--table" : ""}`}>
         {dineIn ? <UtensilsCrossed size={17} /> : <MapPin size={17} />}
         <span>
-          <strong>{orderLocation(order)}</strong>
-          <small>{dineIn ? "Servicio en mesa · Te lo llevamos recién hecho" : order.addressNotes || "Sin indicaciones adicionales"}</small>
+          <strong>{orderLocation(liveOrder)}</strong>
+          <small>{dineIn ? "Servicio en mesa · Te lo llevamos recién hecho" : liveOrder.addressNotes || "Sin indicaciones adicionales"}</small>
         </span>
       </div>
+
+      <a
+        className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""}`}
+        href={buildRestaurantOrderWhatsAppLink(liveOrder)}
+        target="_blank"
+        rel="noreferrer"
+        onClick={() => confirmOrderWhatsApp(liveOrder.id)}
+      >
+        <span className="order-success__whatsapp-icon">
+          <MessageCircle size={19} />
+        </span>
+        <span className="order-success__whatsapp-copy">
+          <strong>
+            {confirmed
+              ? "Confirmación enviada por WhatsApp"
+              : "Confirma tu pedido por WhatsApp"}
+          </strong>
+          <small>
+            {confirmed
+              ? "Nuestro equipo validará el pedido con tu número y tu código."
+              : "Es obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}
+          </small>
+        </span>
+        <span className="order-success__whatsapp-cta">
+          {confirmed ? "Reenviar" : "Confirmar ahora"}
+          <ArrowRight size={15} />
+        </span>
+      </a>
+
       <div className="order-success__actions">
-        <button type="button" className="btn btn--primary btn--lg" onClick={onTrack}>
+        <button
+          type="button"
+          className="btn btn--primary btn--lg"
+          onClick={onTrack}
+          disabled={!confirmed}
+        >
           {dineIn ? "Ver estado en mesa" : "Seguir mi pedido"}
           <ArrowRight size={17} />
         </button>
-        <button type="button" className="btn btn--ghost" onClick={onHome}>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={onHome}
+          disabled={!confirmed}
+        >
           Volver al menú
         </button>
       </div>
-      <span className="order-success__note">
-        <ReceiptText size={14} /> Enviamos el resumen a tu teléfono {order.phone}
+      <span className={`order-success__note ${confirmed ? "" : "is-required"}`}>
+        {confirmed ? <MessageCircle size={14} /> : <ShieldCheck size={14} />}
+        {confirmed
+          ? "Confirmación registrada por WhatsApp"
+          : "No podrás continuar hasta confirmar por WhatsApp"}
       </span>
     </div>
   );
@@ -1851,7 +1975,7 @@ function TrackingPage({
                     </small>
                   </div>
                   <div className="courier-card__actions">
-                    <a href="tel:3001234567" className="icon-button icon-button--soft" aria-label="Llamar al local">
+                    <a href="tel:3105552214" className="icon-button icon-button--soft" aria-label="Llamar al local">
                       <Phone size={16} />
                     </a>
                     <button
@@ -2005,7 +2129,7 @@ function TrackingPage({
                     <MessageCircle size={15} />
                     ¿Algo no te cuadra?
                   </span>
-                  <a href="tel:3001234567">Habla con nosotros</a>
+                  <a href="tel:3105552214">Habla con nosotros</a>
                 </div>
               )}
             </div>
@@ -2146,14 +2270,21 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         <div className="client-footer__brand">
           <Brand tone="dark" />
           <p>
-            Tacos artesanales, masa nixtamalizada y fuego de verdad. Hechos en Zipaquirá,
-            servidos en mesa o entregados en tu puerta.
+            Taquería de barrio en Zipaquirá. Tacos artesanales, masa nixtamalizada y
+            fuego de verdad; servidos en mesa o entregados en tu puerta.
           </p>
+          <span className="client-footer__seal">
+            <i />
+            <i />
+            <i />
+            Hecho en México
+            <Cactus size={22} className="client-footer__cactus" />
+          </span>
           <div className="client-footer__social">
             <a href="https://instagram.com/domitacos" target="_blank" rel="noreferrer" aria-label="Instagram">
               <Instagram size={16} />
             </a>
-            <a href="https://wa.me/573001234567" aria-label="WhatsApp">
+            <a href={buildGeneralWhatsAppLink()} target="_blank" rel="noreferrer" aria-label="WhatsApp">
               <MessageCircle size={16} />
             </a>
           </div>
@@ -2172,7 +2303,7 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         <div className="client-footer__col">
           <span>Encuéntranos</span>
           <p>Calle 4 # 6-12, Centro<br />Zipaquirá, Cundinamarca</p>
-          <a href="tel:3001234567">300 123 4567</a>
+          <a href="tel:3105552214">310 555 2214</a>
           <a href="mailto:hola@domitacos.co">hola@domitacos.co</a>
         </div>
       </div>
@@ -2188,34 +2319,29 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
 
 function MobileNav({
   page,
-  cartCount,
   activeOrder,
   onHome,
   onMenu,
   onTracking,
-  onCart,
 }: {
   page: ClientPage;
-  cartCount: number;
   activeOrder: Order | undefined;
   onHome: () => void;
   onMenu: () => void;
   onTracking: () => void;
-  onCart: () => void;
 }) {
-  const canInstall = !window.matchMedia("(display-mode: standalone)").matches;
   return (
-    <nav className={`mobile-nav ${canInstall ? "has-install" : ""}`} aria-label="Navegación móvil">
+    <nav className="mobile-nav" aria-label="Navegación móvil">
       <button
         type="button"
         className={page === "home" ? "is-active" : ""}
         onClick={onHome}
       >
-        <Home size={20} />
+        <Home size={21} />
         <span>Inicio</span>
       </button>
       <button type="button" onClick={onMenu}>
-        <UtensilsCrossed size={20} />
+        <UtensilsCrossed size={21} />
         <span>Menú</span>
       </button>
       <button
@@ -2224,28 +2350,10 @@ function MobileNav({
         onClick={onTracking}
       >
         <span className="mobile-nav__icon-wrap">
-          <Bike size={20} />
+          <Bike size={21} />
           {activeOrder && activeOrder.status !== "delivered" && <i className="mobile-nav__dot" />}
         </span>
         <span>Pedido</span>
-      </button>
-      {canInstall && (
-        <button
-          type="button"
-          className="mobile-nav__install"
-          onClick={() => window.dispatchEvent(new Event("domitacos:install"))}
-          aria-label="Instalar DomiTacos como aplicación"
-        >
-          <Download size={20} />
-          <span>Instalar</span>
-        </button>
-      )}
-      <button type="button" onClick={onCart} className="mobile-nav__cart">
-        <span className="mobile-nav__icon-wrap">
-          <ShoppingBag size={20} />
-          {cartCount > 0 && <b>{cartCount}</b>}
-        </span>
-        <span>Carrito</span>
       </button>
     </nav>
   );
