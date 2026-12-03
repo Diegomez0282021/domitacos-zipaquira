@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,10 +7,10 @@ import {
   Bike,
   Check,
   ChefHat,
+  ChevronDown,
   ChevronRight,
   Clock3,
   CreditCard,
-  CupSoda,
   Download,
   Flame,
   Home,
@@ -28,14 +28,12 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
-  Soup,
   Sparkles,
   Star,
   Timer,
   Trash2,
   Users,
   UtensilsCrossed,
-  Wheat,
   X,
 } from "lucide-react";
 import { useApp } from "../store";
@@ -69,6 +67,14 @@ import {
 import { DELIVERY_FEE, STORE, TABLES, tableZone } from "../data";
 import { Cactus, PapelPicado, Pinata } from "../components/Fiesta";
 import {
+  AgaveIcon,
+  ChileIcon,
+  DrinkIcon,
+  MaizeIcon,
+  SalsaIcon,
+  TacoIcon,
+} from "../components/MexicanIcons";
+import {
   buildGeneralWhatsAppLink,
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
@@ -82,14 +88,116 @@ const categories: Array<"Todos" | Category> = [
 ];
 
 const categoryIcons: Record<(typeof categories)[number], ReactNode> = {
-  Todos: <UtensilsCrossed size={14} />,
-  Tacos: <Flame size={14} />,
-  Especiales: <Sparkles size={14} />,
-  "Para compartir": <Users size={14} />,
-  Bebidas: <CupSoda size={14} />,
+  Todos: <AgaveIcon size={15} />,
+  Tacos: <TacoIcon size={15} />,
+  Especiales: <ChileIcon size={15} />,
+  "Para compartir": <SalsaIcon size={15} />,
+  Bebidas: <DrinkIcon size={15} />,
 };
 
+const badgeLabel = (badge?: string) => {
+  if (!badge) return "";
+  const value = badge.toLowerCase();
+  if (value.includes("favorito")) return "Favorito";
+  if (value.includes("pedido")) return "Más pedido";
+  if (value.includes("nuevo")) return "Nuevo";
+  return badge;
+};
+
+/** Importe con conteo animado y respeto por movimiento reducido. */
+function AnimatedMoney({ value }: { value: number }) {
+  const [display, setDisplay] = useState(0);
+  const previous = useRef(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      previous.current = value;
+      return;
+    }
+    const from = previous.current;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / 480);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(from + (value - from) * eased);
+      setDisplay(next);
+      if (progress < 1) {
+        frame = window.requestAnimationFrame(step);
+      } else {
+        previous.current = value;
+      }
+    };
+    frame = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(frame);
+  }, [value]);
+
+  return <>{money(display)}</>;
+}
+
 type ClientPage = "home" | "tracking";
+
+/** Vuela la foto del producto desde el botón hasta el carrito del header. */
+function flyProductToCart(product: Product, anchor: HTMLElement) {
+  const cart = document.querySelector<HTMLElement>(".cart-button");
+  if (!cart || !("animate" in Element.prototype)) return false;
+
+  const start = anchor.getBoundingClientRect();
+  const end = cart.getBoundingClientRect();
+  const size = 46;
+  const startX = start.left + start.width / 2 - size / 2;
+  const startY = start.top + start.height / 2 - size / 2;
+  const endX = end.left + end.width / 2;
+  const endY = end.top + end.height / 2;
+  const deltaX = endX - (startX + size / 2);
+  const deltaY = endY - (startY + size / 2);
+
+  const flyer = document.createElement("div");
+  flyer.className = "fly-to-cart";
+  flyer.style.left = `${startX}px`;
+  flyer.style.top = `${startY}px`;
+  flyer.style.width = `${size}px`;
+  flyer.style.height = `${size}px`;
+
+  const image = document.createElement("img");
+  image.src = product.image;
+  image.alt = "";
+  flyer.appendChild(image);
+  document.body.appendChild(flyer);
+
+  const animation = flyer.animate(
+    [
+      { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      {
+        transform: `translate(${deltaX * 0.55}px, ${deltaY * 0.55 - 48}px) scale(0.72) rotate(10deg)`,
+        opacity: 0.95,
+        offset: 0.55,
+      },
+      {
+        transform: `translate(${deltaX}px, ${deltaY}px) scale(0.16)`,
+        opacity: 0.12,
+      },
+    ],
+    {
+      duration: 620,
+      easing: "cubic-bezier(0.2, 0.85, 0.2, 1)",
+      fill: "forwards",
+    },
+  );
+
+  const finish = () => {
+    flyer.remove();
+    cart.classList.add("is-bumping");
+    window.setTimeout(() => cart.classList.remove("is-bumping"), 420);
+  };
+
+  animation.onfinish = finish;
+  window.setTimeout(() => {
+    if (flyer.isConnected) finish();
+  }, 900);
+  return true;
+}
 
 export default function ClientApp() {
   const { state, activeOrder, cartItems, addToCart } = useApp();
@@ -113,6 +221,30 @@ export default function ClientApp() {
     });
   }, [state.products, category, query]);
 
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (typing || document.querySelector(".modal")) return;
+
+      if (event.key === "/" && page === "home") {
+        event.preventDefault();
+        const input = document.querySelector<HTMLInputElement>(".menu-search input");
+        input?.focus();
+        input?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      if (event.key.toLowerCase() === "c" && !event.metaKey && !event.ctrlKey) {
+        setCartOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [page]);
+
   const goToSection = (id: string) => {
     if (page !== "home") {
       setPage("home");
@@ -134,10 +266,15 @@ export default function ClientApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const quickAdd = (product: Product) => {
+  const quickAdd = (product: Product, anchor?: HTMLElement) => {
     addToCart(product.id, 1);
     notify(`${product.name} agregado al pedido`);
-    setCartOpen(true);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (anchor && !reducedMotion && flyProductToCart(product, anchor)) {
+      window.setTimeout(() => setCartOpen(true), 650);
+    } else {
+      setCartOpen(true);
+    }
   };
 
   return (
@@ -154,7 +291,7 @@ export default function ClientApp() {
       {page === "home" && <PapelPicado />}
 
       {page === "home" ? (
-        <main>
+        <main className="client-main">
           <Hero
             onOrder={() => goToSection("menu")}
             onStory={() => goToSection("story")}
@@ -229,13 +366,16 @@ export default function ClientApp() {
                     product={product}
                     index={index}
                     onOpen={() => setSelectedProduct(product)}
-                    onAdd={() => quickAdd(product)}
+                    onAdd={(anchor) => quickAdd(product, anchor)}
                   />
                 ))}
               </div>
             ) : (
               <div className="menu-empty">
-                <Search size={24} />
+                <span className="menu-empty__illustration" aria-hidden="true">
+                  <Cactus size={42} />
+                  <Search size={20} />
+                </span>
                 <h3>No encontramos ese antojo</h3>
                 <p>Prueba con otro nombre o cambia de categoría.</p>
                 <button
@@ -266,11 +406,11 @@ export default function ClientApp() {
 
           <StorySection
             onOrder={() => goToSection("menu")}
-            onQuickAdd={() => {
+            onQuickAdd={(anchor) => {
               const quesabirria = state.products.find(
                 (product) => product.id === "quesabirria",
               );
-              if (quesabirria) quickAdd(quesabirria);
+              if (quesabirria) quickAdd(quesabirria, anchor);
             }}
           />
         </main>
@@ -400,7 +540,12 @@ function ClientHeader({
               <span>Instalar app</span>
             </button>
           )}
-          <button type="button" className="cart-button" onClick={onCart}>
+          <button
+            type="button"
+            className="cart-button"
+            onClick={onCart}
+            aria-label={`Mi pedido, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
+          >
             <ShoppingBag size={18} />
             <span className="cart-button__label">Mi pedido</span>
             {cartCount > 0 && (
@@ -430,7 +575,7 @@ function FlavorStrip() {
       <div className="flavor-strip__cards">
         <article className="flavor-card">
           <span className="flavor-card__prop flavor-card__prop--masa" aria-hidden="true">
-            <Wheat size={24} />
+            <MaizeIcon size={24} />
           </span>
           <div>
             <strong>Masa nixtamalizada</strong>
@@ -448,7 +593,7 @@ function FlavorStrip() {
         </article>
         <article className="flavor-card">
           <span className="flavor-card__prop flavor-card__prop--salsa" aria-hidden="true">
-            <Soup size={24} />
+            <SalsaIcon size={24} />
           </span>
           <div>
             <strong>Salsas de la casa</strong>
@@ -589,7 +734,7 @@ function ProductCard({
   product: Product;
   index: number;
   onOpen: () => void;
-  onAdd: () => void;
+  onAdd: (anchor: HTMLElement) => void;
 }) {
   return (
     <article
@@ -604,8 +749,14 @@ function ProductCard({
           alt={product.name}
           loading="lazy"
           decoding="async"
+          onLoad={(event) => {
+            event.currentTarget.classList.add("is-loaded");
+            event.currentTarget.parentElement?.classList.add("media-loaded");
+          }}
         />
-        {product.badge && <span className="product-card__badge">{product.badge}</span>}
+        {product.badge && (
+          <span className="product-card__badge">{badgeLabel(product.badge)}</span>
+        )}
         {product.spicy > 0 && (
           <span className="product-card__spice" title={`Picante nivel ${product.spicy}`}>
             {Array.from({ length: product.spicy }).map((_, i) => (
@@ -630,7 +781,7 @@ function ProductCard({
             className="product-card__add"
             onClick={(event) => {
               event.stopPropagation();
-              onAdd();
+              onAdd(event.currentTarget);
             }}
             disabled={!product.available}
             aria-label={`Agregar ${product.name}`}
@@ -644,29 +795,32 @@ function ProductCard({
 }
 
 function ReviewsSection() {
-  const reviews = [
-    {
-      name: "Mariana R.",
-      zone: "Terraza · Zipaquirá",
-      initials: "MR",
-      quote:
-        "Los tacos al pastor saben a comal de verdad. Pedí por WhatsApp y llegaron calientitos, bien empacados.",
-    },
-    {
-      name: "Andrés C.",
-      zone: "Centro · Zipaquirá",
-      initials: "AC",
-      quote:
-        "La quesabirria es otro nivel. Me gustó que confirmaran el pedido por WhatsApp.",
-    },
-    {
-      name: "Laura G.",
-      zone: "La Pradera · Zipaquirá",
-      initials: "LG",
-      quote:
-        "Pedido rápido y con ese toque casero que no encontrás en las apps grandes. Ya somos clientes fieles.",
-    },
-  ];
+  const { state, addReview } = useApp();
+  const { notify } = useToast();
+  const [rating, setRating] = useState(5);
+  const [name, setName] = useState("");
+  const [comment, setComment] = useState("");
+
+  const reviews = [...state.reviews]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 6);
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (comment.trim().length < 4) {
+      notify("Cuéntanos un poco más para publicar tu reseña.", "info");
+      return;
+    }
+    addReview({
+      name: name.trim() || "Cliente DomiTacos",
+      rating,
+      comment: comment.trim(),
+    });
+    notify("¡Gracias por compartir tu experiencia!");
+    setName("");
+    setRating(5);
+    setComment("");
+  };
 
   return (
     <section className="reviews" aria-label="Reseñas de clientes">
@@ -691,30 +845,101 @@ function ReviewsSection() {
         </div>
       </div>
       <div className="reviews__grid">
-        {reviews.map((review) => (
-          <article className="review-card" key={review.name}>
-            <div className="review-card__head">
-              <span className="review-card__avatar" aria-hidden="true">
-                {review.initials}
+        {reviews.map((review) => {
+          const initials = review.name
+            .split(" ")
+            .map((part) => part[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase();
+          return (
+            <article className="review-card" key={review.id}>
+              <div className="review-card__head">
+                <span className="review-card__avatar" aria-hidden="true">
+                  {initials}
+                </span>
+                <span>
+                  <strong>{review.name}</strong>
+                  <small>Zipaquirá</small>
+                </span>
+                <Quote className="review-card__quote" size={18} aria-hidden="true" />
+              </div>
+              <span
+                className="stars"
+                aria-label={`${review.rating} de 5 estrellas`}
+              >
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    size={12}
+                    fill={review.rating >= star ? "currentColor" : "none"}
+                  />
+                ))}
               </span>
-              <span>
-                <strong>{review.name}</strong>
-                <small>{review.zone}</small>
+              <p>“{review.comment}”</p>
+              <span className="review-card__tag">
+                <BadgeCheck size={12} />
+                {review.verified ? "Cliente verificado" : "Reseña de la comunidad"}
               </span>
-              <Quote className="review-card__quote" size={18} aria-hidden="true" />
-            </div>
-            <span className="stars" aria-label="5 de 5 estrellas">
-              {[0, 1, 2, 3, 4].map((star) => (
-                <Star key={star} size={12} fill="currentColor" />
-              ))}
-            </span>
-            <p>“{review.quote}”</p>
-            <span className="review-card__tag">
-              <BadgeCheck size={12} /> Cliente verificado
-            </span>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
+
+      <form className="review-form" onSubmit={handleSubmit}>
+        <div className="review-form__head">
+          <span className="review-form__icon" aria-hidden="true">
+            <MessageCircle size={18} />
+          </span>
+          <div>
+            <strong>Déjanos tu reseña</strong>
+            <small>Cuéntanos cómo te fue. Es opcional.</small>
+          </div>
+        </div>
+        <div className="review-form__rating" role="group" aria-label="Calificación">
+          {[1, 2, 3, 4, 5].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={rating >= value ? "is-active" : ""}
+              onClick={() => setRating(value)}
+              aria-label={`${value} estrellas`}
+              aria-pressed={rating === value}
+            >
+              <Star size={21} fill={rating >= value ? "currentColor" : "none"} />
+            </button>
+          ))}
+        </div>
+        <div className="review-form__fields">
+          <label>
+            <span>Tu nombre</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Opcional"
+              maxLength={60}
+            />
+          </label>
+          <label>
+            <span>Tu reseña</span>
+            <textarea
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              placeholder="¿Qué te gustó de tu pedido?"
+              rows={3}
+              maxLength={280}
+            />
+          </label>
+        </div>
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={!comment.trim()}
+        >
+          Publicar reseña
+          <ArrowRight size={16} />
+        </button>
+      </form>
     </section>
   );
 }
@@ -724,7 +949,7 @@ function StorySection({
   onQuickAdd,
 }: {
   onOrder: () => void;
-  onQuickAdd: () => void;
+  onQuickAdd: (anchor: HTMLElement) => void;
 }) {
   return (
     <section className="story" id="story">
@@ -732,6 +957,7 @@ function StorySection({
         <div className="story__quote">
           <span className="eyebrow eyebrow--light">
             <span className="eyebrow__line" />
+            <AgaveIcon size={14} />
             Nuestra cocina
           </span>
           <blockquote>
@@ -780,7 +1006,7 @@ function StorySection({
           <button
             type="button"
             className="story__quick-add"
-            onClick={onQuickAdd}
+            onClick={(event) => onQuickAdd(event.currentTarget)}
             aria-label="Agregar Quesabirria al pedido"
           >
             <Plus size={18} />
@@ -832,7 +1058,9 @@ function ProductModal({
           alt={product.name}
           decoding="async"
         />
-        {product.badge && <span className="product-card__badge">{product.badge}</span>}
+        {product.badge && (
+          <span className="product-card__badge">{badgeLabel(product.badge)}</span>
+        )}
         <div className="product-modal__media-note">
           <Flame size={14} />
           Recién hecho para ti
@@ -854,7 +1082,7 @@ function ProductModal({
         <p className="product-modal__description">{product.description}</p>
         <div className="product-modal__tags">
           <span>
-            <Leaf size={13} /> Masa artesanal
+            <MaizeIcon size={13} /> Masa artesanal
           </span>
           <span>
             <ChefHat size={13} /> Hecho al momento
@@ -864,7 +1092,7 @@ function ProductModal({
           </span>
           {product.spicy > 0 && (
             <span>
-              <Flame size={13} /> Picante {product.spicy === 1 ? "suave" : product.spicy === 2 ? "medio" : "alto"}
+              <ChileIcon size={13} /> Picante {product.spicy === 1 ? "suave" : product.spicy === 2 ? "medio" : "alto"}
             </span>
           )}
         </div>
@@ -1206,9 +1434,15 @@ function CheckoutFlow({
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
   const [payment, setPayment] = useState<PaymentMethod>("card");
+  const [tipPercent, setTipPercent] = useState(0);
+  const [deliveryMode, setDeliveryMode] = useState<"asap" | "scheduled">("asap");
+  const [scheduledTime, setScheduledTime] = useState("19:00");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(() =>
+    window.matchMedia("(min-width: 761px)").matches,
+  );
   const successConfirmed = Boolean(
     successOrder &&
       state.orders.find((item) => item.id === successOrder.id)?.whatsappConfirmedAt,
@@ -1251,6 +1485,10 @@ function CheckoutFlow({
       setErrors({});
       setLoading(false);
       setSuccessOrder(null);
+      setSummaryOpen(window.matchMedia("(min-width: 761px)").matches);
+      setTipPercent(0);
+      setDeliveryMode("asap");
+      setScheduledTime("19:00");
     }
     // Only reset when the checkout is opened, not on every cart change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1265,7 +1503,8 @@ function CheckoutFlow({
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   const dineIn = details.serviceType === "dine_in";
   const deliveryFee = dineIn || subtotal === 0 ? 0 : DELIVERY_FEE;
-  const total = subtotal + deliveryFee;
+  const tipAmount = Math.round((subtotal * tipPercent) / 100);
+  const total = subtotal + deliveryFee + tipAmount;
 
   const changeService = (serviceType: CustomerDetails["serviceType"]) => {
     setServiceMode(serviceType);
@@ -1306,7 +1545,15 @@ function CheckoutFlow({
     }
     setLoading(true);
     window.setTimeout(() => {
-      const created = placeOrder(details, payment);
+      const deliveryNote =
+        !dineIn && deliveryMode === "scheduled" && scheduledTime
+          ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
+          : details.addressNotes;
+      const created = placeOrder(
+        { ...details, addressNotes: deliveryNote },
+        payment,
+        tipAmount,
+      );
       setLoading(false);
       if (created) {
         setSuccessOrder(created);
@@ -1404,6 +1651,44 @@ function CheckoutFlow({
                   </button>
                 </div>
 
+                {!dineIn && (
+                  <div className="delivery-window">
+                    <div className="delivery-window__copy">
+                      <span>¿Cuándo lo quieres?</span>
+                      <small>Elige lo antes posible o programa tu entrega.</small>
+                    </div>
+                    <div className="delivery-window__options">
+                      <button
+                        type="button"
+                        className={deliveryMode === "asap" ? "is-active" : ""}
+                        onClick={() => setDeliveryMode("asap")}
+                        aria-pressed={deliveryMode === "asap"}
+                      >
+                        Lo antes posible
+                      </button>
+                      <button
+                        type="button"
+                        className={deliveryMode === "scheduled" ? "is-active" : ""}
+                        onClick={() => setDeliveryMode("scheduled")}
+                        aria-pressed={deliveryMode === "scheduled"}
+                      >
+                        Programar
+                      </button>
+                    </div>
+                    {deliveryMode === "scheduled" && (
+                      <label className="delivery-window__time">
+                        <Clock3 size={14} />
+                        <input
+                          type="time"
+                          value={scheduledTime}
+                          onChange={(event) => setScheduledTime(event.target.value)}
+                          aria-label="Hora de entrega"
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+
                 <div className="form-grid">
                   <label className={`form-field ${errors.name ? "has-error" : ""}`}>
                     <span>Nombre completo</span>
@@ -1462,10 +1747,17 @@ function CheckoutFlow({
                             }
                             placeholder="Calle, número, apartamento"
                             autoComplete="street-address"
+                            list="direcciones-zipa"
                           />
                         </div>
                         {errors.address && <small>{errors.address}</small>}
                       </label>
+                      <datalist id="direcciones-zipa">
+                        <option value="Calle 4 # 6-12, Centro" />
+                        <option value="Carrera 9 # 12-40, La Pradera" />
+                        <option value="Calle 15 # 8-21, Barrio El Prado" />
+                        <option value="Carrera 6 # 4-33, Terraza" />
+                      </datalist>
                       <label className="form-field form-field--wide">
                         <span>
                           Indicaciones para el domiciliario <em>Opcional</em>
@@ -1499,8 +1791,16 @@ function CheckoutFlow({
                       <Bike size={19} />
                     </span>
                     <span>
-                      <strong>Entrega estimada: 35–45 min</strong>
-                      <small>Domicilio {money(DELIVERY_FEE)} · Preparamos todo al momento.</small>
+                      <strong>
+                        {deliveryMode === "scheduled"
+                          ? `Entrega programada para ${scheduledTime}`
+                          : "Entrega estimada: 35–45 min"}
+                      </strong>
+                      <small>
+                        {deliveryMode === "scheduled"
+                          ? "Coordinaremos tu pedido para esa franja."
+                          : `Domicilio ${money(DELIVERY_FEE)} · Preparamos todo al momento.`}
+                      </small>
                     </span>
                   </div>
                 )}
@@ -1606,6 +1906,37 @@ function CheckoutFlow({
                   </div>
                 )}
 
+                <div className="checkout-tip">
+                  <div className="checkout-tip__head">
+                    <span>
+                      <strong>Propina para el equipo</strong>
+                      <small>Opcional · Se suma al total</small>
+                    </span>
+                    <strong>
+                      {tipAmount > 0
+                        ? `${tipPercent}% · ${money(tipAmount)}`
+                        : "Sin propina"}
+                    </strong>
+                  </div>
+                  <div
+                    className="checkout-tip__options"
+                    role="group"
+                    aria-label="Propina para el equipo"
+                  >
+                    {[0, 10, 15, 20].map((percent) => (
+                      <button
+                        key={percent}
+                        type="button"
+                        className={tipPercent === percent ? "is-active" : ""}
+                        onClick={() => setTipPercent(percent)}
+                        aria-pressed={tipPercent === percent}
+                      >
+                        {percent === 0 ? "Sin propina" : `${percent}%`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="checkout-address-review">
                   <div>
                     {dineIn ? <UtensilsCrossed size={16} /> : <MapPin size={16} />}
@@ -1655,6 +1986,12 @@ function CheckoutFlow({
                     <MessageCircle size={13} /> Validación por WhatsApp
                   </span>
                 </div>
+                <div className="checkout-payment-badges" aria-label="Medios de pago aceptados">
+                  <span>VISA</span>
+                  <span>Mastercard</span>
+                  <span>PSE</span>
+                  <span>Efectivo</span>
+                </div>
 
                 <p className="checkout-terms">
                   Al confirmar aceptas nuestras condiciones de servicio y política de
@@ -1664,11 +2001,20 @@ function CheckoutFlow({
             )}
           </div>
 
-          <aside className="checkout-summary">
-            <div className="checkout-summary__head">
+          <aside className={`checkout-summary ${summaryOpen ? "is-open" : ""}`}>
+            <button
+              type="button"
+              className="checkout-summary__head"
+              onClick={() => setSummaryOpen((value) => !value)}
+              aria-expanded={summaryOpen}
+            >
               <span>Resumen del pedido</span>
-              <span>{lines.reduce((sum, line) => sum + line.quantity, 0)} ítems</span>
-            </div>
+              <span>
+                {lines.reduce((sum, line) => sum + line.quantity, 0)} ítems
+                <ChevronDown size={14} className="checkout-summary__chevron" />
+              </span>
+            </button>
+            <div className="checkout-summary__body">
             <div className="checkout-summary__lines">
               {lines.map((line) => (
                 <div className="checkout-line" key={`${line.productId}-${line.notes}`}>
@@ -1690,9 +2036,17 @@ function CheckoutFlow({
                 <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
                 <span>{dineIn ? "Incluido" : money(deliveryFee)}</span>
               </div>
+              {tipAmount > 0 && (
+                <div>
+                  <span>Propina ({tipPercent}%)</span>
+                  <span>{money(tipAmount)}</span>
+                </div>
+              )}
               <div className="checkout-summary__total">
                 <span>Total</span>
-                <strong>{money(total)}</strong>
+                <strong>
+                  <AnimatedMoney value={total} />
+                </strong>
               </div>
             </div>
             <div className={`checkout-summary__eta ${dineIn ? "checkout-summary__eta--table" : ""}`}>
@@ -1709,6 +2063,7 @@ function CheckoutFlow({
             <div className="checkout-summary__help">
               <Phone size={14} />
               ¿Dudas? Escríbenos al 310 555 2214
+            </div>
             </div>
           </aside>
         </form>
@@ -1778,7 +2133,9 @@ function OrderSuccess({
         </div>
         <div>
           <small>Total</small>
-          <strong>{money(liveOrder.total)}</strong>
+          <strong>
+            <AnimatedMoney value={liveOrder.total} />
+          </strong>
         </div>
       </div>
       <div className={`order-success__address ${dineIn ? "order-success__address--table" : ""}`}>
@@ -1857,10 +2214,15 @@ function TrackingPage({
   onMenu: () => void;
   onOpenCart: () => void;
 }) {
-  const { addToCart } = useApp();
+  const { addToCart, addReview, state } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState("");
   const [reviewSent, setReviewSent] = useState(false);
+  const alreadyReviewed = Boolean(
+    order && state.reviews.some((review) => review.orderId === order.id),
+  );
+  const sent = reviewSent || alreadyReviewed;
 
   if (!order) {
     return (
@@ -2052,37 +2414,56 @@ function TrackingPage({
                   <h3>¿Cómo estuvo todo?</h3>
                   <p>Tu opinión nos ayuda a que el próximo taco sepa aún mejor.</p>
                 </div>
-                {reviewSent ? (
+                {sent ? (
                   <div className="rating-card__thanks">
                     <BadgeCheck size={20} /> ¡Gracias por tu calificación!
                   </div>
                 ) : (
-                  <div className="rating-card__actions">
-                    <div className="rating-stars">
-                      {[1, 2, 3, 4, 5].map((value) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className={rating >= value ? "is-active" : ""}
-                          onClick={() => setRating(value)}
-                          aria-label={`${value} estrellas`}
-                        >
-                          <Star size={23} fill={rating >= value ? "currentColor" : "none"} />
-                        </button>
-                      ))}
+                  <>
+                    <textarea
+                      className="rating-card__comment"
+                      value={reviewComment}
+                      onChange={(event) => setReviewComment(event.target.value)}
+                      placeholder="Cuéntanos qué te gustó de tu pedido (opcional)"
+                      rows={3}
+                      maxLength={280}
+                      aria-label="Comentario de la reseña"
+                    />
+                    <div className="rating-card__actions">
+                      <div className="rating-stars">
+                        {[1, 2, 3, 4, 5].map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={rating >= value ? "is-active" : ""}
+                            onClick={() => setRating(value)}
+                            aria-label={`${value} estrellas`}
+                            aria-pressed={rating === value}
+                          >
+                            <Star size={23} fill={rating >= value ? "currentColor" : "none"} />
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        disabled={!rating || reviewComment.trim().length < 4}
+                        onClick={() => {
+                          addReview({
+                            name: order.customerName,
+                            rating,
+                            comment: reviewComment.trim(),
+                            verified: true,
+                            orderId: order.id,
+                          });
+                          setReviewSent(true);
+                          notify("¡Gracias por contarnos cómo estuvo!");
+                        }}
+                      >
+                        Enviar reseña
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      disabled={!rating}
-                      onClick={() => {
-                        setReviewSent(true);
-                        notify("¡Gracias por contarnos cómo estuvo!");
-                      }}
-                    >
-                      Enviar
-                    </button>
-                  </div>
+                  </>
                 )}
               </div>
             )}

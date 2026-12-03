@@ -62,6 +62,10 @@ export function buildOrderWhatsAppMessage(order: Order) {
     lines.push(`Domicilio: ${money(order.deliveryFee)}`);
   }
 
+  if (order.tip && order.tip > 0) {
+    lines.push(`Propina: ${money(order.tip)}`);
+  }
+
   lines.push(
     `Total: ${money(order.total)}`,
     `Pago: ${paymentLabels[order.paymentMethod]}`,

@@ -10,6 +10,7 @@ import {
 import {
   createInitialState,
   DELIVERY_FEE,
+  seedReviews,
   tableZone,
 } from "./data";
 import type {
@@ -19,6 +20,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  Review,
   Role,
   ServiceType,
   StaffMember,
@@ -42,7 +44,11 @@ interface AppContextValue {
   setCartQuantity: (productId: string, quantity: number, notes?: string) => void;
   removeCartLine: (productId: string, notes?: string) => void;
   clearCart: () => void;
-  placeOrder: (customer: CustomerDetails, payment: PaymentMethod) => Order | null;
+  placeOrder: (
+    customer: CustomerDetails,
+    payment: PaymentMethod,
+    tip?: number,
+  ) => Order | null;
   placeTableOrder: (input: TableOrderInput) => Order | null;
   releaseTable: (tableNumber: number) => boolean;
   payTable: (tableNumber: number, method: PaymentMethod) => number;
@@ -55,6 +61,7 @@ interface AppContextValue {
   toggleProductAvailability: (id: string) => void;
   addStaffMember: (member: StaffMember) => void;
   toggleStaffStatus: (id: string) => void;
+  addReview: (review: Omit<Review, "id" | "createdAt">) => void;
   resetDemo: () => void;
 }
 
@@ -75,6 +82,7 @@ function loadState(): AppState {
         return {
           ...parsed,
           theme: parsed.theme === "dark" ? "dark" : "light",
+          reviews: Array.isArray(parsed.reviews) ? parsed.reviews : seedReviews,
           // La cocina ahora trabaja con dos estados: pendiente y listo.
           // Las comandas antiguas que quedaron "en preparación" vuelven a pendientes.
           // El domicilio tiene una tarifa fija de $6.000.
@@ -83,11 +91,12 @@ function loadState(): AppState {
               order.status === "preparing" ? ("pending" as const) : order.status;
             const deliveryFee =
               order.serviceType === "dine_in" ? 0 : DELIVERY_FEE;
+            const tip = Math.max(0, order.tip ?? 0);
             return {
               ...order,
               status,
               deliveryFee,
-              total: order.subtotal + deliveryFee,
+              total: order.subtotal + deliveryFee + tip,
             };
           }),
         };
@@ -188,7 +197,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const placeOrder = useCallback(
-    (customer: CustomerDetails, payment: PaymentMethod): Order | null => {
+    (customer: CustomerDetails, payment: PaymentMethod, tip = 0): Order | null => {
       if (!state.cart.length) return null;
       const items = state.cart
         .map((line) => {
@@ -210,6 +219,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const subtotal = items.reduce((sum, line) => sum + line.price * line.quantity, 0);
       const dineIn = customer.serviceType === "dine_in";
       const deliveryFee = dineIn ? 0 : DELIVERY_FEE;
+      const tipAmount = Math.max(0, Math.round(tip));
       const maxCode = state.orders.reduce((max, order) => {
         const numeric = Number(order.code.replace(/\D/g, ""));
         return Number.isFinite(numeric) ? Math.max(max, numeric) : max;
@@ -238,7 +248,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         items,
         subtotal,
         deliveryFee,
-        total: subtotal + deliveryFee,
+        total: subtotal + deliveryFee + tipAmount,
+        tip: tipAmount,
         etaMinutes: dineIn ? 22 : 38,
       };
 
@@ -530,6 +541,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const addReview = useCallback((review: Omit<Review, "id" | "createdAt">) => {
+    setState((prev) => ({
+      ...prev,
+      reviews: [
+        {
+          ...review,
+          id: `review-${Date.now()}`,
+          createdAt: Date.now(),
+        },
+        ...prev.reviews,
+      ].slice(0, 12),
+    }));
+  }, []);
+
   const resetDemo = useCallback(() => {
     setState((prev) => ({ ...createInitialState(), role: prev.role }));
   }, []);
@@ -571,6 +596,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleProductAvailability,
       addStaffMember,
       toggleStaffStatus,
+      addReview,
       resetDemo,
     }),
     [
@@ -598,6 +624,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleProductAvailability,
       addStaffMember,
       toggleStaffStatus,
+      addReview,
       resetDemo,
     ],
   );

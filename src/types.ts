@@ -66,6 +66,8 @@ export interface Order {
   subtotal: number;
   deliveryFee: number;
   total: number;
+  /** Propina opcional sumada al total. */
+  tip?: number;
   etaMinutes: number;
   courier?: string;
   /** Mesero que tomó y sirve la comanda (solo servicio en mesa). */
@@ -91,6 +93,16 @@ export interface TableOrderInput {
   paymentMethod: PaymentMethod;
   waiter: string;
   items: TableOrderLineInput[];
+}
+
+export interface Review {
+  id: string;
+  name: string;
+  rating: number;
+  comment: string;
+  createdAt: number;
+  verified?: boolean;
+  orderId?: string;
 }
 
 export interface CustomerDetails {
@@ -126,6 +138,7 @@ export interface AppState {
   role: Role;
   theme: Theme;
   staff: StaffMember[];
+  reviews: Review[];
 }
 
 export type AdminView = "overview" | "orders" | "tables" | "products" | "team" | "reports";

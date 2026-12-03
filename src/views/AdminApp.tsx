@@ -435,6 +435,7 @@ export default function AdminApp() {
               completedOrders={completedOrders}
               onOrder={(order) => setSelectedOrderId(order.id)}
               onShowOrders={() => setView("orders")}
+              onShowProducts={() => setView("products")}
             />
           )}
           {view === "orders" && (
@@ -1229,6 +1230,7 @@ function Overview({
   completedOrders,
   onOrder,
   onShowOrders,
+  onShowProducts,
 }: {
   sales: number;
   ordersCount: number;
@@ -1237,6 +1239,7 @@ function Overview({
   completedOrders: Order[];
   onOrder: (order: Order) => void;
   onShowOrders: () => void;
+  onShowProducts: () => void;
 }) {
   const { state } = useApp();
   const [period, setPeriod] = useState<"today" | "week" | "month">("today");
@@ -1355,7 +1358,7 @@ function Overview({
               <span className="panel__eyebrow">Lo que más sale</span>
               <h2>Productos populares</h2>
             </div>
-            <button type="button" className="panel__link" onClick={onShowOrders}>
+            <button type="button" className="panel__link" onClick={onShowProducts}>
               Ver menú <ChevronRight size={14} />
             </button>
           </div>
@@ -2043,7 +2046,6 @@ function OrderDetailDrawer({
   onWhatsAppConfirm: (orderId: string) => void;
   onTrack: (order: Order) => void;
 }) {
-  const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("card");
 
   useEffect(() => {
@@ -2140,7 +2142,7 @@ function OrderDetailDrawer({
         </div>
       </div>
 
-      <div className="drawer-section">
+      <div className="drawer-section drawer-section--whatsapp">
         <span className="drawer-label">Validación del pedido</span>
         <div className={`order-whatsapp ${order.whatsappConfirmedAt ? "is-confirmed" : "is-pending"}`}>
           <span className="order-whatsapp__icon">
@@ -2205,6 +2207,12 @@ function OrderDetailDrawer({
           <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
           <span>{dineIn ? "Incluido" : money(order.deliveryFee)}</span>
         </div>
+        {order.tip ? (
+          <div>
+            <span>Propina</span>
+            <span>{money(order.tip)}</span>
+          </div>
+        ) : null}
         <div><span>Total</span><strong>{money(order.total)}</strong></div>
       </div>
 
@@ -2276,7 +2284,7 @@ function OrderDetailDrawer({
       </div>
 
       <div className="order-drawer__actions">
-        <button type="button" className="btn btn--outline" onClick={() => notify("Comanda enviada a impresión", "info")}>
+        <button type="button" className="btn btn--outline" onClick={() => window.print()}>
           <Printer size={15} />
           Imprimir
         </button>
