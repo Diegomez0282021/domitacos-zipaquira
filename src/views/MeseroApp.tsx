@@ -78,6 +78,12 @@ export default function MeseroApp() {
     round: boolean;
   } | null>(null);
 
+  const goHome = () => {
+    setTableOpen(null);
+    setComposer(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(interval);
@@ -200,7 +206,9 @@ export default function MeseroApp() {
     <div className="waiter-app">
       <header className="waiter-topbar">
         <div className="waiter-topbar__brand">
-          <Brand />
+          <button type="button" className="brand-button" onClick={goHome} aria-label="Ir al inicio">
+            <Brand />
+          </button>
           <span className="waiter-mode">
             <HandPlatter size={13} />
             Modo mesero

@@ -4,6 +4,7 @@ import type {
   OrderItem,
   OrderStatus,
   Product,
+  Review,
   StaffMember,
   TableZone,
 } from "./types";
@@ -11,11 +12,41 @@ import type {
 export const DELIVERY_FEE = 6000;
 export const WAITER_NAME = "Camila Beltrán";
 
+export const seedReviews: Review[] = [
+  {
+    id: "review-1",
+    name: "Mariana R.",
+    rating: 5,
+    comment:
+      "Los tacos al pastor saben a comal de verdad. Pedí por WhatsApp y llegaron calientitos, bien empacados.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 24 * 12,
+    verified: true,
+  },
+  {
+    id: "review-2",
+    name: "Andrés C.",
+    rating: 5,
+    comment:
+      "La quesabirria es otro nivel. Me gustó que confirmaran el pedido por WhatsApp.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 24 * 8,
+    verified: true,
+  },
+  {
+    id: "review-3",
+    name: "Laura G.",
+    rating: 5,
+    comment:
+      "Pedido rápido y con ese toque casero que no encontrás en las apps grandes. Ya somos clientes fieles.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 24 * 3,
+    verified: true,
+  },
+];
+
 export const STORE = {
   name: "DomiTacos Zipaquirá",
   address: "Calle 4 # 6-12, Centro",
   city: "Zipaquirá, Cundinamarca",
-  phone: "300 123 4567",
+  phone: "310 555 2214",
   hours: "12:00 p.m. – 10:00 p.m.",
 };
 
@@ -96,7 +127,7 @@ export const seedProducts: Product[] = [
     price: 16900,
     category: "Tacos",
     image: "images/pexels-37331926.jpg",
-    badge: "El más pedido",
+    badge: "Más pedido",
     spicy: 1,
     available: true,
     popular: true,
@@ -110,7 +141,7 @@ export const seedProducts: Product[] = [
     price: 24900,
     category: "Especiales",
     image: "images/pexels-8448332.jpg",
-    badge: "Favorito de la casa",
+    badge: "Favorito",
     spicy: 1,
     available: true,
     popular: true,
@@ -488,5 +519,6 @@ export function createInitialState(): AppState {
     role: "client",
     theme: "light",
     staff: seedStaff,
+    reviews: seedReviews,
   };
 }
