@@ -28,10 +28,16 @@ código del frontend. **No puedo crear tu cuenta ni tu proyecto de Supabase**
 
 ### 2. Copiar las llaves
 
-En **Project Settings → API**:
+En **Project Settings → API Keys** (o el botón **Connect**):
 
 - `Project URL` → `VITE_SUPABASE_URL`
-- `anon public` → `VITE_SUPABASE_ANON_KEY`
+- **`Publishable key`** (`sb_publishable_...`) → `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+La *publishable key* es la versión moderna de la antigua *anon key*: es la
+llave pública que va en el navegador y queda limitada por RLS. Si tu proyecto
+todavía muestra la `anon` antigua (un JWT que empieza por `eyJ`), también
+sirve: usa esa en el mismo campo. **Nunca** pongas la *Secret key*
+(`sb_secret_...`) ni la antigua `service_role` en el frontend.
 
 Crea `.env.local` (ya está ignorado por git) copiando `.env.example` y
 reemplazando los valores. **Nunca** pongas la llave `service_role` en el
