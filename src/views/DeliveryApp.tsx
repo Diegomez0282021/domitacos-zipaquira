@@ -34,12 +34,6 @@ export default function DeliveryApp() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
 
-  const goHome = () => {
-    setSelectedOrder(null);
-    setCompletedOpen(false);
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-
   const readyOrders = state.orders.filter(
     (order) =>
       order.serviceType === "delivery" &&
@@ -78,9 +72,7 @@ export default function DeliveryApp() {
     <div className="delivery-app">
       <header className="delivery-topbar">
         <div className="delivery-topbar__brand">
-          <button type="button" className="brand-button" onClick={goHome} aria-label="Ir al inicio">
-            <Brand />
-          </button>
+          <Brand />
           <span className="courier-mode">
             <Bike size={13} />
             Modo domiciliario
@@ -323,7 +315,7 @@ export default function DeliveryApp() {
                 <strong>¿Necesitas ayuda?</strong>
                 <p>Central de domiciliarios</p>
               </div>
-              <a href="tel:3105552214" className="icon-button icon-button--soft" aria-label="Llamar central">
+              <a href="tel:3001234567" className="icon-button icon-button--soft" aria-label="Llamar central">
                 <Phone size={15} />
               </a>
             </div>

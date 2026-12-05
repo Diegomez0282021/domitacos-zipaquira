@@ -92,7 +92,6 @@ export default function InstallApp() {
         className="install-fab"
         onClick={() => setOpen(true)}
         aria-label="Instalar DomiTacos como aplicación"
-        title="Instalar DomiTacos como aplicación"
       >
         <span className="install-fab__taco" aria-hidden="true">
           <img src="icons/taco-app.svg" alt="" />

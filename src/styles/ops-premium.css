@@ -34,9 +34,6 @@
 }
 
 .kitchen-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
   height: 66px;
   border-bottom-color: rgba(243, 233, 213, 0.12);
   background: rgba(23, 27, 24, 0.94);
