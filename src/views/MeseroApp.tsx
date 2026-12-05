@@ -157,14 +157,14 @@ export default function MeseroApp() {
       : (tableGroups.find((group) => group.table.number === tableOpen) ?? null);
 
   const serve = (order: Order) => {
-    updateOrderStatus(order.id, "delivered");
+    void updateOrderStatus(order.id, "delivered");
     notify(
       `Mesa ${order.tableNumber} · ${order.code} servida. ¡Buen provecho!`,
     );
   };
 
-  const release = (tableNumber: number) => {
-    if (releaseTable(tableNumber)) {
+  const release = async (tableNumber: number) => {
+    if (await releaseTable(tableNumber)) {
       notify(`Mesa ${tableNumber} libre. Lista para un nuevo pedido.`);
       setTableOpen(null);
     } else {
@@ -180,8 +180,8 @@ export default function MeseroApp() {
     }
   };
 
-  const pay = (tableNumber: number, method: PaymentMethod) => {
-    const amount = payTable(tableNumber, method);
+  const pay = async (tableNumber: number, method: PaymentMethod) => {
+    const amount = await payTable(tableNumber, method);
     if (amount > 0) {
       notify(
         `Mesa ${tableNumber} cobrada: ${money(amount)} · ${PAYMENT_LABELS[method]}`,
@@ -191,8 +191,8 @@ export default function MeseroApp() {
     }
   };
 
-  const reopen = (tableNumber: number) => {
-    if (reopenTable(tableNumber)) {
+  const reopen = async (tableNumber: number) => {
+    if (await reopenTable(tableNumber)) {
       notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
     }
   };
@@ -1023,12 +1023,12 @@ function OrderComposer({
     });
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!selectedLines.length) {
       notify("Agrega al menos un producto a la comanda", "error");
       return;
     }
-    const order = placeTableOrder({
+    const order = await placeTableOrder({
       tableNumber,
       customerName,
       phone,

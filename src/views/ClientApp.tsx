@@ -811,7 +811,7 @@ function ReviewsSection() {
       notify("Cuéntanos un poco más para publicar tu reseña.", "info");
       return;
     }
-    addReview({
+    void addReview({
       name: name.trim() || "Cliente DomiTacos",
       rating,
       comment: comment.trim(),
@@ -1549,18 +1549,19 @@ function CheckoutFlow({
         !dineIn && deliveryMode === "scheduled" && scheduledTime
           ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
           : details.addressNotes;
-      const created = placeOrder(
-        { ...details, addressNotes: deliveryNote },
-        payment,
-        tipAmount,
-      );
-      setLoading(false);
-      if (created) {
-        setSuccessOrder(created);
-        notify("Pedido recibido. Confirma por WhatsApp para validarlo", "info");
-      } else {
-        notify("Tu carrito está vacío", "error");
-      }
+      void placeOrder({ ...details, addressNotes: deliveryNote }, payment, tipAmount)
+        .then((created) => {
+          if (created) {
+            setSuccessOrder(created);
+            notify("Pedido recibido. Confirma por WhatsApp para validarlo", "info");
+          } else {
+            notify(
+              "No pudimos crear el pedido. Revisa tu carrito e inténtalo de nuevo.",
+              "error",
+            );
+          }
+        })
+        .finally(() => setLoading(false));
     }, 850);
   };
 
@@ -2151,7 +2152,7 @@ function OrderSuccess({
         href={buildRestaurantOrderWhatsAppLink(liveOrder)}
         target="_blank"
         rel="noreferrer"
-        onClick={() => confirmOrderWhatsApp(liveOrder.id)}
+        onClick={() => void confirmOrderWhatsApp(liveOrder.id)}
       >
         <span className="order-success__whatsapp-icon">
           <MessageCircle size={19} />
@@ -2449,7 +2450,7 @@ function TrackingPage({
                         className="btn btn--primary"
                         disabled={!rating || reviewComment.trim().length < 4}
                         onClick={() => {
-                          addReview({
+                          void addReview({
                             name: order.customerName,
                             rating,
                             comment: reviewComment.trim(),

@@ -1,0 +1,239 @@
+import { tableZone } from "../data";
+import type {
+  Category,
+  Order,
+  OrderItem,
+  OrderStatus,
+  PaymentMethod,
+  Product,
+  Review,
+  Role,
+  ServiceType,
+  StaffMember,
+  StaffRole,
+  StaffStatus,
+  TableZone,
+} from "../types";
+
+/** Filas tal como las devuelve PostgREST (snake_case). */
+
+export interface ProductRow {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  image: string;
+  badge: string | null;
+  spicy: number;
+  available: boolean;
+  popular: boolean;
+  prep_time: string | null;
+  sort_order: number;
+}
+
+export interface OrderRow {
+  id: string;
+  code: string;
+  created_at: string;
+  updated_at: string;
+  status: OrderStatus;
+  service_type: ServiceType;
+  table_number: number | null;
+  customer_id: string | null;
+  customer_name: string;
+  phone: string;
+  address: string;
+  address_notes: string;
+  payment_method: PaymentMethod;
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  tip: number;
+  eta_minutes: number | null;
+  courier: string | null;
+  waiter: string | null;
+  paid_at: string | null;
+  table_released_at: string | null;
+  whatsapp_confirmed_at: string | null;
+}
+
+export interface OrderItemRow {
+  id: number;
+  order_id: string;
+  product_id: string | null;
+  name: string;
+  price: number;
+  quantity: number;
+  notes: string;
+  image: string;
+}
+
+export interface StaffRow {
+  id: string;
+  name: string;
+  role: string;
+  phone: string;
+  shift: string;
+  status: StaffStatus;
+  deliveries: number;
+  rating: number | string | null;
+}
+
+export interface ReviewRow {
+  id: string;
+  order_id: string | null;
+  name: string;
+  rating: number;
+  comment: string;
+  verified: boolean;
+  created_at: string;
+}
+
+export interface ProfileRow {
+  id: string;
+  full_name: string | null;
+  role: Role;
+}
+
+/** Ítem que devuelve la función RPC `place_order`. */
+export interface OrderItemPayload {
+  product_id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  notes: string;
+  image: string;
+}
+
+export interface PlaceOrderPayload {
+  order: OrderRow;
+  items: OrderItemPayload[];
+}
+
+const CATEGORIES: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
+
+function timestamp(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function normalizeStatus(status: OrderStatus): OrderStatus {
+  // El prototipo guardaba "preparing"; hoy la cocina usa pendiente/listo.
+  return status === "preparing" ? "pending" : status;
+}
+
+export function productFromRow(row: ProductRow): Product {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? "",
+    price: Number(row.price),
+    category: (CATEGORIES.includes(row.category as Category)
+      ? row.category
+      : "Tacos") as Category,
+    image: row.image ?? "",
+    badge: row.badge ?? undefined,
+    spicy: (Math.min(3, Math.max(0, Number(row.spicy))) || 0) as 0 | 1 | 2 | 3,
+    available: Boolean(row.available),
+    popular: Boolean(row.popular),
+    prepTime: row.prep_time ?? "",
+  };
+}
+
+export function orderItemFromRow(row: OrderItemRow): OrderItem {
+  return {
+    productId: row.product_id ?? "",
+    name: row.name,
+    price: Number(row.price),
+    quantity: Number(row.quantity),
+    notes: row.notes ?? "",
+    image: row.image ?? "",
+  };
+}
+
+export function orderItemFromPayload(item: OrderItemPayload): OrderItem {
+  return {
+    productId: item.product_id,
+    name: item.name,
+    price: Number(item.price),
+    quantity: Number(item.quantity),
+    notes: item.notes ?? "",
+    image: item.image ?? "",
+  };
+}
+
+export function orderFromRows(
+  row: OrderRow,
+  items: Array<OrderItemRow | OrderItemPayload>,
+  zones: Map<number, TableZone>,
+): Order {
+  const dineIn = row.service_type === "dine_in";
+  const tableNumber = row.table_number ?? undefined;
+  const zone = dineIn
+    ? (tableNumber !== undefined ? zones.get(tableNumber) : undefined) ??
+      (ZONES.includes(tableZone(tableNumber) as TableZone)
+        ? (tableZone(tableNumber) as TableZone)
+        : "Salón")
+    : undefined;
+
+  return {
+    id: row.id,
+    code: row.code,
+    createdAt: timestamp(row.created_at) ?? Date.now(),
+    updatedAt: timestamp(row.updated_at) ?? Date.now(),
+    status: normalizeStatus(row.status),
+    serviceType: row.service_type,
+    tableNumber,
+    tableZone: zone,
+    customerName: row.customer_name,
+    phone: row.phone ?? "",
+    address: row.address ?? "",
+    addressNotes: row.address_notes ?? "",
+    paymentMethod: row.payment_method,
+    items: items.map((item) =>
+      "order_id" in item ? orderItemFromRow(item) : orderItemFromPayload(item),
+    ),
+    subtotal: Number(row.subtotal),
+    deliveryFee: Number(row.delivery_fee),
+    total: Number(row.total),
+    tip: Number(row.tip ?? 0),
+    etaMinutes:
+      row.eta_minutes ?? (row.service_type === "dine_in" ? 22 : 38),
+    courier: row.courier ?? undefined,
+    waiter: row.waiter ?? undefined,
+    tableReleasedAt: timestamp(row.table_released_at),
+    paidAt: timestamp(row.paid_at),
+    whatsappConfirmedAt: timestamp(row.whatsapp_confirmed_at),
+  };
+}
+
+export function staffFromRow(row: StaffRow): StaffMember {
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role as StaffRole,
+    phone: row.phone ?? "",
+    shift: row.shift ?? "",
+    status: row.status,
+    deliveries: Number(row.deliveries ?? 0),
+    rating:
+      row.rating === null || row.rating === undefined
+        ? undefined
+        : Number(row.rating),
+  };
+}
+
+export function reviewFromRow(row: ReviewRow): Review {
+  return {
+    id: row.id,
+    name: row.name,
+    rating: Number(row.rating),
+    comment: row.comment ?? "",
+    createdAt: timestamp(row.created_at) ?? Date.now(),
+    verified: Boolean(row.verified),
+    orderId: row.order_id ?? undefined,
+  };
+}
