@@ -66,4 +66,9 @@ El proyecto incluye `netlify.toml` con:
 - Caché para assets e `index.html`
 
 Para desplegar: conecta el repositorio en Netlify o arrastra la carpeta `dist` al panel de Netlify.
-No requiere base de datos. La variable `VITE_WHATSAPP_NUMBER` es opcional y solo define el número de contacto para la confirmación por WhatsApp.
+
+La app funciona sin base de datos (`VITE_DATA_MODE=local`). Para usar Postgres
+en producción, configura las variables de Supabase y sigue
+[`docs/backend-supabase.md`](docs/backend-supabase.md). La variable
+`VITE_WHATSAPP_NUMBER` solo define el número de contacto para la confirmación
+por WhatsApp.
