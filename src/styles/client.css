@@ -1,6 +1,6 @@
 /* ===== Client experience ===== */
 .client-app {
-  overflow-x: clip;
+  overflow: hidden;
   background: var(--paper);
 }
 

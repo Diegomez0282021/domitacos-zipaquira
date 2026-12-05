@@ -22,7 +22,6 @@ import {
   LayoutDashboard,
   Leaf,
   MapPin,
-  MessageCircle,
   MoreHorizontal,
   Package,
   Pencil,
@@ -44,10 +43,6 @@ import {
 } from "lucide-react";
 import { useApp } from "../store";
 import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
-import {
-  buildCustomerOrderWhatsAppLink,
-  customerWhatsAppNumber,
-} from "../lib/whatsapp";
 import type {
   AdminView,
   Category,
@@ -100,11 +95,6 @@ const statusOrder: OrderStatus[] = [
   "delivered",
 ];
 
-const orderStatusOptions = (order: Order): OrderStatus[] =>
-  order.serviceType === "dine_in"
-    ? ["pending", "preparing", "ready", "picked_up", "delivered"]
-    : ["pending", "preparing", "ready", "picked_up", "on_the_way", "delivered"];
-
 function greeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "Buenos días";
@@ -131,24 +121,12 @@ export default function AdminApp() {
     trackOrder,
     addStaffMember,
     toggleStaffStatus,
-    updateOrderStatus,
     payTable,
-    payOrder,
-    confirmOrderWhatsApp,
     reopenTable,
   } = useApp();
   const { notify } = useToast();
   const [view, setView] = useState<AdminView>("overview");
-
-  const goHome = () => {
-    setView("overview");
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const selectedOrder = useMemo(
-    () => state.orders.find((order) => order.id === selectedOrderId) ?? null,
-    [state.orders, selectedOrderId],
-  );
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
@@ -188,24 +166,6 @@ export default function AdminApp() {
   const handleReopenTable = (tableNumber: number) => {
     if (reopenTable(tableNumber)) {
       notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
-    }
-  };
-
-  const handleOrderStatus = (order: Order, status: OrderStatus) => {
-    if (order.status === status) {
-      notify(`${order.code} ya está en estado ${statusLabelFor(order, status)}`, "info");
-      return;
-    }
-    updateOrderStatus(order.id, status);
-    notify(`${order.code} actualizado a ${statusLabelFor(order, status)}`);
-  };
-
-  const handlePayOrder = (order: Order, method: PaymentMethod) => {
-    const amount = payOrder(order.id, method);
-    if (amount > 0) {
-      notify(`Pedido ${order.code} cobrado: ${money(amount)} · ${PAYMENT_LABELS[method]}`);
-    } else {
-      notify("Este pedido ya está pagado", "info");
     }
   };
 
@@ -286,7 +246,7 @@ export default function AdminApp() {
   return (
     <div className="admin-app">
       <aside className="admin-sidebar">
-        <button type="button" className="sidebar-brand" onClick={goHome} aria-label="Ir al inicio">
+        <button type="button" className="sidebar-brand" onClick={() => setView("overview")}>
           <Brand />
         </button>
         <button type="button" className="store-selector" onClick={() => setStoreOpen(true)}>
@@ -354,14 +314,9 @@ export default function AdminApp() {
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <button
-            type="button"
-            className="brand-button admin-topbar__mobile-brand"
-            onClick={goHome}
-            aria-label="Ir al inicio"
-          >
+          <div className="admin-topbar__mobile-brand">
             <Brand />
-          </button>
+          </div>
           <div className="admin-topbar__crumb">
             <span>DomiTacos</span>
             <ChevronRight size={13} />
@@ -433,15 +388,14 @@ export default function AdminApp() {
               avgTicket={avgTicket}
               activeOrders={activeOrders}
               completedOrders={completedOrders}
-              onOrder={(order) => setSelectedOrderId(order.id)}
+              onOrder={setSelectedOrder}
               onShowOrders={() => setView("orders")}
-              onShowProducts={() => setView("products")}
             />
           )}
           {view === "orders" && (
             <OrdersView
               orders={state.orders}
-              onOrder={(order) => setSelectedOrderId(order.id)}
+              onOrder={setSelectedOrder}
               onShowProducts={() => setView("products")}
             />
           )}
@@ -499,14 +453,11 @@ export default function AdminApp() {
 
       <OrderDetailDrawer
         order={selectedOrder}
-        onClose={() => setSelectedOrderId(null)}
+        onClose={() => setSelectedOrder(null)}
         productImage={(id) => productById(id)?.image ?? ""}
-        onStatusChange={handleOrderStatus}
-        onPay={handlePayOrder}
-        onWhatsAppConfirm={confirmOrderWhatsApp}
         onTrack={(order) => {
           trackOrder(order.id);
-          setSelectedOrderId(null);
+          setSelectedOrder(null);
           notify(`Siguiendo el pedido ${order.code}`, "info");
         }}
       />
@@ -1230,7 +1181,6 @@ function Overview({
   completedOrders,
   onOrder,
   onShowOrders,
-  onShowProducts,
 }: {
   sales: number;
   ordersCount: number;
@@ -1239,7 +1189,6 @@ function Overview({
   completedOrders: Order[];
   onOrder: (order: Order) => void;
   onShowOrders: () => void;
-  onShowProducts: () => void;
 }) {
   const { state } = useApp();
   const [period, setPeriod] = useState<"today" | "week" | "month">("today");
@@ -1358,7 +1307,7 @@ function Overview({
               <span className="panel__eyebrow">Lo que más sale</span>
               <h2>Productos populares</h2>
             </div>
-            <button type="button" className="panel__link" onClick={onShowProducts}>
+            <button type="button" className="panel__link" onClick={onShowOrders}>
               Ver menú <ChevronRight size={14} />
             </button>
           </div>
@@ -1619,8 +1568,8 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de ventas ${period}`}>
         <defs>
           <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2F5D7C" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#2F5D7C" stopOpacity="0" />
+            <stop offset="0%" stopColor="#A63D32" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#A63D32" stopOpacity="0" />
           </linearGradient>
         </defs>
         {gridLines.map((line) => {
@@ -1649,7 +1598,7 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
         <path
           d={primaryLine}
           fill="none"
-          stroke="#2F5D7C"
+          stroke="#A63D32"
           strokeWidth="3"
           strokeLinecap="round"
         />
@@ -1659,8 +1608,8 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
             cx={x}
             cy={y}
             r={index === primaryPoints.length - 1 ? 4.5 : 2.5}
-            fill={index === primaryPoints.length - 1 ? "#2F5D7C" : "#fff8ef"}
-            stroke="#2F5D7C"
+            fill={index === primaryPoints.length - 1 ? "#A63D32" : "#fff8ef"}
+            stroke="#A63D32"
             strokeWidth={index === primaryPoints.length - 1 ? 3 : 2}
             className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
           />
@@ -2033,25 +1982,14 @@ function OrderDetailDrawer({
   order,
   onClose,
   productImage,
-  onStatusChange,
-  onPay,
-  onWhatsAppConfirm,
   onTrack,
 }: {
   order: Order | null;
   onClose: () => void;
   productImage: (id: string) => string;
-  onStatusChange: (order: Order, status: OrderStatus) => void;
-  onPay: (order: Order, method: PaymentMethod) => void;
-  onWhatsAppConfirm: (orderId: string) => void;
   onTrack: (order: Order) => void;
 }) {
-  const [method, setMethod] = useState<PaymentMethod>("card");
-
-  useEffect(() => {
-    if (order) setMethod(order.paymentMethod);
-  }, [order?.id]);
-
+  const { notify } = useToast();
   if (!order) return null;
   const progress = statusProgress(order.status);
   const dineIn = order.serviceType === "dine_in";
@@ -2090,22 +2028,6 @@ function OrderDetailDrawer({
             <span key={step} className={step <= progress ? "is-done" : ""} />
           ))}
         </div>
-        <div className="order-status-update">
-          <span className="drawer-label">Actualizar estado</span>
-          <div className="order-status-options" role="group" aria-label="Actualizar estado del pedido">
-            {orderStatusOptions(order).map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={order.status === status ? "is-active" : ""}
-                aria-pressed={order.status === status}
-                onClick={() => onStatusChange(order, status)}
-              >
-                {statusLabelFor(order, status)}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
       {dineIn && (
@@ -2142,49 +2064,6 @@ function OrderDetailDrawer({
         </div>
       </div>
 
-      <div className="drawer-section drawer-section--whatsapp">
-        <span className="drawer-label">Validación del pedido</span>
-        <div className={`order-whatsapp ${order.whatsappConfirmedAt ? "is-confirmed" : "is-pending"}`}>
-          <span className="order-whatsapp__icon">
-            <MessageCircle size={16} />
-          </span>
-          <span className="order-whatsapp__copy">
-            <strong>
-              {order.whatsappConfirmedAt
-                ? "Confirmado por WhatsApp"
-                : "Sin confirmar por WhatsApp"}
-            </strong>
-            <small>
-              {order.whatsappConfirmedAt
-                ? `Confirmación registrada ${formatClock(order.whatsappConfirmedAt)}`
-                : "Solicita al cliente validar el pedido antes de despacharlo."}
-            </small>
-          </span>
-          {!order.whatsappConfirmedAt && (
-            <span className="order-whatsapp__actions">
-              {customerWhatsAppNumber(order.phone) && (
-                <a
-                  href={buildCustomerOrderWhatsAppLink(order)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="order-whatsapp__link"
-                >
-                  Solicitar
-                  <ArrowUpRight size={13} />
-                </a>
-              )}
-              <button
-                type="button"
-                className="order-whatsapp__confirm"
-                onClick={() => onWhatsAppConfirm(order.id)}
-              >
-                Marcar confirmado
-              </button>
-            </span>
-          )}
-        </div>
-      </div>
-
       <div className="drawer-section">
         <span className="drawer-label">Productos · {orderItemsCount(order)} ítems</span>
         <div className="drawer-items">
@@ -2207,12 +2086,6 @@ function OrderDetailDrawer({
           <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
           <span>{dineIn ? "Incluido" : money(order.deliveryFee)}</span>
         </div>
-        {order.tip ? (
-          <div>
-            <span>Propina</span>
-            <span>{money(order.tip)}</span>
-          </div>
-        ) : null}
         <div><span>Total</span><strong>{money(order.total)}</strong></div>
       </div>
 
@@ -2221,13 +2094,7 @@ function OrderDetailDrawer({
           <CreditCard size={15} />
           <span>
             <small>Método de pago</small>
-            <strong>
-              {order.paymentMethod === "card"
-                ? "Tarjeta · •••• 4242"
-                : dineIn
-                  ? "Efectivo"
-                  : "Efectivo contra entrega"}
-            </strong>
+            <strong>{order.paymentMethod === "card" ? "Tarjeta · •••• 4242" : "Efectivo contra entrega"}</strong>
           </span>
         </div>
         <div>
@@ -2239,52 +2106,8 @@ function OrderDetailDrawer({
         </div>
       </div>
 
-      <div className="drawer-section">
-        <span className="drawer-label">Cobro del pedido</span>
-        {order.paidAt ? (
-          <div className="order-payment order-payment--paid">
-            <span className="order-payment__state">
-              <Check size={14} />
-              Pagada
-            </span>
-            <span className="order-payment__detail">
-              {PAYMENT_LABELS[order.paymentMethod]} · {formatClock(order.paidAt)}
-            </span>
-          </div>
-        ) : (
-          <div className="order-payment">
-            <div className="pay-methods" role="group" aria-label="Método de pago">
-              <button
-                type="button"
-                className={method === "cash" ? "is-active" : ""}
-                onClick={() => setMethod("cash")}
-              >
-                <Banknote size={14} />
-                Efectivo
-              </button>
-              <button
-                type="button"
-                className={method === "card" ? "is-active" : ""}
-                onClick={() => setMethod("card")}
-              >
-                <CreditCard size={14} />
-                Tarjeta
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn--success btn--full"
-              onClick={() => onPay(order, method)}
-            >
-              <Check size={15} />
-              Marcar como pagada · {money(order.total)}
-            </button>
-          </div>
-        )}
-      </div>
-
       <div className="order-drawer__actions">
-        <button type="button" className="btn btn--outline" onClick={() => window.print()}>
+        <button type="button" className="btn btn--outline" onClick={() => notify("Comanda enviada a impresión", "info")}>
           <Printer size={15} />
           Imprimir
         </button>

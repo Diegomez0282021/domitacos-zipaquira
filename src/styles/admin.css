@@ -22,15 +22,7 @@
   display: flex;
   padding: 0 7px;
   border: 0;
-  border-radius: 8px;
   background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
-
-.sidebar-brand:focus-visible {
-  outline: 2px solid var(--orange);
-  outline-offset: 3px;
 }
 
 .store-selector {
@@ -1421,77 +1413,6 @@
 
 .order-drawer__progress span.is-done {
   background: var(--green);
-}
-
-.order-status-update {
-  margin-top: 12px;
-  padding-top: 11px;
-  border-top: 1px solid var(--line);
-}
-
-.order-status-update .drawer-label {
-  margin-bottom: 6px;
-}
-
-.order-status-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.order-status-options button {
-  padding: 6px 9px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--ink-3);
-  font-size: 8.5px;
-  font-weight: 600;
-  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-}
-
-.order-status-options button:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-
-.order-status-options button.is-active {
-  border-color: var(--chile);
-  background: var(--chile);
-  color: var(--cream);
-}
-
-.order-payment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 11px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--white);
-}
-
-.order-payment--paid {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-color: rgba(63, 107, 82, 0.2);
-  background: var(--green-soft);
-}
-
-.order-payment__state {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--green);
-  font-size: 9.5px;
-  font-weight: 700;
-}
-
-.order-payment__detail {
-  color: var(--ink-3);
-  font-size: 8.5px;
 }
 
 .drawer-section {

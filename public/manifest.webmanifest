@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#F6F1E6",
-  "theme_color": "#1F3A56",
+  "background_color": "#FAF6EC",
+  "theme_color": "#C74732",
   "categories": ["food", "shopping", "lifestyle"],
   "icons": [
     {
