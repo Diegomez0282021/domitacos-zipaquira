@@ -30,6 +30,9 @@ const COLORS = {
   muted: "#78716C",
   noteFill: "#FEF9E7",
   noteStroke: "#D97706",
+  classFill: "#FFF1D6",
+  classStroke: "#9A3412",
+  classTitleFill: "#FDE3CF",
 };
 
 /* ------------------------------------------------------------------ */
@@ -48,6 +51,37 @@ const round = (n) => Math.round(n * 10) / 10;
 
 function center(n) {
   return [n.x + n.w / 2, n.y + n.h / 2];
+}
+
+/** Etiqueta HTML de una caja UML para draw.io (título · atributos · operaciones). */
+function classDrawioLabel(n) {
+  const title = n.stereotype
+    ? `${n.stereotype}<br><b>${n.label}</b>`
+    : `<b>${n.label}</b>`;
+  const attrs = (n.attrs ?? []).join("<br>");
+  const methods = (n.methods ?? []).join("<br>");
+  // El HTML interno va escapado para XML (draw.io lo renderiza como HTML).
+  return esc(`${title}<hr size="1"/>${attrs}<hr size="1"/>${methods}`);
+}
+
+/** Crea un nodo `kind:"class"` calculando su alto. */
+function classNode(id, name, stereotype, attrs, methods, x, y, w = 250) {
+  const titleH = stereotype ? 34 : 24;
+  const lineH = 15;
+  const attrH = Math.max(8, (attrs?.length ?? 0) * lineH + 8);
+  const methodH = methods?.length ? methods.length * lineH + 8 : 8;
+  return {
+    id,
+    kind: "class",
+    label: name,
+    stereotype,
+    attrs: attrs ?? [],
+    methods: methods ?? [],
+    x,
+    y,
+    w,
+    h: titleH + attrH + methodH,
+  };
 }
 
 /** Punto del borde del nodo en dirección al punto (tx,ty). */
@@ -167,6 +201,42 @@ function drawStoreSvg(n) {
   </g>`;
 }
 
+/** Caja UML de clase con tres compartimentos: título · atributos · operaciones. */
+function drawClassSvg(n) {
+  const x = n.x, y = n.y, w = n.w;
+  const titleH = n.stereotype ? 34 : 24;
+  const lineH = 15;
+  const attrs = n.attrs ?? [];
+  const methods = n.methods ?? [];
+  const attrH = Math.max(8, attrs.length * lineH + 8);
+  const methodH = methods.length ? methods.length * lineH + 8 : 8;
+  const h = titleH + attrH + methodH;
+  const y1 = y + titleH;
+  const y2 = y1 + attrH;
+  const out = [];
+  out.push(
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${COLORS.classFill}" stroke="${COLORS.classStroke}" stroke-width="1.5"/>`,
+    `<rect x="${x}" y="${y}" width="${w}" height="${titleH}" fill="${COLORS.classTitleFill}" stroke="${COLORS.classStroke}" stroke-width="1.5"/>`,
+  );
+  if (n.stereotype) {
+    out.push(svgText(x + w / 2, y + 11, n.stereotype, { size: 10.5, color: COLORS.muted }));
+    out.push(svgText(x + w / 2, y + 24, n.label, { size: 13, weight: 700 }));
+  } else {
+    out.push(svgText(x + w / 2, y + titleH / 2, n.label, { size: 13, weight: 700 }));
+  }
+  out.push(
+    `<line x1="${x}" y1="${round(y1)}" x2="${x + w}" y2="${round(y1)}" stroke="${COLORS.classStroke}" stroke-width="1.2"/>`,
+    `<line x1="${x}" y1="${round(y2)}" x2="${x + w}" y2="${round(y2)}" stroke="${COLORS.classStroke}" stroke-width="1.2"/>`,
+  );
+  attrs.forEach((a, i) => {
+    out.push(svgText(x + 8, y1 + 8 + i * lineH + lineH / 2 - 1, a, { size: 11, anchorX: "start", color: COLORS.text }));
+  });
+  methods.forEach((m, i) => {
+    out.push(svgText(x + 8, y2 + 8 + i * lineH + lineH / 2 - 1, m, { size: 11, anchorX: "start", color: COLORS.text }));
+  });
+  return `<g>${out.join("")}</g>`;
+}
+
 function drawNoteSvg(n) {
   const fold = 14;
   const x = n.x, y = n.y, w = n.w, h = n.h;
@@ -187,6 +257,8 @@ function drawNoteSvg(n) {
 
 function svgNode(n) {
   switch (n.kind) {
+    case "class":
+      return drawClassSvg(n);
     case "actor":
       return drawActorSvg(n);
     case "store":
@@ -234,15 +306,26 @@ function labelBox(x, y, label, size) {
 function svgEdge(edge, byId) {
   const pts = edgePoints(edge, byId);
   const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${round(p[0])},${round(p[1])}`).join(" ");
-  const dashed = edge.type === "include" || edge.type === "extend" || edge.type === "dashed";
+  const dashed =
+    edge.type === "include" ||
+    edge.type === "extend" ||
+    edge.type === "dashed" ||
+    edge.type === "dependency";
   const open = edge.type === "include" || edge.type === "extend";
+  const noArrow = edge.type === "assoc" || edge.type === "dashed-note";
   const start = edge.both ? (open ? "url(#arrowOpen)" : "url(#arrow)") : "";
-  const end =
-    edge.type === "assoc" || edge.type === "dashed-note"
-      ? ""
-      : open
-        ? "url(#arrowOpen)"
-        : "url(#arrow)";
+  let end;
+  if (noArrow) {
+    end = "";
+  } else if (edge.type === "composition") {
+    end = "url(#diamondFilled)";
+  } else if (edge.type === "aggregation") {
+    end = "url(#diamondOpen)";
+  } else if (open || edge.type === "dependency" || edge.type === "association" || edge.type === "generalization") {
+    end = edge.type === "generalization" ? "url(#arrowTriangle)" : "url(#arrowOpen)";
+  } else {
+    end = "url(#arrow)";
+  }
 
   const mid = polylineMidpoint(pts);
   const lx = mid[0] + (edge.lx ?? 0);
@@ -274,6 +357,15 @@ function renderSvg(diagram) {
     <marker id="arrowOpen" viewBox="0 0 14 14" refX="12" refY="7" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
       <path d="M1,1 L13,7 L1,13" fill="none" stroke="${COLORS.line}" stroke-width="1.5"/>
     </marker>
+    <marker id="arrowTriangle" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path d="M1,1 L11,6 L1,11 z" fill="${COLORS.bg}" stroke="${COLORS.line}" stroke-width="1.4"/>
+    </marker>
+    <marker id="diamondFilled" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="13" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1,5 L8,1 L15,5 L8,9 z" fill="${COLORS.line}" stroke="${COLORS.line}" stroke-width="1.2"/>
+    </marker>
+    <marker id="diamondOpen" viewBox="0 0 16 10" refX="15" refY="5" markerWidth="13" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1,5 L8,1 L15,5 L8,9 z" fill="${COLORS.bg}" stroke="${COLORS.line}" stroke-width="1.3"/>
+    </marker>
   </defs>
   <rect width="${w}" height="${h}" fill="${COLORS.bg}"/>
 ${edges}
@@ -288,6 +380,8 @@ ${nodes}
 function drawioStyle(n) {
   const base = "whiteSpace=wrap;html=1;";
   switch (n.kind) {
+    case "class":
+      return `rounded=0;${base}fillColor=${COLORS.classFill};strokeColor=${COLORS.classStroke};strokeWidth=1.5;fontColor=${COLORS.text};fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;`;
     case "actor":
       return `shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=${COLORS.bg};strokeColor=${COLORS.actor};fontColor=${COLORS.text};fontSize=12;fontStyle=1;`;
     case "store":
@@ -321,6 +415,16 @@ function drawioEdgeStyle(edge) {
     parts.push("endArrow=none");
   } else if (edge.type === "include" || edge.type === "extend") {
     parts.push("endArrow=open", "endFill=0", "dashed=1");
+  } else if (edge.type === "composition") {
+    parts.push("endArrow=diamondThin", "endFill=1");
+  } else if (edge.type === "aggregation") {
+    parts.push("endArrow=diamondThin", "endFill=0");
+  } else if (edge.type === "dependency") {
+    parts.push("endArrow=open", "endFill=0", "dashed=1");
+  } else if (edge.type === "association") {
+    parts.push("endArrow=open", "endFill=0");
+  } else if (edge.type === "generalization") {
+    parts.push("endArrow=block", "endFill=0");
   } else {
     parts.push("endArrow=classic");
   }
@@ -333,6 +437,14 @@ function renderDrawio(diagram) {
   const cells = [];
   let i = 0;
   for (const n of diagram.nodes) {
+    if (n.kind === "class") {
+      // Caja UML: título · atributos · operaciones separados con <hr>
+      const label = classDrawioLabel(n);
+      cells.push(
+        `        <mxCell id="${n.id}" value="${label}" style="${drawioStyle(n)}" vertex="1" parent="1">\n          <mxGeometry x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" as="geometry" />\n        </mxCell>`,
+      );
+      continue;
+    }
     if (n.kind === "store") {
       // Recuadro del almacén + compartimento del código + nombre + separador
       cells.push(
@@ -684,11 +796,405 @@ const casosUso = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Diagrama 4: Diagrama de clases                                      */
+/* ------------------------------------------------------------------ */
+
+/** Apila una columna de cajas UML calculando la `y` de cada una. */
+function column(specs, x, y0, gap = 26, w = 250) {
+  const nodes = [];
+  let y = y0;
+  for (const s of specs) {
+    const node = classNode(s.id, s.name, s.stereotype ?? null, s.attrs ?? [], s.methods ?? [], x, y, s.w ?? w);
+    nodes.push(node);
+    y += node.h + gap;
+  }
+  return nodes;
+}
+
+const enumOf = (id, name, values) => ({ id, name, stereotype: "«enumeration»", attrs: values, methods: [] });
+
+const domainColumn = column(
+  [
+    {
+      id: "AppState",
+      name: "AppState",
+      stereotype: "«interface»",
+      attrs: [
+        "+ products: Product[0..*]",
+        "+ orders: Order[0..*]",
+        "+ cart: CartLine[0..*]",
+        "+ customer: CustomerDetails",
+        "+ activeOrderId: string | null",
+        "+ role: Role",
+        "+ theme: Theme",
+        "+ staff: StaffMember[0..*]",
+      ],
+    },
+    {
+      id: "Product",
+      name: "Product",
+      stereotype: "«interface»",
+      attrs: [
+        "+ id: string",
+        "+ name: string",
+        "+ description: string",
+        "+ price: number",
+        "+ category: Category",
+        "+ image: string",
+        "+ badge?: string",
+        "+ spicy: SpicyLevel",
+        "+ available: boolean",
+        "+ popular: boolean",
+        "+ prepTime: string",
+      ],
+    },
+    {
+      id: "Order",
+      name: "Order",
+      stereotype: "«interface»",
+      attrs: [
+        "+ id: string",
+        "+ code: string",
+        "+ createdAt: number",
+        "+ updatedAt: number",
+        "+ status: OrderStatus",
+        "+ serviceType: ServiceType",
+        "+ tableNumber?: number",
+        "+ tableZone?: TableZone",
+        "+ customerName: string",
+        "+ phone: string",
+        "+ address: string",
+        "+ addressNotes: string",
+        "+ paymentMethod: PaymentMethod",
+        "+ items: OrderItem[1..*]",
+        "+ subtotal: number",
+        "+ deliveryFee: number",
+        "+ total: number",
+        "+ etaMinutes: number",
+        "+ courier?: string",
+        "+ waiter?: string",
+        "+ tableReleasedAt?: number",
+        "+ paidAt?: number",
+      ],
+    },
+    {
+      id: "OrderItem",
+      name: "OrderItem",
+      stereotype: "«interface»",
+      attrs: [
+        "+ productId: string",
+        "+ name: string",
+        "+ price: number",
+        "+ quantity: number",
+        "+ notes: string",
+        "+ image: string",
+      ],
+    },
+    { id: "CartLine", name: "CartLine", stereotype: "«interface»", attrs: ["+ productId: string", "+ quantity: number", "+ notes: string"] },
+    {
+      id: "CustomerDetails",
+      name: "CustomerDetails",
+      stereotype: "«interface»",
+      attrs: [
+        "+ name: string",
+        "+ phone: string",
+        "+ serviceType: ServiceType",
+        "+ tableNumber?: number",
+        "+ tableZone?: TableZone",
+        "+ address: string",
+        "+ addressNotes: string",
+      ],
+    },
+    {
+      id: "StaffMember",
+      name: "StaffMember",
+      stereotype: "«interface»",
+      attrs: [
+        "+ id: string",
+        "+ name: string",
+        "+ role: StaffRole",
+        "+ phone: string",
+        "+ shift: string",
+        "+ status: StaffStatus",
+        "+ deliveries: number",
+        "+ rating?: number",
+      ],
+    },
+    {
+      id: "TableOrderInput",
+      name: "TableOrderInput",
+      stereotype: "«interface»",
+      attrs: [
+        "+ tableNumber: number",
+        "+ customerName: string",
+        "+ phone?: string",
+        "+ paymentMethod: PaymentMethod",
+        "+ waiter: string",
+        "+ items: TableOrderLineInput[1..*]",
+      ],
+    },
+    { id: "TableOrderLineInput", name: "TableOrderLineInput", stereotype: "«interface»", attrs: ["+ productId: string", "+ quantity: number", "+ notes?: string"] },
+    { id: "TableSpot", name: "TableSpot", stereotype: "«interface»", attrs: ["+ number: number", "+ zone: TableZone", "+ seats: number"], w: 230 },
+    {
+      id: "TablePaymentSummary",
+      name: "TablePaymentSummary",
+      stereotype: "«interface · lib.ts»",
+      attrs: [
+        "+ total: number",
+        "+ dueTotal: number",
+        "+ paidTotal: number",
+        "+ allPaid: boolean",
+        "+ partiallyPaid: boolean",
+        "+ lastPaidAt?: number",
+        "+ paidMethod?: PaymentMethod",
+      ],
+    },
+  ],
+  40,
+  60,
+);
+
+const enumColumn = column(
+  [
+    enumOf("Role", "Role", ["client", "admin", "kitchen", "mesero", "delivery", "superadmin"]),
+    enumOf("Theme", "Theme", ["light", "dark"]),
+    enumOf("Category", "Category", ["Tacos", "Especiales", "Para compartir", "Bebidas"]),
+    enumOf("ServiceType", "ServiceType", ["delivery", "dine_in"]),
+    enumOf("TableZone", "TableZone", ["Salón", "Terraza", "Barra"]),
+    enumOf("OrderStatus", "OrderStatus", ["pending", "preparing (legado)", "ready", "picked_up", "on_the_way", "delivered"]),
+    enumOf("PaymentMethod", "PaymentMethod", ["cash", "card"]),
+    enumOf("StaffRole", "StaffRole", ["Administradora", "Taquero", "Domiciliario", "Cocina", "Mesero"]),
+    enumOf("StaffStatus", "StaffStatus", ["active", "break", "off"]),
+    enumOf("SpicyLevel", "SpicyLevel", ["0", "1", "2", "3"]),
+    enumOf("AdminView", "AdminView", ["overview", "orders", "tables", "products", "team", "reports"]),
+  ],
+  330,
+  60,
+  22,
+  210,
+);
+
+const appColumn = column(
+  [
+    {
+      id: "AppProvider",
+      name: "AppProvider",
+      stereotype: "«React provider · store.tsx»",
+      attrs: ["+ children: ReactNode"],
+      methods: ["+ render(): JSX.Element", "# setState (React useState)"],
+      w: 290,
+    },
+    {
+      id: "StoreModule",
+      name: "store",
+      stereotype: "«module · store.tsx»",
+      attrs: ["+ STORAGE_KEY = 'domitacos-demo-v2'"],
+      methods: ["+ loadState(): AppState", "+ useApp(): AppContextValue", "+ AppProvider()"],
+      w: 290,
+    },
+    {
+      id: "AppContextValue",
+      name: "AppContextValue",
+      stereotype: "«interface · store.tsx»",
+      attrs: ["+ state: AppState", "+ activeOrder?: Order", "+ cartItems: number", "+ productById: (id) => Product?"],
+      methods: [
+        "+ setRole(role: Role): void",
+        "+ setTheme(theme: Theme): void",
+        "+ trackOrder(orderId: string): void",
+        "+ setServiceMode(serviceType: ServiceType): void",
+        "+ addToCart(productId, quantity=1, notes=''): void",
+        "+ setCartQuantity(productId, quantity, notes=''): void",
+        "+ removeCartLine(productId, notes=''): void",
+        "+ clearCart(): void",
+        "+ placeOrder(customer: CustomerDetails, payment: PaymentMethod): Order | null",
+        "+ placeTableOrder(input: TableOrderInput): Order | null",
+        "+ releaseTable(tableNumber: number): boolean",
+        "+ payTable(tableNumber: number, method: PaymentMethod): number",
+        "+ reopenTable(tableNumber: number): boolean",
+        "+ updateOrderStatus(orderId, status: OrderStatus, courier?): void",
+        "+ saveProduct(product: Product): void",
+        "+ deleteProduct(id: string): void",
+        "+ toggleProductAvailability(id: string): void",
+        "+ addStaffMember(member: StaffMember): void",
+        "+ toggleStaffStatus(id: string): void",
+        "+ resetDemo(): void",
+      ],
+      w: 380,
+    },
+    {
+      id: "AppData",
+      name: "data",
+      stereotype: "«module · data.ts»",
+      attrs: ["+ DELIVERY_FEE = 6000", "+ WAITER_NAME", "+ STORE", "+ TABLES: TableSpot[12]", "+ seedProducts: Product[]", "+ seedStaff: StaffMember[]"],
+      methods: ["+ tableZone(number?): TableZone", "+ createSeedOrders(): Order[]", "+ createInitialState(): AppState"],
+      w: 290,
+    },
+    {
+      id: "Lib",
+      name: "lib",
+      stereotype: "«module · lib.ts»",
+      attrs: ["+ ROLE_LABELS / ROLE_DESCRIPTIONS", "+ STATUS_LABELS / KITCHEN_STATUS_LABELS", "+ SERVICE_LABELS / PAYMENT_LABELS", "+ CLIENT_STEPS / CLIENT_DINE_IN_STEPS"],
+      methods: [
+        "+ money(v): string",
+        "+ compactMoney(v): string",
+        "+ tablePaymentSummary(orders): TablePaymentSummary",
+        "+ orderIsDineIn(order): boolean",
+        "+ orderLocation(order): string",
+        "+ orderEta(order): string",
+        "+ statusLabelFor(order, status?): string",
+        "+ statusProgress(status): number",
+        "+ cartCount(cart): number",
+        "+ orderItemsCount(order): number",
+        "+ toCsv(rows): string",
+        "+ downloadFile(filename, content, mime?): void",
+      ],
+      w: 330,
+    },
+  ],
+  580,
+  60,
+);
+
+/* Capa de presentación: funciones React (no son clases, se modelan como componentes). */
+const viewsColumn = column(
+  [
+    { id: "App", name: "App", stereotype: "«React component»", attrs: [], methods: ["render() → AppProvider + ToastProvider + RoleRouter"] },
+    { id: "RoleRouter", name: "RoleRouter", stereotype: "«React component»", attrs: [], methods: ["role: Role → vista por rol"] },
+    { id: "ClientApp", name: "ClientApp", stereotype: "«React view · client»", attrs: [], methods: [] },
+    { id: "AdminApp", name: "AdminApp", stereotype: "«React view · admin»", attrs: [], methods: [] },
+    { id: "KitchenApp", name: "KitchenApp", stereotype: "«React view · kitchen (Taquero)»", attrs: [], methods: [] },
+    { id: "MeseroApp", name: "MeseroApp", stereotype: "«React view · mesero»", attrs: [], methods: [] },
+    { id: "DeliveryApp", name: "DeliveryApp", stereotype: "«React view · delivery»", attrs: [], methods: [] },
+    { id: "SuperAdminApp", name: "SuperAdminApp", stereotype: "«React view · superadmin»", attrs: [], methods: [] },
+    { id: "RoleSwitcher", name: "RoleSwitcher", stereotype: "«React component · UI»", attrs: [], methods: [] },
+    { id: "ToastProvider", name: "ToastProvider", stereotype: "«React provider · UI»", attrs: [], methods: ["+ useToast(): { notify }"] },
+  ],
+  1010,
+  60,
+  22,
+  260,
+);
+
+const clasesNodes = [...domainColumn, ...enumColumn, ...appColumn, ...viewsColumn];
+const clasesContentBottom = Math.max(...clasesNodes.map((n) => n.y + n.h));
+const clasesNoteH = 110;
+const clasesNoteY = clasesContentBottom + 30;
+const clasesWidth = Math.max(...clasesNodes.map((n) => n.x + n.w), 40 + 1240);
+
+const diagramaClases = {
+  id: "diagrama-clases",
+  name: "Diagrama de clases",
+  file: "Diagrama-clases",
+  page: { w: clasesWidth + 40, h: clasesNoteY + clasesNoteH + 30 },
+  nodes: [
+    ...clasesNodes,
+    {
+      id: "nota-clases",
+      kind: "note",
+      x: 40,
+      y: clasesNoteY,
+      w: clasesWidth - 40,
+      h: clasesNoteH,
+      label:
+        "Prototipo React + TypeScript sin backend ni autenticación. No hay herencia (ni classes extends ni inheritance); los tipos son interfaces + uniones de string literales. " +
+        "Los enumerados se modelan como «enumeration». La persistencia es localStorage (clave domitacos-demo-v2), no una clase de acceso a datos. " +
+        "SuperAdminApp no usa el store: muestra KPIs de demostración (hardcoded) y exporta CSV con lib.toCsv. Relación OrderItem/Product es una copia por valor (snapshot), no una referencia viva.",
+    },
+  ],
+  edges: [
+    // AppState -> dominio
+    { from: "AppState", to: "Product", type: "association", label: "0..*" },
+    { from: "AppState", to: "Order", type: "association", label: "0..*" },
+    { from: "AppState", to: "CartLine", type: "association", label: "0..*" },
+    { from: "AppState", to: "CustomerDetails", type: "association", label: "1" },
+    { from: "AppState", to: "StaffMember", type: "association", label: "0..*" },
+    { from: "AppState", to: "Role", type: "association" },
+    { from: "AppState", to: "Theme", type: "association" },
+
+    // Producto
+    { from: "Product", to: "Category", type: "association" },
+    { from: "Product", to: "SpicyLevel", type: "association" },
+
+    // Pedido
+    { from: "Order", to: "OrderItem", type: "composition", label: "1..*" },
+    { from: "Order", to: "OrderStatus", type: "association" },
+    { from: "Order", to: "ServiceType", type: "association" },
+    { from: "Order", to: "PaymentMethod", type: "association" },
+    { from: "Order", to: "TableZone", type: "association" },
+    { from: "Order", to: "Product", type: "dependency", label: "OrderItem.productId (snapshot)" },
+    { from: "Order", to: "TableSpot", type: "dependency", label: "tableNumber" },
+    { from: "Order", to: "StaffMember", type: "dependency", label: "courier / waiter (nombre)" },
+    { from: "Order", to: "CustomerDetails", type: "dependency", label: "datos del cliente" },
+
+    // Carrito / pedido de mesa
+    { from: "CartLine", to: "Product", type: "dependency", label: "productId" },
+    { from: "OrderItem", to: "Product", type: "dependency", label: "productId" },
+    { from: "TableOrderInput", to: "TableOrderLineInput", type: "composition", label: "1..*" },
+    { from: "TableOrderInput", to: "PaymentMethod", type: "association" },
+    { from: "TableOrderInput", to: "Product", type: "dependency", label: "items[].productId" },
+    { from: "TableOrderLineInput", to: "Product", type: "dependency", label: "productId" },
+    { from: "TableOrderLineInput", to: "OrderItem", type: "dependency", label: "→ Order.items" },
+
+    // Cliente / mesa
+    { from: "CustomerDetails", to: "ServiceType", type: "association" },
+    { from: "CustomerDetails", to: "TableZone", type: "association" },
+    { from: "CustomerDetails", to: "TableSpot", type: "dependency", label: "tableNumber" },
+    { from: "TableSpot", to: "TableZone", type: "association" },
+
+    // Equipo
+    { from: "StaffMember", to: "StaffRole", type: "association" },
+    { from: "StaffMember", to: "StaffStatus", type: "association" },
+
+    // Valor calculado
+    { from: "TablePaymentSummary", to: "PaymentMethod", type: "association" },
+
+    // Aplicación
+    { from: "StoreModule", to: "AppProvider", type: "dependency", label: "crea" },
+    { from: "StoreModule", to: "AppContextValue", type: "dependency" },
+    { from: "StoreModule", to: "AppState", type: "dependency", label: "loadState / persiste" },
+    { from: "AppProvider", to: "AppContextValue", type: "association", label: "1" },
+    { from: "AppContextValue", to: "AppState", type: "association", label: "1" },
+    { from: "AppContextValue", to: "Order", type: "dependency" },
+    { from: "AppContextValue", to: "Product", type: "dependency" },
+    { from: "AppContextValue", to: "CustomerDetails", type: "dependency" },
+    { from: "AppContextValue", to: "StaffMember", type: "dependency" },
+    { from: "AppContextValue", to: "TableOrderInput", type: "dependency" },
+    { from: "AppContextValue", to: "OrderStatus", type: "dependency" },
+    { from: "AppContextValue", to: "PaymentMethod", type: "dependency" },
+    { from: "AppContextValue", to: "ServiceType", type: "dependency" },
+    { from: "AppContextValue", to: "Role", type: "dependency" },
+    { from: "AppContextValue", to: "Theme", type: "dependency" },
+    { from: "AppData", to: "AppState", type: "dependency", label: "createInitialState" },
+    { from: "AppData", to: "TableSpot", type: "association", label: "TABLES" },
+    { from: "Lib", to: "TablePaymentSummary", type: "dependency", label: "tablePaymentSummary" },
+    { from: "Lib", to: "Order", type: "dependency" },
+
+    // Presentación
+    { from: "App", to: "AppProvider", type: "dependency" },
+    { from: "App", to: "RoleRouter", type: "composition", label: "1" },
+    { from: "App", to: "ToastProvider", type: "dependency" },
+    { from: "RoleRouter", to: "ClientApp", type: "dependency" },
+    { from: "RoleRouter", to: "AdminApp", type: "dependency" },
+    { from: "RoleRouter", to: "KitchenApp", type: "dependency" },
+    { from: "RoleRouter", to: "MeseroApp", type: "dependency" },
+    { from: "RoleRouter", to: "DeliveryApp", type: "dependency" },
+    { from: "RoleRouter", to: "SuperAdminApp", type: "dependency" },
+    { from: "RoleRouter", to: "Role", type: "dependency" },
+    { from: "ClientApp", to: "AppContextValue", type: "dependency", label: "useApp()" },
+    { from: "AdminApp", to: "AppContextValue", type: "dependency", label: "useApp()" },
+    { from: "KitchenApp", to: "AppContextValue", type: "dependency", label: "useApp()" },
+    { from: "MeseroApp", to: "AppContextValue", type: "dependency", label: "useApp()" },
+    { from: "DeliveryApp", to: "AppContextValue", type: "dependency", label: "useApp()" },
+    { from: "RoleSwitcher", to: "AppContextValue", type: "dependency", label: "setRole / setTheme / resetDemo" },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
 /* Salida                                                              */
 /* ------------------------------------------------------------------ */
 mkdirSync(OUT, { recursive: true });
 const links = [];
-for (const diagram of [dfdContexto, dfdNivel1, casosUso]) {
+for (const diagram of [dfdContexto, dfdNivel1, casosUso, diagramaClases]) {
   routeActorAssociations(diagram);
   const xml = renderDrawio(diagram);
   const svg = renderSvg(diagram);
@@ -704,7 +1210,9 @@ for (const diagram of [dfdContexto, dfdNivel1, casosUso]) {
         ? "Nivel 0: el sistema como una sola caja frente a sus entidades externas."
         : diagram.id === "dfd-nivel-1"
           ? `${diagram.nodes.filter((n) => n.kind === "process").length} procesos, ${diagram.nodes.filter((n) => n.kind === "store").length} almacenes de datos y los flujos entre roles.`
-          : `${diagram.nodes.filter((n) => n.kind === "actor").length} actores, ${diagram.nodes.filter((n) => n.kind === "usecase").length} casos de uso y relaciones «include» / «extend».`,
+          : diagram.id === "diagrama-clases"
+            ? `${diagram.nodes.filter((n) => n.kind === "class").length} clases / interfaces / enumerados y la capa React; relaciones UML (asociación, composición, dependencia).`
+            : `${diagram.nodes.filter((n) => n.kind === "actor").length} actores, ${diagram.nodes.filter((n) => n.kind === "usecase").length} casos de uso y relaciones «include» / «extend».`,
     url: drawioLink(xml),
   });
   console.log(`ok ${diagram.file}.drawio / .svg`);

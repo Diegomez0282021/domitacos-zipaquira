@@ -7,6 +7,7 @@ Diagramas del prototipo (React + localStorage) para la entrega de análisis y di
 | DFD de contexto (nivel 0) | `DFD-0-contexto.drawio` | El sistema como una sola caja y 7 entidades externas. |
 | DFD nivel 1 | `DFD-1-nivel-1.drawio` | 7 procesos, 6 almacenes y los flujos entre roles. |
 | Casos de uso | `Casos-de-uso.drawio` | 6 actores y 30 casos de uso con «include» / «extend». |
+| Diagrama de clases | `Diagrama-clases.drawio` | UML de clases del prototipo (dominio, store React, vistas), verificado contra los casos de uso. Ver `Diagrama-clases.md`. |
 
 Cada diagrama está en tres formatos: `.drawio` (editable), `.svg` (vectorial) y `.png` (vista rápida).
 
@@ -62,3 +63,7 @@ node diagramas/png.mjs     # solo los .png (usa Chrome/Edge headless)
 
 El diseño de cada diagrama vive en `build.mjs` (nodos, coordenadas y flujos);
 los enlaces de diagrams.net se recalculan en cada ejecución.
+
+El **diagrama de clases** (`Diagrama-clases.*`) se genera en la sección
+*Diagrama 4* de `build.mjs` y se documenta en `Diagrama-clases.md`, incluida la
+tabla de trazabilidad con los 30 casos de uso.

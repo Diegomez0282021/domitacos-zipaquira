@@ -169,13 +169,13 @@ export default function AdminApp() {
 
   const handleDelete = () => {
     if (!deletingProduct) return;
-    deleteProduct(deletingProduct.id);
+    void deleteProduct(deletingProduct.id);
     notify(`${deletingProduct.name} eliminado del menú`, "info");
     setDeletingProduct(null);
   };
 
-  const handlePayTable = (tableNumber: number, method: PaymentMethod) => {
-    const amount = payTable(tableNumber, method);
+  const handlePayTable = async (tableNumber: number, method: PaymentMethod) => {
+    const amount = await payTable(tableNumber, method);
     if (amount > 0) {
       notify(
         `Mesa ${tableNumber} cobrada: ${money(amount)} · ${PAYMENT_LABELS[method]}`,
@@ -185,8 +185,8 @@ export default function AdminApp() {
     }
   };
 
-  const handleReopenTable = (tableNumber: number) => {
-    if (reopenTable(tableNumber)) {
+  const handleReopenTable = async (tableNumber: number) => {
+    if (await reopenTable(tableNumber)) {
       notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
     }
   };
@@ -196,12 +196,12 @@ export default function AdminApp() {
       notify(`${order.code} ya está en estado ${statusLabelFor(order, status)}`, "info");
       return;
     }
-    updateOrderStatus(order.id, status);
+    void updateOrderStatus(order.id, status);
     notify(`${order.code} actualizado a ${statusLabelFor(order, status)}`);
   };
 
-  const handlePayOrder = (order: Order, method: PaymentMethod) => {
-    const amount = payOrder(order.id, method);
+  const handlePayOrder = async (order: Order, method: PaymentMethod) => {
+    const amount = await payOrder(order.id, method);
     if (amount > 0) {
       notify(`Pedido ${order.code} cobrado: ${money(amount)} · ${PAYMENT_LABELS[method]}`);
     } else {
@@ -458,7 +458,7 @@ export default function AdminApp() {
               onEdit={openEditor}
               onDelete={setDeletingProduct}
               onDuplicate={(product) => {
-                saveProduct({
+                void saveProduct({
                   ...product,
                   id: `product-${Date.now()}`,
                   name: `${product.name} (copia)`,
@@ -468,7 +468,7 @@ export default function AdminApp() {
                 notify(`${product.name} duplicado en el menú`);
               }}
               onToggle={(product) => {
-                toggleProductAvailability(product.id);
+                void toggleProductAvailability(product.id);
                 notify(
                   `${product.name} ${product.available ? "marcado como agotado" : "disponible de nuevo"}`,
                   "info",
@@ -579,7 +579,7 @@ export default function AdminApp() {
         open={teamModalOpen}
         onClose={() => setTeamModalOpen(false)}
         onSave={(member) => {
-          addStaffMember(member);
+          void addStaffMember(member);
           notify(`${member.name} agregado al equipo`);
           setTeamModalOpen(false);
         }}
@@ -593,7 +593,7 @@ export default function AdminApp() {
           setEditingProduct(null);
         }}
         onSave={(product) => {
-          saveProduct(product);
+          void saveProduct(product);
           notify(editingProduct ? "Producto actualizado" : "Producto agregado al menú");
           setEditorOpen(false);
           setEditingProduct(null);

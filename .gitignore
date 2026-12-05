@@ -36,6 +36,10 @@ pnpm-debug.log*
 # Netlify local
 .netlify/
 
+# Supabase CLI (estado local, no se versiona)
+supabase/.temp/
+supabase/.branches/
+
 # QA / capturas temporales
 qa-*.mjs
 *.tmp

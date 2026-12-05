@@ -1,0 +1,392 @@
+<mxfile host="app.diagrams.net" agent="DomiTacos diagram builder" version="24.7.17">
+  <diagram id="diagrama-clases" name="Diagrama de clases">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="2300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="AppState" value="«interface»&lt;br&gt;&lt;b&gt;AppState&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ products: Product[0..*]&lt;br&gt;+ orders: Order[0..*]&lt;br&gt;+ cart: CartLine[0..*]&lt;br&gt;+ customer: CustomerDetails&lt;br&gt;+ activeOrderId: string | null&lt;br&gt;+ role: Role&lt;br&gt;+ theme: Theme&lt;br&gt;+ staff: StaffMember[0..*]&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="250" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="Product" value="«interface»&lt;br&gt;&lt;b&gt;Product&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ id: string&lt;br&gt;+ name: string&lt;br&gt;+ description: string&lt;br&gt;+ price: number&lt;br&gt;+ category: Category&lt;br&gt;+ image: string&lt;br&gt;+ badge?: string&lt;br&gt;+ spicy: SpicyLevel&lt;br&gt;+ available: boolean&lt;br&gt;+ popular: boolean&lt;br&gt;+ prepTime: string&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="256" width="250" height="215" as="geometry" />
+        </mxCell>
+        <mxCell id="Order" value="«interface»&lt;br&gt;&lt;b&gt;Order&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ id: string&lt;br&gt;+ code: string&lt;br&gt;+ createdAt: number&lt;br&gt;+ updatedAt: number&lt;br&gt;+ status: OrderStatus&lt;br&gt;+ serviceType: ServiceType&lt;br&gt;+ tableNumber?: number&lt;br&gt;+ tableZone?: TableZone&lt;br&gt;+ customerName: string&lt;br&gt;+ phone: string&lt;br&gt;+ address: string&lt;br&gt;+ addressNotes: string&lt;br&gt;+ paymentMethod: PaymentMethod&lt;br&gt;+ items: OrderItem[1..*]&lt;br&gt;+ subtotal: number&lt;br&gt;+ deliveryFee: number&lt;br&gt;+ total: number&lt;br&gt;+ etaMinutes: number&lt;br&gt;+ courier?: string&lt;br&gt;+ waiter?: string&lt;br&gt;+ tableReleasedAt?: number&lt;br&gt;+ paidAt?: number&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="497" width="250" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="OrderItem" value="«interface»&lt;br&gt;&lt;b&gt;OrderItem&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ productId: string&lt;br&gt;+ name: string&lt;br&gt;+ price: number&lt;br&gt;+ quantity: number&lt;br&gt;+ notes: string&lt;br&gt;+ image: string&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="903" width="250" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="CartLine" value="«interface»&lt;br&gt;&lt;b&gt;CartLine&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ productId: string&lt;br&gt;+ quantity: number&lt;br&gt;+ notes: string&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1069" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="CustomerDetails" value="«interface»&lt;br&gt;&lt;b&gt;CustomerDetails&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ name: string&lt;br&gt;+ phone: string&lt;br&gt;+ serviceType: ServiceType&lt;br&gt;+ tableNumber?: number&lt;br&gt;+ tableZone?: TableZone&lt;br&gt;+ address: string&lt;br&gt;+ addressNotes: string&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1190" width="250" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="StaffMember" value="«interface»&lt;br&gt;&lt;b&gt;StaffMember&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ id: string&lt;br&gt;+ name: string&lt;br&gt;+ role: StaffRole&lt;br&gt;+ phone: string&lt;br&gt;+ shift: string&lt;br&gt;+ status: StaffStatus&lt;br&gt;+ deliveries: number&lt;br&gt;+ rating?: number&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1371" width="250" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="TableOrderInput" value="«interface»&lt;br&gt;&lt;b&gt;TableOrderInput&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ tableNumber: number&lt;br&gt;+ customerName: string&lt;br&gt;+ phone?: string&lt;br&gt;+ paymentMethod: PaymentMethod&lt;br&gt;+ waiter: string&lt;br&gt;+ items: TableOrderLineInput[1..*]&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1567" width="250" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="TableOrderLineInput" value="«interface»&lt;br&gt;&lt;b&gt;TableOrderLineInput&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ productId: string&lt;br&gt;+ quantity: number&lt;br&gt;+ notes?: string&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1733" width="250" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="TableSpot" value="«interface»&lt;br&gt;&lt;b&gt;TableSpot&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ number: number&lt;br&gt;+ zone: TableZone&lt;br&gt;+ seats: number&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1854" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="TablePaymentSummary" value="«interface · lib.ts»&lt;br&gt;&lt;b&gt;TablePaymentSummary&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ total: number&lt;br&gt;+ dueTotal: number&lt;br&gt;+ paidTotal: number&lt;br&gt;+ allPaid: boolean&lt;br&gt;+ partiallyPaid: boolean&lt;br&gt;+ lastPaidAt?: number&lt;br&gt;+ paidMethod?: PaymentMethod&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1975" width="250" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="Role" value="«enumeration»&lt;br&gt;&lt;b&gt;Role&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;client&lt;br&gt;admin&lt;br&gt;kitchen&lt;br&gt;mesero&lt;br&gt;delivery&lt;br&gt;superadmin&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="60" width="210" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="Theme" value="«enumeration»&lt;br&gt;&lt;b&gt;Theme&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;light&lt;br&gt;dark&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="222" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Category" value="«enumeration»&lt;br&gt;&lt;b&gt;Category&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;Tacos&lt;br&gt;Especiales&lt;br&gt;Para compartir&lt;br&gt;Bebidas&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="324" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="ServiceType" value="«enumeration»&lt;br&gt;&lt;b&gt;ServiceType&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;delivery&lt;br&gt;dine_in&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="456" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="TableZone" value="«enumeration»&lt;br&gt;&lt;b&gt;TableZone&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;Salón&lt;br&gt;Terraza&lt;br&gt;Barra&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="558" width="210" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="OrderStatus" value="«enumeration»&lt;br&gt;&lt;b&gt;OrderStatus&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;pending&lt;br&gt;preparing (legado)&lt;br&gt;ready&lt;br&gt;picked_up&lt;br&gt;on_the_way&lt;br&gt;delivered&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="675" width="210" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="PaymentMethod" value="«enumeration»&lt;br&gt;&lt;b&gt;PaymentMethod&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;cash&lt;br&gt;card&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="837" width="210" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="StaffRole" value="«enumeration»&lt;br&gt;&lt;b&gt;StaffRole&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;Administradora&lt;br&gt;Taquero&lt;br&gt;Domiciliario&lt;br&gt;Cocina&lt;br&gt;Mesero&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="939" width="210" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="StaffStatus" value="«enumeration»&lt;br&gt;&lt;b&gt;StaffStatus&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;active&lt;br&gt;break&lt;br&gt;off&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1086" width="210" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="SpicyLevel" value="«enumeration»&lt;br&gt;&lt;b&gt;SpicyLevel&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;0&lt;br&gt;1&lt;br&gt;2&lt;br&gt;3&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1203" width="210" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="AdminView" value="«enumeration»&lt;br&gt;&lt;b&gt;AdminView&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;overview&lt;br&gt;orders&lt;br&gt;tables&lt;br&gt;products&lt;br&gt;team&lt;br&gt;reports&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="330" y="1335" width="210" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="AppProvider" value="«React provider · store.tsx»&lt;br&gt;&lt;b&gt;AppProvider&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ children: ReactNode&lt;hr size=&quot;1&quot;/&gt;+ render(): JSX.Element&lt;br&gt;# setState (React useState)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="60" width="290" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="StoreModule" value="«module · store.tsx»&lt;br&gt;&lt;b&gt;store&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ STORAGE_KEY = 'domitacos-demo-v2'&lt;hr size=&quot;1&quot;/&gt;+ loadState(): AppState&lt;br&gt;+ useApp(): AppContextValue&lt;br&gt;+ AppProvider()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="181" width="290" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="AppContextValue" value="«interface · store.tsx»&lt;br&gt;&lt;b&gt;AppContextValue&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ state: AppState&lt;br&gt;+ activeOrder?: Order&lt;br&gt;+ cartItems: number&lt;br&gt;+ productById: (id) =&gt; Product?&lt;hr size=&quot;1&quot;/&gt;+ setRole(role: Role): void&lt;br&gt;+ setTheme(theme: Theme): void&lt;br&gt;+ trackOrder(orderId: string): void&lt;br&gt;+ setServiceMode(serviceType: ServiceType): void&lt;br&gt;+ addToCart(productId, quantity=1, notes=''): void&lt;br&gt;+ setCartQuantity(productId, quantity, notes=''): void&lt;br&gt;+ removeCartLine(productId, notes=''): void&lt;br&gt;+ clearCart(): void&lt;br&gt;+ placeOrder(customer: CustomerDetails, payment: PaymentMethod): Order | null&lt;br&gt;+ placeTableOrder(input: TableOrderInput): Order | null&lt;br&gt;+ releaseTable(tableNumber: number): boolean&lt;br&gt;+ payTable(tableNumber: number, method: PaymentMethod): number&lt;br&gt;+ reopenTable(tableNumber: number): boolean&lt;br&gt;+ updateOrderStatus(orderId, status: OrderStatus, courier?): void&lt;br&gt;+ saveProduct(product: Product): void&lt;br&gt;+ deleteProduct(id: string): void&lt;br&gt;+ toggleProductAvailability(id: string): void&lt;br&gt;+ addStaffMember(member: StaffMember): void&lt;br&gt;+ toggleStaffStatus(id: string): void&lt;br&gt;+ resetDemo(): void" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="317" width="380" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="AppData" value="«module · data.ts»&lt;br&gt;&lt;b&gt;data&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ DELIVERY_FEE = 6000&lt;br&gt;+ WAITER_NAME&lt;br&gt;+ STORE&lt;br&gt;+ TABLES: TableSpot[12]&lt;br&gt;+ seedProducts: Product[]&lt;br&gt;+ seedStaff: StaffMember[]&lt;hr size=&quot;1&quot;/&gt;+ tableZone(number?): TableZone&lt;br&gt;+ createSeedOrders(): Order[]&lt;br&gt;+ createInitialState(): AppState" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="753" width="290" height="185" as="geometry" />
+        </mxCell>
+        <mxCell id="Lib" value="«module · lib.ts»&lt;br&gt;&lt;b&gt;lib&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;+ ROLE_LABELS / ROLE_DESCRIPTIONS&lt;br&gt;+ STATUS_LABELS / KITCHEN_STATUS_LABELS&lt;br&gt;+ SERVICE_LABELS / PAYMENT_LABELS&lt;br&gt;+ CLIENT_STEPS / CLIENT_DINE_IN_STEPS&lt;hr size=&quot;1&quot;/&gt;+ money(v): string&lt;br&gt;+ compactMoney(v): string&lt;br&gt;+ tablePaymentSummary(orders): TablePaymentSummary&lt;br&gt;+ orderIsDineIn(order): boolean&lt;br&gt;+ orderLocation(order): string&lt;br&gt;+ orderEta(order): string&lt;br&gt;+ statusLabelFor(order, status?): string&lt;br&gt;+ statusProgress(status): number&lt;br&gt;+ cartCount(cart): number&lt;br&gt;+ orderItemsCount(order): number&lt;br&gt;+ toCsv(rows): string&lt;br&gt;+ downloadFile(filename, content, mime?): void" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="580" y="964" width="330" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="App" value="«React component»&lt;br&gt;&lt;b&gt;App&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;render() → AppProvider + ToastProvider + RoleRouter" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="60" width="260" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="RoleRouter" value="«React component»&lt;br&gt;&lt;b&gt;RoleRouter&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;role: Role → vista por rol" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="147" width="260" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="ClientApp" value="«React view · client»&lt;br&gt;&lt;b&gt;ClientApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="234" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="AdminApp" value="«React view · admin»&lt;br&gt;&lt;b&gt;AdminApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="306" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="KitchenApp" value="«React view · kitchen (Taquero)»&lt;br&gt;&lt;b&gt;KitchenApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="378" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="MeseroApp" value="«React view · mesero»&lt;br&gt;&lt;b&gt;MeseroApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="450" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="DeliveryApp" value="«React view · delivery»&lt;br&gt;&lt;b&gt;DeliveryApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="522" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="SuperAdminApp" value="«React view · superadmin»&lt;br&gt;&lt;b&gt;SuperAdminApp&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="594" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="RoleSwitcher" value="«React component · UI»&lt;br&gt;&lt;b&gt;RoleSwitcher&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="666" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ToastProvider" value="«React provider · UI»&lt;br&gt;&lt;b&gt;ToastProvider&lt;/b&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;hr size=&quot;1&quot;/&gt;+ useToast(): { notify }" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF1D6;strokeColor=#9A3412;strokeWidth=1.5;fontColor=#292524;fontSize=11;align=left;verticalAlign=top;spacingTop=4;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="738" width="260" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="nota-clases" value="Prototipo React + TypeScript sin backend ni autenticación. No hay herencia (ni classes extends ni inheritance); los tipos son interfaces + uniones de string literales. Los enumerados se modelan como «enumeration». La persistencia es localStorage (clave domitacos-demo-v2), no una clase de acceso a datos. SuperAdminApp no usa el store: muestra KPIs de demostración (hardcoded) y exporta CSV con lib.toCsv. Relación OrderItem/Product es una copia por valor (snapshot), no una referencia viva." style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=#FEF9E7;strokeColor=#D97706;fontColor=#78350F;fontSize=11.5;align=left;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="2160" width="1240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="0..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="0..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="Order">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="0..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="CartLine">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="1" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="CustomerDetails">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="0..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="StaffMember">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="Role">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppState" target="Theme">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Product" target="Category">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Product" target="SpicyLevel">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="1..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=diamondThin;endFill=1;" edge="1" parent="1" source="Order" target="OrderItem">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Order" target="OrderStatus">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Order" target="ServiceType">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Order" target="PaymentMethod">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="Order" target="TableZone">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e15" value="OrderItem.productId (snapshot)" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Order" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" value="tableNumber" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Order" target="TableSpot">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e17" value="courier / waiter (nombre)" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Order" target="StaffMember">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18" value="datos del cliente" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Order" target="CustomerDetails">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19" value="productId" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="CartLine" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e20" value="productId" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="OrderItem" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e21" value="1..*" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=diamondThin;endFill=1;" edge="1" parent="1" source="TableOrderInput" target="TableOrderLineInput">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e22" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="TableOrderInput" target="PaymentMethod">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="items[].productId" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="TableOrderInput" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e24" value="productId" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="TableOrderLineInput" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e25" value="→ Order.items" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="TableOrderLineInput" target="OrderItem">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e26" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="CustomerDetails" target="ServiceType">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e27" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="CustomerDetails" target="TableZone">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e28" value="tableNumber" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="CustomerDetails" target="TableSpot">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e29" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="TableSpot" target="TableZone">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e30" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="StaffMember" target="StaffRole">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e31" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="StaffMember" target="StaffStatus">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e32" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="TablePaymentSummary" target="PaymentMethod">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e33" value="crea" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="StoreModule" target="AppProvider">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e34" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="StoreModule" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e35" value="loadState / persiste" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="StoreModule" target="AppState">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e36" value="1" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppProvider" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e37" value="1" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppContextValue" target="AppState">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e38" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="Order">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e39" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="Product">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e40" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="CustomerDetails">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e41" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="StaffMember">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e42" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="TableOrderInput">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e43" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="OrderStatus">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e44" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="PaymentMethod">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e45" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="ServiceType">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e46" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="Role">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e47" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppContextValue" target="Theme">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e48" value="createInitialState" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AppData" target="AppState">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e49" value="TABLES" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;" edge="1" parent="1" source="AppData" target="TableSpot">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e50" value="tablePaymentSummary" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Lib" target="TablePaymentSummary">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e51" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="Lib" target="Order">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e52" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="App" target="AppProvider">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e53" value="1" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=diamondThin;endFill=1;" edge="1" parent="1" source="App" target="RoleRouter">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e54" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="App" target="ToastProvider">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e55" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="ClientApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e56" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="AdminApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e57" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="KitchenApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e58" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="MeseroApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e59" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="DeliveryApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e60" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="SuperAdminApp">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e61" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleRouter" target="Role">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e62" value="useApp()" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="ClientApp" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e63" value="useApp()" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="AdminApp" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e64" value="useApp()" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="KitchenApp" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e65" value="useApp()" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="MeseroApp" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e66" value="useApp()" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="DeliveryApp" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e67" value="setRole / setTheme / resetDemo" style="edgeStyle=none;rounded=0;html=1;strokeColor=#57534E;strokeWidth=1.5;fontColor=#44403C;fontSize=11;labelBackgroundColor=#FFFBF5;endFill=1;endArrow=open;endFill=0;dashed=1;" edge="1" parent="1" source="RoleSwitcher" target="AppContextValue">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
