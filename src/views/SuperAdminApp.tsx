@@ -75,6 +75,13 @@ export default function SuperAdminApp() {
   const [periodOpen, setPeriodOpen] = useState(false);
   const [projectionOpen, setProjectionOpen] = useState(false);
 
+  const goHome = () => {
+    setPeriod("6m");
+    setPeriodOpen(false);
+    setProjectionOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   const downloadExecutiveReport = () => {
     const rows: Array<Array<string | number>> = [
       ["Reporte ejecutivo DomiTacos", new Date().toLocaleDateString("es-CO")],
@@ -102,7 +109,9 @@ export default function SuperAdminApp() {
     <div className="super-app">
       <header className="super-topbar">
         <div className="super-topbar__left">
-          <Brand />
+          <button type="button" className="brand-button" onClick={goHome} aria-label="Ir al inicio">
+            <Brand />
+          </button>
           <span className="super-admin-pill">
             <Crown size={12} /> Superadministrador
           </span>

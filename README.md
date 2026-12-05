@@ -18,6 +18,18 @@ Cambia de rol y de tema desde el selector "Ver como" en la esquina superior dere
 El modo claro es el predeterminado; el modo oscuro se activa desde ese mismo panel.
 Para volver a los datos iniciales usa **Reiniciar datos demo**.
 
+## Confirmación por WhatsApp
+
+Cada pedido ofrece un paso de validación por WhatsApp con el resumen completo (código, cliente, productos, total y pago). Administración ve si el pedido está confirmado y puede solicitar la validación al cliente.
+
+Copia `.env.example` a `.env` y ajusta el número del restaurante:
+
+```env
+VITE_WHATSAPP_NUMBER=573105552214
+```
+
+El flujo actual usa `wa.me` (click-to-chat). Para enviar confirmaciones automáticas con WhatsApp Cloud API y validar por webhook, revisa [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
+
 ## Repositorio y demo online
 
 - Código: https://github.com/mbordaborda-ui/domitacos-zipaquira
@@ -54,4 +66,4 @@ El proyecto incluye `netlify.toml` con:
 - Caché para assets e `index.html`
 
 Para desplegar: conecta el repositorio en Netlify o arrastra la carpeta `dist` al panel de Netlify.
-No requiere variables de entorno ni base de datos.
+No requiere base de datos. La variable `VITE_WHATSAPP_NUMBER` es opcional y solo define el número de contacto para la confirmación por WhatsApp.

@@ -98,13 +98,96 @@ export function SalsaBowl({ className = "" }: PropProps) {
 }
 
 const flagColors = [
-  "#C74732",
-  "#E2B15A",
-  "#3F6B52",
+  "#1F3A56",
+  "#2F6B4F",
+  "#B85C2E",
+  "#C9932F",
   "#3C7A80",
-  "#B45B45",
-  "#E9A83A",
+  "#8F4520",
 ];
+
+interface DecorativeProps extends PropProps {
+  size?: number;
+}
+
+/** Small cactus with a terracotta pot. */
+export function Cactus({ className = "", size = 40 }: DecorativeProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M30 52V26c0-7 4-11 9-11s9 4 9 11v26"
+        fill="#2f6b4f"
+        stroke="#1f4d3b"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M30 38h-5c-5 0-8-3-8-8v-4"
+        stroke="#2f6b4f"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M48 32h4c5 0 8 3 8 8v5"
+        stroke="#2f6b4f"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path d="M36 24v20M42 24v20" stroke="rgba(255,255,255,.18)" strokeWidth="1.5" />
+      <circle cx="39" cy="17" r="2.4" fill="#e0b25c" />
+      <path d="M39 11v4M35 14h8" stroke="#e0b25c" strokeWidth="2" strokeLinecap="round" />
+      <path
+        d="M24 52h24l-4 8H28l-4-8Z"
+        fill="#b85c2e"
+        stroke="#8f4520"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Star piñata with a short fringe. */
+export function Pinata({ className = "", size = 56 }: DecorativeProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M32 3v9" stroke="#8c6314" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="32" cy="4" r="2" fill="#b85c2e" />
+      <path
+        d="M32 12l6 11 12 2-9 9 2 12-11-6-11 6 2-12-9-9 12-2 6-11Z"
+        fill="#c9932f"
+        stroke="#8f4520"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 20l4 7 8 1-6 6 1 8-7-4-7 4 1-8-6-6 8-1 4-7Z"
+        fill="#f8e8dd"
+      />
+      <g stroke="#8f4520" strokeWidth="1.2" strokeLinecap="round">
+        <path d="M20 44l-4 7M26 48l-2 8M38 48l2 8M44 44l4 7" />
+      </g>
+      <circle cx="18" cy="25" r="2" fill="#2f6b4f" />
+      <circle cx="46" cy="25" r="2" fill="#1f3a56" />
+      <circle cx="22" cy="38" r="1.8" fill="#b85c2e" />
+      <circle cx="42" cy="38" r="1.8" fill="#2f6b4f" />
+    </svg>
+  );
+}
 
 /** Papel picado bunting that sways gently above the client experience. */
 export function PapelPicado() {
