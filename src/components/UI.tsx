@@ -19,6 +19,7 @@ import {
   Crown,
   HandPlatter,
   Info,
+  LogOut,
   Moon,
   RotateCcw,
   ShoppingBag,
@@ -35,6 +36,8 @@ import {
   statusTone,
 } from "../lib";
 import type { OrderStatus, Role, ServiceType } from "../types";
+import { dataMode } from "../db/client";
+import { roleCanAccess } from "../db/api";
 
 export function TacoMark({ size = 26 }: { size?: number }) {
   return (
@@ -165,6 +168,25 @@ export function useToast() {
   return context;
 }
 
+/**
+ * Escucha los errores de la capa de datos y los muestra como toast.
+ * Debe vivir dentro de ToastProvider.
+ */
+export function DbErrorListener() {
+  const { notify } = useToast();
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      notify(message || "No se pudo conectar con la base de datos.", "error");
+    };
+    window.addEventListener("domitacos:db-error", handler);
+    return () => window.removeEventListener("domitacos:db-error", handler);
+  }, [notify]);
+
+  return null;
+}
+
 export function RoleSwitcher({
   tone = "light",
   align = "right",
@@ -172,7 +194,7 @@ export function RoleSwitcher({
   tone?: "light" | "dark";
   align?: "left" | "right";
 }) {
-  const { state, setRole, setTheme, resetDemo } = useApp();
+  const { state, setRole, setTheme, resetDemo, staffSession, signOut } = useApp();
   const { notify } = useToast();
   const [open, setOpen] = useState(false);
 
@@ -218,8 +240,16 @@ export function RoleSwitcher({
             />
             <div className="role-menu" role="menu">
               <div className="role-menu__head">
-                <span className="role-menu__eyebrow">Experiencia demo</span>
-                <p>Cambia de rol y elige el tema de la interfaz. Todo se guarda en este navegador.</p>
+                <span className="role-menu__eyebrow">
+                  {dataMode === "supabase" ? "Acceso del equipo" : "Experiencia demo"}
+                </span>
+                <p>
+                  {dataMode === "supabase"
+                    ? staffSession
+                      ? `Sesión activa: ${staffSession.email}. Puedes entrar a las vistas de tu equipo.`
+                      : "Elige un rol del equipo para iniciar sesión. La tienda sigue abierta para clientes."
+                    : "Cambia de rol y elige el tema de la interfaz. Todo se guarda en este navegador."}
+                </p>
               </div>
               <div className="role-menu__theme">
                 <span>
@@ -246,13 +276,21 @@ export function RoleSwitcher({
                 </div>
               </div>
               <div className="role-menu__options">
-                {roles.map((role) => (
+                {roles.map((role) => {
+                  const locked =
+                    dataMode === "supabase" &&
+                    staffSession !== null &&
+                    role !== "client" &&
+                    !roleCanAccess(role, staffSession.role);
+                  return (
                   <button
                     key={role}
                     type="button"
                     role="menuitemradio"
                     aria-checked={state.role === role}
                     className={`role-option ${state.role === role ? "is-active" : ""}`}
+                    disabled={locked}
+                    title={locked ? "Tu cuenta no tiene acceso a esta vista" : undefined}
                     onClick={() => choose(role)}
                   >
                     <span className="role-option__icon">{roleIcons[role]}</span>
@@ -266,22 +304,42 @@ export function RoleSwitcher({
                       </span>
                     ) : null}
                   </button>
-                ))}
+                  );
+                })}
               </div>
               <div className="role-menu__foot">
-                <button
-                  type="button"
-                  className="role-menu__reset"
-                  onClick={() => {
-                    resetDemo();
-                    setOpen(false);
-                    notify("Datos de la demo restablecidos", "info");
-                  }}
-                >
-                  <RotateCcw size={13} />
-                  Reiniciar datos demo
-                </button>
-                <span>v2.1</span>
+                {dataMode === "supabase" ? (
+                  staffSession ? (
+                    <button
+                      type="button"
+                      className="role-menu__reset"
+                      onClick={() => {
+                        void signOut();
+                        setOpen(false);
+                        notify("Sesión cerrada", "info");
+                      }}
+                    >
+                      <LogOut size={13} />
+                      Cerrar sesión
+                    </button>
+                  ) : (
+                    <span>Ingreso con cuenta de Supabase</span>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="role-menu__reset"
+                    onClick={() => {
+                      resetDemo();
+                      setOpen(false);
+                      notify("Datos de la demo restablecidos", "info");
+                    }}
+                  >
+                    <RotateCcw size={13} />
+                    Reiniciar datos demo
+                  </button>
+                )}
+                <span>v2.2</span>
               </div>
             </div>
           </>,
