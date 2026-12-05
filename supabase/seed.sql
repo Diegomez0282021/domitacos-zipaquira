@@ -53,6 +53,16 @@ values
    8900, 'Bebidas', 'images/pexels-34566510.jpg', 'Hecha en casa', 0, true, true, '2 min')
 on conflict (id) do nothing;
 
+-- Orden curado del menú (lo usa la app al listar productos).
+update public.products p
+set sort_order = v.sort_order
+from (values
+  ('pastor', 1), ('quesabirria', 2), ('carnitas', 3), ('gobernador', 4),
+  ('camaron', 5), ('birria', 6), ('pollo', 7), ('nachos', 8),
+  ('guacamole', 9), ('horchata', 10)
+) as v(id, sort_order)
+where p.id = v.id;
+
 -- ── Mesas (6 salón, 4 terraza, 2 barra) ─────────────────────────────────────
 insert into public.restaurant_tables (number, zone, seats)
 select
@@ -75,3 +85,19 @@ from (values
   ('Camila Beltrán',  'Mesero',          '300 998 1122', '12:00 p.m. – 8:00 p.m.', 'active', 0,   4.8)
 ) as v(name, role, phone, shift, status, deliveries, rating)
 where not exists (select 1 from public.staff);
+
+-- ── Reseñas iniciales ───────────────────────────────────────────────────────
+insert into public.reviews (name, rating, comment, created_at)
+select v.name, v.rating, v.comment, now() - v.age
+from (values
+  ('Mariana R.', 5,
+   'Los tacos al pastor saben a comal de verdad. Pedí por WhatsApp y llegaron calientitos, bien empacados.',
+   interval '12 days'),
+  ('Andrés C.', 5,
+   'La quesabirria es otro nivel. Me gustó que confirmaran el pedido por WhatsApp.',
+   interval '8 days'),
+  ('Laura G.', 5,
+   'Pedido rápido y con ese toque casero que no encontrás en las apps grandes. Ya somos clientes fieles.',
+   interval '3 days')
+) as v(name, rating, comment, age)
+where not exists (select 1 from public.reviews);
