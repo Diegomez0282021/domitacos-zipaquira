@@ -31,6 +31,7 @@ import {
   Search,
   ShoppingBag,
   SlidersHorizontal,
+  Smartphone,
   Store,
   Timer,
   Trash2,
@@ -63,6 +64,7 @@ import {
   orderItemsCount,
   orderLocation,
   PAYMENT_LABELS,
+  PAYMENT_METHODS,
   statusLabelFor,
   statusProgress,
   tablePaymentSummary,
@@ -201,7 +203,7 @@ export default function AdminApp() {
         order.subtotal,
         order.deliveryFee,
         order.total,
-        order.paymentMethod === "card" ? "Tarjeta" : "Efectivo",
+        PAYMENT_LABELS[order.paymentMethod],
       ]),
     ];
     downloadFile(`domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
@@ -1069,7 +1071,7 @@ function TableBillCard({
   onPay: (tableNumber: number, method: PaymentMethod) => void;
   onReopen?: (tableNumber: number) => void;
 }) {
-  const [method, setMethod] = useState<PaymentMethod>("card");
+  const [method, setMethod] = useState<PaymentMethod>("cash");
   const paid = group.bill.allPaid;
   const partial = group.bill.partiallyPaid;
 
@@ -1129,22 +1131,17 @@ function TableBillCard({
       {!paid ? (
         <div className="pay-table__actions">
           <div className="pay-methods" role="group" aria-label="Método de pago">
-            <button
-              type="button"
-              className={method === "cash" ? "is-active" : ""}
-              onClick={() => setMethod("cash")}
-            >
-              <Banknote size={14} />
-              Efectivo
-            </button>
-            <button
-              type="button"
-              className={method === "card" ? "is-active" : ""}
-              onClick={() => setMethod("card")}
-            >
-              <CreditCard size={14} />
-              Tarjeta
-            </button>
+            {PAYMENT_METHODS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={method === option ? "is-active" : ""}
+                onClick={() => setMethod(option)}
+              >
+                {option === "cash" ? <Banknote size={14} /> : <Smartphone size={14} />}
+                {PAYMENT_LABELS[option]}
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -1159,7 +1156,7 @@ function TableBillCard({
         <div className="pay-table__done">
           <span>
             <Check size={14} />
-            {PAYMENT_LABELS[group.bill.paidMethod ?? "card"]}
+            {PAYMENT_LABELS[group.bill.paidMethod ?? "cash"]}
             {group.bill.lastPaidAt ? ` · ${formatClock(group.bill.lastPaidAt)}` : ""}
           </span>
           {onReopen && (
@@ -1989,7 +1986,16 @@ function OrderDetailDrawer({
   productImage: (id: string) => string;
   onTrack: (order: Order) => void;
 }) {
+<<<<<<< Updated upstream
   const { notify } = useToast();
+=======
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+
+  useEffect(() => {
+    if (order) setMethod(order.paymentMethod);
+  }, [order?.id]);
+
+>>>>>>> Stashed changes
   if (!order) return null;
   const progress = statusProgress(order.status);
   const dineIn = order.serviceType === "dine_in";
@@ -2062,6 +2068,15 @@ function OrderDetailDrawer({
             <small>{order.addressNotes || (dineIn ? "Servicio en mesa · Local físico" : "Sin indicaciones adicionales")}</small>
           </span>
         </div>
+        {order.paymentNotes && (
+          <div className="address-block">
+            <MessageCircle size={16} />
+            <span>
+              <strong>Notas del cliente</strong>
+              <small>{order.paymentNotes}</small>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="drawer-section">
@@ -2094,7 +2109,14 @@ function OrderDetailDrawer({
           <CreditCard size={15} />
           <span>
             <small>Método de pago</small>
+<<<<<<< Updated upstream
             <strong>{order.paymentMethod === "card" ? "Tarjeta · •••• 4242" : "Efectivo contra entrega"}</strong>
+=======
+            <strong>
+              {PAYMENT_LABELS[order.paymentMethod]}
+              {order.paidAt ? " · Pagado" : " · Pago al recibir"}
+            </strong>
+>>>>>>> Stashed changes
           </span>
         </div>
         <div>
@@ -2106,6 +2128,48 @@ function OrderDetailDrawer({
         </div>
       </div>
 
+<<<<<<< Updated upstream
+=======
+      <div className="drawer-section">
+        <span className="drawer-label">Cobro del pedido</span>
+        {order.paidAt ? (
+          <div className="order-payment order-payment--paid">
+            <span className="order-payment__state">
+              <Check size={14} />
+              Pagada
+            </span>
+            <span className="order-payment__detail">
+              {PAYMENT_LABELS[order.paymentMethod]} · {formatClock(order.paidAt)}
+            </span>
+          </div>
+        ) : (
+          <div className="order-payment">
+            <div className="pay-methods" role="group" aria-label="Método de pago">
+              {PAYMENT_METHODS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={method === option ? "is-active" : ""}
+                  onClick={() => setMethod(option)}
+                >
+                  {option === "cash" ? <Banknote size={14} /> : <Smartphone size={14} />}
+                  {PAYMENT_LABELS[option]}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn--success btn--full"
+              onClick={() => onPay(order, method)}
+            >
+              <Check size={15} />
+              Marcar como pagada · {money(order.total)}
+            </button>
+          </div>
+        )}
+      </div>
+
+>>>>>>> Stashed changes
       <div className="order-drawer__actions">
         <button type="button" className="btn btn--outline" onClick={() => notify("Comanda enviada a impresión", "info")}>
           <Printer size={15} />

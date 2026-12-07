@@ -7,7 +7,6 @@ import {
   ChefHat,
   ClipboardList,
   Clock3,
-  CreditCard,
   HandPlatter,
   Info,
   MessageCircle,
@@ -15,6 +14,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Smartphone,
   Users,
   Wallet,
   X,
@@ -36,6 +36,7 @@ import {
   money,
   orderItemsCount,
   PAYMENT_LABELS,
+  PAYMENT_METHODS,
   tablePaymentSummary,
   timeAgo,
   type TablePaymentSummary,
@@ -542,7 +543,7 @@ export default function MeseroApp() {
                       <span className="waiter-bills__copy">
                         <strong>Mesa {group.table.number}</strong>
                         <small>
-                          {PAYMENT_LABELS[group.bill.paidMethod ?? "card"]}
+                          {PAYMENT_LABELS[group.bill.paidMethod ?? "cash"]}
                           {group.bill.lastPaidAt
                             ? ` · ${formatClock(group.bill.lastPaidAt)}`
                             : ""}
@@ -705,7 +706,7 @@ function TableDrawer({
   onPay: (method: PaymentMethod) => void;
   onReopen: () => void;
 }) {
-  const [payMethod, setPayMethod] = useState<PaymentMethod>("card");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
   const allServed =
     group.orders.length > 0 &&
     group.orders.every((order) => order.status === "delivered");
@@ -824,22 +825,17 @@ function TableDrawer({
             {!group.bill.allPaid ? (
               <>
                 <div className="waiter-payment__methods">
-                  <button
-                    type="button"
-                    className={payMethod === "cash" ? "is-active" : ""}
-                    onClick={() => setPayMethod("cash")}
-                  >
-                    <Banknote size={15} />
-                    Efectivo
-                  </button>
-                  <button
-                    type="button"
-                    className={payMethod === "card" ? "is-active" : ""}
-                    onClick={() => setPayMethod("card")}
-                  >
-                    <CreditCard size={15} />
-                    Tarjeta
-                  </button>
+                  {PAYMENT_METHODS.map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className={payMethod === option ? "is-active" : ""}
+                      onClick={() => setPayMethod(option)}
+                    >
+                      {option === "cash" ? <Banknote size={15} /> : <Smartphone size={15} />}
+                      {PAYMENT_LABELS[option]}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
@@ -854,7 +850,7 @@ function TableDrawer({
               <div className="waiter-payment__done">
                 <span>
                   <Check size={14} />
-                  {PAYMENT_LABELS[group.bill.paidMethod ?? "card"]}
+                  {PAYMENT_LABELS[group.bill.paidMethod ?? "cash"]}
                   {group.bill.lastPaidAt
                     ? ` · ${formatClock(group.bill.lastPaidAt)}`
                     : ""}
@@ -1024,7 +1020,7 @@ function OrderComposer({
       tableNumber,
       customerName,
       phone,
-      paymentMethod: "card",
+      paymentMethod: "cash",
       waiter: WAITER_NAME,
       items: selectedLines.map((line) => ({
         productId: line.product.id,

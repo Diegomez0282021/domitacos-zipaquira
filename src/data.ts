@@ -3,6 +3,7 @@ import type {
   Order,
   OrderItem,
   OrderStatus,
+  PaymentMethod,
   Product,
   StaffMember,
   TableZone,
@@ -251,7 +252,7 @@ interface OrderInput {
   phone: string;
   address?: string;
   addressNotes?: string;
-  paymentMethod?: "cash" | "card";
+  paymentMethod?: PaymentMethod;
   items: OrderItem[];
   courier?: string;
   waiter?: string;
@@ -280,7 +281,7 @@ function order(input: OrderInput): Order {
     phone: input.phone,
     address: dineIn ? `Mesa ${table} · ${zone}` : (input.address ?? ""),
     addressNotes: input.addressNotes ?? (dineIn ? "Servicio en mesa · Local físico" : ""),
-    paymentMethod: input.paymentMethod ?? "card",
+    paymentMethod: input.paymentMethod ?? "cash",
     items: input.items,
     subtotal,
     deliveryFee,
