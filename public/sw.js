@@ -1,5 +1,5 @@
 /* DomiTacos PWA service worker */
-const VERSION = "domitacos-v4";
+const VERSION = "domitacos-v5";
 const APP_CACHE = `${VERSION}-app`;
 const ASSET_CACHE = `${VERSION}-assets`;
 

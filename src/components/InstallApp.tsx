@@ -27,6 +27,32 @@ export default function InstallApp() {
   const [standalone, setStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isSafari, setIsSafari] = useState(false);
+  const [fabVisible, setFabVisible] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const footer = document.querySelector(".client-footer");
+      const footerTop = footer
+        ? footer.getBoundingClientRect().top
+        : Number.POSITIVE_INFINITY;
+      const nearFooter = footerTop < window.innerHeight - 24;
+      const enoughScroll = window.innerWidth > 760 || window.scrollY > 360;
+      setFabVisible(enoughScroll && !nearFooter);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -89,9 +115,12 @@ export default function InstallApp() {
     <>
       <button
         type="button"
-        className="install-fab"
+        className={`install-fab ${fabVisible ? "is-visible" : ""}`}
         onClick={() => setOpen(true)}
         aria-label="Instalar DomiTacos como aplicación"
+        aria-hidden={!fabVisible}
+        tabIndex={fabVisible ? 0 : -1}
+        title="Instalar DomiTacos como aplicación"
       >
         <span className="install-fab__taco" aria-hidden="true">
           <img src="icons/taco-app.svg" alt="" />
