@@ -1447,31 +1447,6 @@ function CheckoutFlow({
     successOrder &&
       state.orders.find((item) => item.id === successOrder.id)?.whatsappConfirmedAt,
   );
-  const needsWhatsAppConfirmation = Boolean(successOrder && !successConfirmed);
-
-  const requireWhatsAppConfirmation = (
-    message = "Confirma tu pedido por WhatsApp para continuar",
-  ) => {
-    if (needsWhatsAppConfirmation) {
-      notify(message, "info");
-      return false;
-    }
-    return true;
-  };
-
-  const guardedClose = () => {
-    if (requireWhatsAppConfirmation("Confirma tu pedido por WhatsApp para cerrar")) {
-      onClose();
-    }
-  };
-
-  const guardedHome = () => {
-    if (requireWhatsAppConfirmation()) onHome();
-  };
-
-  const guardedTrack = () => {
-    if (requireWhatsAppConfirmation()) onTrack();
-  };
   const [card, setCard] = useState({
     number: "4242 4242 4242 4242",
     expiry: "12/29",
@@ -1568,13 +1543,13 @@ function CheckoutFlow({
   return (
     <Modal
       open={open}
-      onClose={guardedClose}
+      onClose={onClose}
       position="full"
       className="checkout-modal"
       label="Cerrar checkout"
     >
       <div className="checkout-topbar">
-        <button type="button" className="brand-button" onClick={guardedHome} aria-label="Ir al inicio">
+        <button type="button" className="brand-button" onClick={onHome} aria-label="Ir al inicio">
           <Brand />
         </button>
         <div className="checkout-steps">
@@ -1600,13 +1575,13 @@ function CheckoutFlow({
             </span>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={guardedClose} aria-label="Cerrar checkout">
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar checkout">
           <X size={19} />
         </button>
       </div>
 
       {successOrder ? (
-        <OrderSuccess order={successOrder} onTrack={guardedTrack} onHome={guardedHome} />
+        <OrderSuccess order={successOrder} onTrack={onTrack} onHome={onHome} />
       ) : (
         <form className="checkout-body" onSubmit={handleSubmit}>
           <div className="checkout-main">
@@ -2180,7 +2155,6 @@ function OrderSuccess({
           type="button"
           className="btn btn--primary btn--lg"
           onClick={onTrack}
-          disabled={!confirmed}
         >
           {dineIn ? "Ver estado en mesa" : "Seguir mi pedido"}
           <ArrowRight size={17} />
@@ -2189,7 +2163,6 @@ function OrderSuccess({
           type="button"
           className="btn btn--ghost"
           onClick={onHome}
-          disabled={!confirmed}
         >
           Volver al menú
         </button>
@@ -2198,7 +2171,7 @@ function OrderSuccess({
         {confirmed ? <MessageCircle size={14} /> : <ShieldCheck size={14} />}
         {confirmed
           ? "Confirmación registrada por WhatsApp"
-          : "No podrás continuar hasta confirmar por WhatsApp"}
+          : "Confirma por WhatsApp para que el equipo valide tu pedido. Puedes volver al menú mientras tanto."}
       </span>
     </div>
   );
