@@ -55,7 +55,7 @@ export default function KitchenApp() {
 
   const advance = (order: Order) => {
     if (order.status !== "ready") {
-      updateOrderStatus(order.id, "ready");
+      void updateOrderStatus(order.id, "ready");
       notify(
         order.serviceType === "dine_in"
           ? `${order.code} lista. El mesero la sirve en la mesa ${order.tableNumber}`
@@ -66,7 +66,7 @@ export default function KitchenApp() {
 
   const moveBack = (order: Order) => {
     if (order.status === "ready") {
-      updateOrderStatus(order.id, "pending");
+      void updateOrderStatus(order.id, "pending");
       notify(`${order.code} volvió a pendientes`, "info");
     }
   };

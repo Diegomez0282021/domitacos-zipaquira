@@ -525,6 +525,30 @@
   font-weight: 600;
 }
 
+.chart-hover-target--growth:focus-visible {
+  stroke: rgba(166, 61, 50, 0.18);
+}
+
+.growth-chart__hover-tooltip {
+  filter: drop-shadow(0 5px 12px rgba(35, 42, 37, 0.2));
+}
+
+.growth-chart__hover-tooltip rect {
+  fill: var(--charcoal);
+}
+
+.growth-chart__hover-tooltip text {
+  fill: var(--cream);
+  font-family: var(--font-body);
+  font-size: 9px;
+}
+
+.growth-chart__hover-tooltip .growth-chart__hover-label {
+  fill: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .super-chart-note {
   display: flex;
   align-items: flex-start;

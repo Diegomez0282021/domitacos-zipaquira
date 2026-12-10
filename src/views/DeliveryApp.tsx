@@ -67,15 +67,15 @@ export default function DeliveryApp() {
   );
 
   const acceptOrder = (order: Order) => {
-    updateOrderStatus(order.id, "picked_up", COURIER);
+    void updateOrderStatus(order.id, "picked_up", COURIER);
     notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
   };
   const startRoute = (order: Order) => {
-    updateOrderStatus(order.id, "on_the_way", COURIER);
+    void updateOrderStatus(order.id, "on_the_way", COURIER);
     notify(`Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}`);
   };
   const deliver = (order: Order) => {
-    updateOrderStatus(order.id, "delivered", COURIER);
+    void updateOrderStatus(order.id, "delivered", COURIER);
     notify(`Pedido ${order.code} entregado. ¡Bien hecho!`);
     setSelectedOrder(null);
   };

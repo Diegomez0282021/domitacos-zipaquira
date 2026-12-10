@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -533,6 +533,8 @@ export default function SuperAdminApp() {
 }
 
 function GrowthChart({ period }: { period: "6m" | "12m" }) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  useEffect(() => setActiveIndex(null), [period]);
   const startIndex = period === "6m" ? 5 : 0;
   const labels = months.slice(startIndex);
   const before = beforeValues.slice(startIndex);
@@ -558,13 +560,36 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
   const linePath = smooth(points);
   const areaPath = `${linePath} L ${points[points.length - 1][0]} ${height - padY} L ${points[0][0]} ${height - padY} Z`;
   const splitX = xFor(Math.max(0, splitIndex));
+  const tooltipWidth = 166;
+  const tooltipHeight = 62;
+  const activePoint = activeIndex === null ? null : points[activeIndex];
+  const tooltipX =
+    activePoint === null
+      ? 0
+      : Math.max(
+          padX,
+          Math.min(activePoint[0] - tooltipWidth / 2, width - padX - tooltipWidth),
+        );
+  const tooltipY =
+    activePoint === null
+      ? 0
+      : activePoint[1] > padY + tooltipHeight + 12
+        ? activePoint[1] - tooltipHeight - 12
+        : activePoint[1] + 14;
+  const formatMillions = (value: number | null) =>
+    value === null
+      ? "—"
+      : `$${value.toLocaleString("es-CO", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })}M`;
 
   return (
     <div className="growth-chart">
       <div className="growth-chart__y">
         {["80M", "60M", "40M", "20M", "0"].map((label) => <span key={label}>{label}</span>)}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Gráfico de crecimiento en ventas">
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Gráfico de crecimiento en ventas">
         <defs>
           <linearGradient id="super-area" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#A63D32" stopOpacity=".22" />
@@ -590,19 +615,66 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
         {points.map(([x, y], index) => {
           const isLaunch = index === splitIndex;
           return (
-            <g key={index}>
-              <circle cx={x} cy={y} r={isLaunch ? 5 : 3} fill="#fff8ef" stroke="#A63D32" strokeWidth={isLaunch ? 3 : 2} />
-              {(isLaunch || index === points.length - 1) && (
-                <g>
-                  <rect x={x - 22} y={y - 32} width="44" height="20" rx="6" fill="#241912" />
-                  <text x={x} y={y - 18} textAnchor="middle" className="growth-chart__tooltip">
-                    {index === points.length - 1 ? "$71M" : "$31M"}
-                  </text>
-                </g>
-              )}
-            </g>
+            <circle
+              key={index}
+              cx={x}
+              cy={y}
+              r={isLaunch ? 5 : 3}
+              fill="#fff8ef"
+              stroke="#A63D32"
+              strokeWidth={isLaunch ? 3 : 2}
+            />
           );
         })}
+        {labels.map((label, index) => {
+          const x = xFor(index);
+          const targetWidth = Math.max(
+            28,
+            ((width - padX * 2) / labels.length) * 0.72,
+          );
+          const afterValue = after[index];
+          return (
+            <rect
+              key={`hover-${label}-${index}`}
+              className="chart-hover-target chart-hover-target--growth"
+              x={x - targetWidth / 2}
+              y={padY}
+              width={targetWidth}
+              height={height - padY * 2}
+              role="button"
+              tabIndex={0}
+              aria-label={`${label}: antes ${formatMillions(before[index])}, después ${formatMillions(afterValue)}`}
+              onPointerEnter={() => setActiveIndex(index)}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") setActiveIndex(null);
+              }}
+              onFocus={() => setActiveIndex(index)}
+              onBlur={() => setActiveIndex(null)}
+              onClick={() => setActiveIndex(index)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setActiveIndex(index);
+                }
+              }}
+            />
+          );
+        })}
+        {activeIndex !== null && activePoint && (
+          <g
+            className="growth-chart__hover-tooltip"
+            transform={`translate(${tooltipX} ${tooltipY})`}
+            aria-hidden="true"
+            pointerEvents="none"
+          >
+            <rect width={tooltipWidth} height={tooltipHeight} rx="8" />
+            <text x="11" y="17" className="growth-chart__hover-label">
+              {labels[activeIndex]}
+            </text>
+            <text x="11" y="36">Antes · {formatMillions(before[activeIndex])}</text>
+            <text x="11" y="52">Después · {formatMillions(after[activeIndex])}</text>
+          </g>
+        )}
       </svg>
       <div className="growth-chart__x">
         {labels.map((label) => <span key={label}>{label}</span>)}

@@ -544,6 +544,38 @@
   r: 4;
 }
 
+.chart-hover-target {
+  fill: transparent;
+  cursor: crosshair;
+  outline: none;
+}
+
+.chart-hover-target:focus-visible {
+  stroke: rgba(47, 93, 124, 0.18);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.sales-chart__tooltip {
+  filter: drop-shadow(0 5px 12px rgba(35, 42, 37, 0.2));
+}
+
+.sales-chart__tooltip rect {
+  fill: var(--charcoal);
+}
+
+.sales-chart__tooltip text {
+  fill: var(--cream);
+  font-family: var(--font-body);
+  font-size: 9px;
+}
+
+.sales-chart__tooltip .sales-chart__tooltip-label {
+  fill: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .chart-footer {
   display: flex;
   align-items: center;

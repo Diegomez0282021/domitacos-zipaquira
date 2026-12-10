@@ -171,13 +171,13 @@ export default function AdminApp() {
 
   const handleDelete = () => {
     if (!deletingProduct) return;
-    deleteProduct(deletingProduct.id);
+    void deleteProduct(deletingProduct.id);
     notify(`${deletingProduct.name} eliminado del menú`, "info");
     setDeletingProduct(null);
   };
 
-  const handlePayTable = (tableNumber: number, method: PaymentMethod) => {
-    const amount = payTable(tableNumber, method);
+  const handlePayTable = async (tableNumber: number, method: PaymentMethod) => {
+    const amount = await payTable(tableNumber, method);
     if (amount > 0) {
       notify(
         `Mesa ${tableNumber} cobrada: ${money(amount)} · ${PAYMENT_LABELS[method]}`,
@@ -187,8 +187,8 @@ export default function AdminApp() {
     }
   };
 
-  const handleReopenTable = (tableNumber: number) => {
-    if (reopenTable(tableNumber)) {
+  const handleReopenTable = async (tableNumber: number) => {
+    if (await reopenTable(tableNumber)) {
       notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
     }
   };
@@ -198,12 +198,12 @@ export default function AdminApp() {
       notify(`${order.code} ya está en estado ${statusLabelFor(order, status)}`, "info");
       return;
     }
-    updateOrderStatus(order.id, status);
+    void updateOrderStatus(order.id, status);
     notify(`${order.code} actualizado a ${statusLabelFor(order, status)}`);
   };
 
-  const handlePayOrder = (order: Order, method: PaymentMethod) => {
-    const amount = payOrder(order.id, method);
+  const handlePayOrder = async (order: Order, method: PaymentMethod) => {
+    const amount = await payOrder(order.id, method);
     if (amount > 0) {
       notify(`Pedido ${order.code} cobrado: ${money(amount)} · ${PAYMENT_LABELS[method]}`);
     } else {
@@ -460,7 +460,7 @@ export default function AdminApp() {
               onEdit={openEditor}
               onDelete={setDeletingProduct}
               onDuplicate={(product) => {
-                saveProduct({
+                void saveProduct({
                   ...product,
                   id: `product-${Date.now()}`,
                   name: `${product.name} (copia)`,
@@ -470,7 +470,7 @@ export default function AdminApp() {
                 notify(`${product.name} duplicado en el menú`);
               }}
               onToggle={(product) => {
-                toggleProductAvailability(product.id);
+                void toggleProductAvailability(product.id);
                 notify(
                   `${product.name} ${product.available ? "marcado como agotado" : "disponible de nuevo"}`,
                   "info",
@@ -581,7 +581,7 @@ export default function AdminApp() {
         open={teamModalOpen}
         onClose={() => setTeamModalOpen(false)}
         onSave={(member) => {
-          addStaffMember(member);
+          void addStaffMember(member);
           notify(`${member.name} agregado al equipo`);
           setTeamModalOpen(false);
         }}
@@ -595,7 +595,7 @@ export default function AdminApp() {
           setEditingProduct(null);
         }}
         onSave={(product) => {
-          saveProduct(product);
+          void saveProduct(product);
           notify(editingProduct ? "Producto actualizado" : "Producto agregado al menú");
           setEditorOpen(false);
           setEditingProduct(null);
@@ -1575,7 +1575,9 @@ const chartSets = {
 };
 
 function SalesChart({ period }: { period: "today" | "week" | "month" }) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const chart = chartSets[period];
+  useEffect(() => setActiveIndex(null), [period]);
   const width = 760;
   const height = 250;
   const padX = 20;
@@ -1605,6 +1607,23 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
   const primaryLine = makeSmooth(primaryPoints);
   const area = `${primaryLine} L ${primaryPoints[primaryPoints.length - 1][0]} ${height - padY} L ${primaryPoints[0][0]} ${height - padY} Z`;
   const gridLines = [0.2, 0.4, 0.6, 0.8];
+  const tooltipWidth = 164;
+  const tooltipHeight = 58;
+  const activePoint =
+    activeIndex === null ? null : primaryPoints[activeIndex];
+  const tooltipX =
+    activePoint === null
+      ? 0
+      : Math.max(
+          padX,
+          Math.min(activePoint[0] - tooltipWidth / 2, width - padX - tooltipWidth),
+        );
+  const tooltipY =
+    activePoint === null
+      ? 0
+      : activePoint[1] > padY + tooltipHeight + 12
+        ? activePoint[1] - tooltipHeight - 12
+        : activePoint[1] + 14;
 
   return (
     <div className="sales-chart">
@@ -1613,7 +1632,7 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
           <span key={value}>{Math.round((max * value) / 100)}k</span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de ventas ${period}`}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Gráfico de ventas ${period}`}>
         <defs>
           <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2F5D7C" stopOpacity="0.2" />
@@ -1662,6 +1681,58 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
             className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
           />
         ))}
+        {chart.labels.map((label, index) => {
+          const [x, y] = primaryPoints[index];
+          const targetWidth = Math.max(
+            28,
+            ((width - padX * 2) / chart.labels.length) * 0.72,
+          );
+          return (
+            <rect
+              key={`hover-${label}-${index}`}
+              className="chart-hover-target"
+              x={x - targetWidth / 2}
+              y={padY}
+              width={targetWidth}
+              height={height - padY * 2}
+              role="button"
+              tabIndex={0}
+              aria-label={`${label}: período actual ${money(chart.primary[index] * 1000)}, período anterior ${money(chart.secondary[index] * 1000)}`}
+              onPointerEnter={() => setActiveIndex(index)}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") setActiveIndex(null);
+              }}
+              onFocus={() => setActiveIndex(index)}
+              onBlur={() => setActiveIndex(null)}
+              onClick={() => setActiveIndex(index)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setActiveIndex(index);
+                }
+              }}
+            />
+          );
+        })}
+        {activeIndex !== null && activePoint && (
+          <g
+            className="sales-chart__tooltip"
+            transform={`translate(${tooltipX} ${tooltipY})`}
+            aria-hidden="true"
+            pointerEvents="none"
+          >
+            <rect width={tooltipWidth} height={tooltipHeight} rx="8" />
+            <text x="11" y="17" className="sales-chart__tooltip-label">
+              {chart.labels[activeIndex]}
+            </text>
+            <text x="11" y="34">
+              Actual · {money(chart.primary[activeIndex] * 1000)}
+            </text>
+            <text x="11" y="49">
+              Anterior · {money(chart.secondary[activeIndex] * 1000)}
+            </text>
+          </g>
+        )}
       </svg>
       <div className="sales-chart__x">
         {chart.labels.map((label) => (
