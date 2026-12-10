@@ -16,8 +16,12 @@ export const RESTAURANT_WHATSAPP_NUMBER = digits(
 export const RESTAURANT_WHATSAPP_DISPLAY = "+57 310 555 2214";
 
 const paymentLabels: Record<Order["paymentMethod"], string> = {
-  cash: "Efectivo contra entrega",
-  card: "Tarjeta débito / crédito",
+  cash: "Efectivo al recibir",
+  nequi: "Nequi al recibir",
+  daviplata: "Daviplata al recibir",
+  bancolombia: "Bancolombia al recibir",
+  llaves: "Llaves al recibir",
+  card: "Tarjeta",
 };
 
 const serviceLabel = (order: Order) =>
@@ -69,6 +73,13 @@ export function buildOrderWhatsAppMessage(order: Order) {
   lines.push(
     `Total: ${money(order.total)}`,
     `Pago: ${paymentLabels[order.paymentMethod]}`,
+  );
+
+  if (order.paymentNotes) {
+    lines.push(`Notas: ${order.paymentNotes}`);
+  }
+
+  lines.push(
     "",
     "Confirmo que este pedido fue realizado por mí. ¡Gracias!",
   );

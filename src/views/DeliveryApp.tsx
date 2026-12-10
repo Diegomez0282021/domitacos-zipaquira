@@ -24,7 +24,13 @@ import {
 import { useApp } from "../store";
 import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
 import type { Order } from "../types";
-import { formatClock, money, orderItemsCount, timeAgo } from "../lib";
+import {
+  PAYMENT_LABELS,
+  formatClock,
+  money,
+  orderItemsCount,
+  timeAgo,
+} from "../lib";
 
 const COURIER = "Diego Ramírez";
 
@@ -414,7 +420,7 @@ function ReadyOrderCard({
         <div className="delivery-card__meta">
           <span><Navigation size={13} /> 2.4 km</span>
           <span><Bike size={13} /> 12 min aprox.</span>
-          <span><CreditCard size={13} /> {order.paymentMethod === "cash" ? "Efectivo" : "Pagado"}</span>
+          <span><CreditCard size={13} /> {order.paidAt ? "Pagado" : `${PAYMENT_LABELS[order.paymentMethod]} · Cobrar`}</span>
         </div>
       </div>
       <div className="delivery-card__actions">
@@ -473,7 +479,7 @@ function ActiveOrderCard({
           <Avatar name={order.customerName} />
           <div>
             <strong>{order.customerName}</strong>
-            <span>{orderItemsCount(order)} ítems · {money(order.total)} · {order.paymentMethod === "cash" ? "Cobrar en efectivo" : "Pagado"}</span>
+            <span>{orderItemsCount(order)} ítems · {money(order.total)} · {order.paidAt ? "Pagado" : `Cobrar con ${PAYMENT_LABELS[order.paymentMethod]}`}</span>
           </div>
           <div className="delivery-active-customer__actions">
             <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar">
@@ -612,8 +618,17 @@ function DeliveryOrderModal({
         </div>
         <div className="delivery-detail__meta">
           <span><Navigation size={13} /> 2.4 km · 12 min</span>
-          <span><CreditCard size={13} /> {order.paymentMethod === "cash" ? "Cobrar en efectivo" : "Pagado con tarjeta"}</span>
+          <span><CreditCard size={13} /> {order.paidAt ? "Pagado" : `Cobrar con ${PAYMENT_LABELS[order.paymentMethod]}`}</span>
         </div>
+        {order.paymentNotes && (
+          <div className="delivery-detail__note">
+            <MessageCircle size={15} />
+            <span>
+              <strong>Nota del cliente</strong>
+              <small>{order.paymentNotes}</small>
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="drawer-section">

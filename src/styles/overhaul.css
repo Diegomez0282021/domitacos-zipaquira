@@ -1837,10 +1837,19 @@ h3 {
 .kds-action--pending {
   background: var(--green);
   color: #fffdf7;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 6px 14px -10px rgba(0, 0, 0, 0.5);
 }
 
 .kds-action--pending:hover:not(:disabled) {
   background: #17563b;
+}
+
+.kds-action--pending:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 .kitchen-footer {
@@ -3983,6 +3992,109 @@ body {
   color: var(--navy);
 }
 
+.payment-options .payment-option:last-child {
+  grid-column: 1 / -1;
+}
+
+.payment-receipt-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--green-soft);
+}
+
+.payment-receipt-note__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--green);
+}
+
+.payment-receipt-note strong {
+  display: block;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.payment-receipt-note p {
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.checkout-payment-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.checkout-payment-notes > span {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.checkout-payment-notes > span em {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.checkout-payment-notes textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.delivery-detail__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+}
+
+.delivery-detail__note > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--orange-dark);
+}
+
+.delivery-detail__note strong {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.delivery-detail__note small {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .service-choice__card.is-active .radio-mark {
   border-color: var(--navy);
 }
@@ -4628,6 +4740,984 @@ body {
 
 [data-theme="dark"] .order-success__burst.is-confirmed .order-success__check {
   background: #2f6b4f;
+}
+
+/* ---------- 21. Soft 3D premium ---------- */
+/* Una sola luz superior: brillo fino arriba, sombra cálida abajo y
+   presión física al tocar. La profundidad se usa con moderación. */
+:root {
+  --edge-light: rgba(255, 255, 255, 0.55);
+  --edge-light-strong: rgba(255, 255, 255, 0.78);
+  --edge-dark: rgba(46, 35, 26, 0.14);
+  --shadow-press: inset 0 2px 4px rgba(46, 35, 26, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Botones principales */
+.btn {
+  border: 1px solid transparent;
+}
+
+.btn--primary,
+.btn--confirm,
+.btn--success,
+.btn--outline,
+.btn--cream,
+.cart-button,
+.product-card__add,
+.category-pill,
+.icon-button {
+  will-change: auto;
+}
+
+.btn--primary {
+  background: linear-gradient(180deg, #b95c2d 0%, #a94f26 52%, #92401c 100%);
+  border-color: rgba(122, 55, 24, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -3px 0 rgba(101, 43, 18, 0.2),
+    0 12px 22px -14px rgba(184, 92, 46, 0.65);
+  text-shadow: 0 1px 0 rgba(93, 40, 18, 0.16);
+}
+
+.btn--primary:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -3px 0 rgba(101, 43, 18, 0.2),
+    0 18px 30px -14px rgba(184, 92, 46, 0.7);
+  transform: translateY(-1px);
+}
+
+.btn--primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+  box-shadow:
+    inset 0 2px 5px rgba(95, 40, 16, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.btn--confirm,
+.btn--success {
+  background: linear-gradient(180deg, #3b9068 0%, #23734f 52%, #185b3d 100%);
+  border-color: rgba(20, 70, 45, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -3px 0 rgba(12, 48, 30, 0.2),
+    0 12px 22px -14px rgba(31, 107, 74, 0.6);
+  text-shadow: 0 1px 0 rgba(13, 52, 33, 0.18);
+}
+
+.btn--confirm:hover:not(:disabled),
+.btn--success:hover:not(:disabled) {
+  background: linear-gradient(180deg, #43a077 0%, #2a8059 52%, #1b6544 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -3px 0 rgba(12, 48, 30, 0.2),
+    0 18px 30px -14px rgba(31, 107, 74, 0.68);
+  transform: translateY(-1px);
+}
+
+.btn--confirm:active:not(:disabled),
+.btn--success:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+  box-shadow:
+    inset 0 2px 5px rgba(12, 48, 30, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.btn--outline {
+  background: linear-gradient(180deg, #fffefa 0%, #f8f1e4 55%, #eee2ce 100%);
+  border-color: rgba(46, 35, 26, 0.18);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 4px rgba(46, 35, 26, 0.06),
+    0 10px 20px -18px rgba(46, 35, 26, 0.35);
+}
+
+.btn--outline:hover:not(:disabled) {
+  border-color: var(--navy);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 6px rgba(46, 35, 26, 0.08),
+    0 16px 26px -18px rgba(46, 35, 26, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn--outline:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-press);
+}
+
+.btn--ghost {
+  box-shadow: none;
+}
+
+.btn--ghost:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn--cream {
+  background: linear-gradient(180deg, #fffdf8 0%, #f2e7d2 100%);
+  border-color: rgba(46, 35, 26, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 20px -16px rgba(18, 24, 20, 0.5);
+}
+
+/* Iconos y acciones circulares */
+.icon-button {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0));
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 3px 8px -7px rgba(46, 35, 26, 0.3);
+}
+
+.icon-button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.icon-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-press);
+}
+
+.cart-button {
+  background: linear-gradient(180deg, #2b5375 0%, #1f3a56 55%, #17324a 100%);
+  border: 1px solid rgba(12, 32, 48, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 rgba(9, 24, 36, 0.25),
+    0 10px 20px -12px rgba(31, 58, 86, 0.55);
+}
+
+.cart-button:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -3px 0 rgba(9, 24, 36, 0.25),
+    0 16px 28px -12px rgba(31, 58, 86, 0.65);
+}
+
+.cart-button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(9, 24, 36, 0.35);
+}
+
+.cart-button__count {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px -2px rgba(0, 0, 0, 0.25);
+}
+
+.product-card__add {
+  background: linear-gradient(180deg, #b95c2d 0%, #a54f26 55%, #8f421e 100%);
+  border: 1px solid rgba(120, 55, 25, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(90, 40, 15, 0.18),
+    0 8px 16px -10px rgba(184, 92, 46, 0.55);
+}
+
+.product-card__add:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -2px 0 rgba(90, 40, 15, 0.18),
+    0 12px 22px -10px rgba(184, 92, 46, 0.6);
+}
+
+.product-card__add:active:not(:disabled) {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: inset 0 2px 4px rgba(90, 40, 15, 0.28);
+}
+
+/* Categorías y píldoras */
+.category-pill {
+  background: linear-gradient(180deg, #fffefa 0%, #f6efe2 60%, #efe4d1 100%);
+  border-color: rgba(46, 35, 26, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 5px -5px rgba(46, 35, 26, 0.35);
+}
+
+.category-pill:hover {
+  transform: translateY(-1px);
+}
+
+.category-pill:active {
+  transform: translateY(1px);
+}
+
+.category-pill.is-active {
+  background: linear-gradient(180deg, #2c5577 0%, #1f3a56 58%, #17324a 100%);
+  border-color: rgba(13, 32, 48, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 16px -10px rgba(31, 58, 86, 0.55);
+}
+
+/* Tarjetas: borde de luz superior y sombra ambiental */
+.product-card,
+.review-card,
+.flavor-strip__cards,
+.checkout-summary,
+.panel,
+.kpi-card,
+.orders-table-card,
+.recent-list,
+.overview-card,
+.waiter-ready-card,
+.waiter-section,
+.delivery-card,
+.tracking-card,
+.courier-card,
+.rating-card,
+.review-form,
+.order-success__card,
+.order-success__address,
+.cart-line {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 4px rgba(46, 35, 26, 0.04),
+    0 18px 36px -30px rgba(46, 35, 26, 0.4);
+}
+
+.product-card:hover,
+.review-card:hover,
+.delivery-card:hover,
+.waiter-ready-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 24px 46px -30px rgba(46, 35, 26, 0.5);
+  transform: translateY(-2px);
+}
+
+.payment-option,
+.service-choice__card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 4px rgba(46, 35, 26, 0.04),
+    0 16px 32px -28px rgba(46, 35, 26, 0.35);
+}
+
+.payment-option.is-active,
+.service-choice__card.is-active {
+  background: linear-gradient(180deg, #f2f7fb 0%, #e5eef5 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 3px rgba(31, 58, 86, 0.08),
+    0 14px 28px -22px rgba(31, 58, 86, 0.4);
+}
+
+/* Inputs con efecto grabado */
+.form-field input,
+.form-field textarea,
+.notes-field textarea,
+.checkout-payment-notes textarea,
+.review-form input,
+.review-form textarea,
+.menu-search,
+.table-search {
+  border-color: rgba(46, 35, 26, 0.16);
+  box-shadow:
+    inset 0 1px 3px rgba(46, 35, 26, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.form-field input:focus,
+.form-field textarea:focus,
+.notes-field textarea:focus,
+.checkout-payment-notes textarea:focus,
+.review-form input:focus,
+.review-form textarea:focus {
+  border-color: var(--navy);
+  box-shadow:
+    inset 0 1px 2px rgba(46, 35, 26, 0.06),
+    0 0 0 3px rgba(31, 58, 86, 0.1);
+}
+
+/* Navegación y modales */
+.client-header {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 color-mix(in srgb, var(--navy) 82%, transparent),
+    0 10px 30px -28px rgba(46, 35, 26, 0.35);
+}
+
+.category-bar {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 10px 24px -26px rgba(46, 35, 26, 0.45);
+}
+
+.mobile-nav {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 -16px 40px -28px rgba(46, 35, 26, 0.6);
+}
+
+.mobile-nav button.is-active {
+  background: linear-gradient(180deg, #2c5577 0%, #1f3a56 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 14px -10px rgba(31, 58, 86, 0.6);
+}
+
+.modal__panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 40px 90px -50px rgba(46, 35, 26, 0.6);
+}
+
+.pay-methods button,
+.waiter-payment__methods button {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.pay-methods button.is-active,
+.waiter-payment__methods button.is-active {
+  background: linear-gradient(180deg, #2c5577 0%, #1f3a56 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 10px -8px rgba(31, 58, 86, 0.5);
+}
+
+.delivery-card__actions .btn--primary {
+  background: linear-gradient(180deg, #2c5577 0%, #1f3a56 55%, #17324a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(9, 24, 36, 0.2),
+    0 10px 18px -12px rgba(31, 58, 86, 0.55);
+}
+
+.admin-nav button.is-active {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 8px 16px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Brillo en iconos de acción */
+.btn--primary svg,
+.btn--confirm svg,
+.btn--success svg,
+.product-card__add svg,
+.category-pill.is-active svg {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16));
+}
+
+/* Modo oscuro: menos brillo, más sombra, mismos volúmenes */
+[data-theme="dark"] .btn--primary {
+  background: linear-gradient(180deg, #b55f2e 0%, #8f4520 100%);
+  border-color: rgba(0, 0, 0, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 12px 22px -14px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="dark"] .btn--primary.btn--confirm,
+[data-theme="dark"] .btn--success {
+  background: linear-gradient(180deg, #347a58 0%, #1f4d3b 100%);
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .btn--outline {
+  background: linear-gradient(180deg, #2a372f 0%, #1c241e 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--cream);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.25),
+    0 10px 20px -18px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .btn--cream {
+  background: linear-gradient(180deg, #f4ecdd 0%, #e4d8c2 100%);
+  color: var(--agave-dark);
+}
+
+[data-theme="dark"] .icon-button {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0));
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 3px 8px -7px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .cart-button {
+  background: linear-gradient(180deg, #356583 0%, #2b5674 55%, #224660 100%);
+  border-color: rgba(0, 0, 0, 0.4);
+}
+
+[data-theme="dark"] .product-card__add {
+  background: linear-gradient(180deg, #b55f2e 0%, #8f4520 100%);
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .category-pill {
+  background: linear-gradient(180deg, #26332b 0%, #1a231d 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 5px -5px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .category-pill.is-active,
+[data-theme="dark"] .mobile-nav button.is-active,
+[data-theme="dark"] .pay-methods button.is-active,
+[data-theme="dark"] .waiter-payment__methods button.is-active {
+  background: linear-gradient(180deg, #356583 0%, #2b5674 100%);
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .product-card,
+[data-theme="dark"] .review-card,
+[data-theme="dark"] .flavor-strip__cards,
+[data-theme="dark"] .checkout-summary,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .kpi-card,
+[data-theme="dark"] .orders-table-card,
+[data-theme="dark"] .recent-list,
+[data-theme="dark"] .overview-card,
+[data-theme="dark"] .waiter-ready-card,
+[data-theme="dark"] .waiter-section,
+[data-theme="dark"] .delivery-card,
+[data-theme="dark"] .tracking-card,
+[data-theme="dark"] .courier-card,
+[data-theme="dark"] .rating-card,
+[data-theme="dark"] .review-form,
+[data-theme="dark"] .order-success__card,
+[data-theme="dark"] .order-success__address,
+[data-theme="dark"] .cart-line {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 4px rgba(0, 0, 0, 0.2),
+    0 18px 36px -30px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="dark"] .payment-option,
+[data-theme="dark"] .service-choice__card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 4px rgba(0, 0, 0, 0.2),
+    0 16px 32px -28px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="dark"] .payment-option.is-active,
+[data-theme="dark"] .service-choice__card.is-active {
+  background: linear-gradient(180deg, #22313d 0%, #1b2b3c 100%);
+}
+
+[data-theme="dark"] .form-field input,
+[data-theme="dark"] .form-field textarea,
+[data-theme="dark"] .notes-field textarea,
+[data-theme="dark"] .checkout-payment-notes textarea,
+[data-theme="dark"] .review-form input,
+[data-theme="dark"] .review-form textarea,
+[data-theme="dark"] .menu-search,
+[data-theme="dark"] .table-search {
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .client-header {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -2px 0 rgba(155, 183, 212, 0.45),
+    0 10px 30px -28px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="dark"] .modal__panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 40px 90px -50px rgba(0, 0, 0, 0.85);
+}
+
+@media (max-width: 760px) {
+  .payment-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .payment-option {
+    gap: 8px;
+    padding: 11px;
+  }
+
+  .payment-option__icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .payment-option strong {
+    font-size: 12px;
+  }
+
+  .payment-option small {
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+}
+
+/* ---------- 23. Fases 1–3: compacto, premium y México curado ---------- */
+
+/* Lienzo limpio: la talavera se reserva para hero, historia y pie. */
+.client-app {
+  background-image: none;
+}
+
+/* Cabecera: el selector de rol deja de competir con la marca. */
+.header-role .role-switch__trigger {
+  height: 36px;
+  padding: 0 9px;
+}
+
+.header-role .role-switch__theme-icon {
+  display: none;
+}
+
+/* Foco visible y coherente en toda la app. */
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+[data-theme="dark"]
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline-color: var(--gold);
+}
+
+/* El contador del carrito celebra el cambio sin hacer ruido. */
+.cart-button__count {
+  animation: cart-bump 0.34s cubic-bezier(0.2, 0.8, 0.3, 1.35);
+}
+
+@keyframes cart-bump {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* La tarjeta de producto respira: sin línea punteada que parezca un input. */
+.product-card__foot {
+  border-top: 0;
+}
+
+/* Iconos de categoría con acento dorado solo cuando están activos. */
+.category-pill svg {
+  color: var(--gold-dark);
+}
+
+.category-pill.is-active svg {
+  color: #f4d79b;
+}
+
+/* Sello discreto para los especiales de la casa. */
+.product-card[data-category="Especiales"] .product-card__category::after {
+  color: var(--gold);
+  content: " ✦";
+}
+
+/* Fotografía con un mismo tratamiento cálido y encuadre de comida. */
+.hero__visual img,
+.product-card__media img,
+.story__visual img {
+  filter: saturate(0.97) contrast(1.04) brightness(1.01);
+}
+
+.product-card__media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+}
+
+/* Separador serape entre el menú y la franja de atributos. */
+.flavor-strip {
+  position: relative;
+}
+
+.flavor-strip::before {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-bottom: 22px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--navy) 0 22%,
+    var(--green) 22% 46%,
+    var(--gold) 46% 72%,
+    var(--orange) 72% 100%
+  );
+  content: "";
+  opacity: 0.72;
+}
+
+/* Reseñas: estrellas cómodas de tocar y estado deshabilitado legible. */
+.review-form__rating {
+  gap: 2px;
+}
+
+.review-form__rating button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.review-form__rating button:hover {
+  background: var(--paper-2);
+}
+
+.review-form__rating button:active {
+  transform: scale(0.94);
+}
+
+.review-form > .btn:disabled {
+  border: 1px dashed var(--line-strong);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.review-form__hint {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+/* Enlaces del pie con área táctil real. */
+.client-footer__col button,
+.client-footer__col a {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 34px;
+  padding: 5px 0;
+}
+
+/* Botón de instalar: aparece cuando ya estás explorando y no tapa el pie. */
+.install-fab {
+  right: 16px;
+  bottom: 16px;
+  width: 48px;
+  height: 48px;
+  justify-content: center;
+  padding: 4px;
+  gap: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.96);
+  animation: none;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.install-fab__copy {
+  display: none;
+}
+
+.install-fab__taco {
+  width: 38px;
+  height: 38px;
+}
+
+.install-fab__arrow {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--white);
+  background: var(--navy);
+}
+
+.install-fab.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.install-fab.is-visible:hover {
+  transform: translateY(-2px);
+}
+
+/* Roles operativos: filas y tarjetas un poco más densas. */
+.order-row {
+  min-height: 58px;
+}
+
+.orders-table__head {
+  min-height: 32px;
+}
+
+.kpi-card {
+  padding: 13px 15px 12px;
+}
+
+.waiter-section {
+  padding: 17px;
+}
+
+/* Modo oscuro para los ajustes nuevos. */
+[data-theme="dark"] .review-form > .btn:disabled {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #1c241e;
+  color: rgba(246, 235, 220, 0.55);
+}
+
+[data-theme="dark"] .review-form__rating button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="dark"] .flavor-strip::before {
+  opacity: 0.55;
+}
+
+/* Compactación móvil: hero y tarjetas. */
+@media (max-width: 760px) {
+  .papel-picado {
+    top: 58px;
+    height: 58px;
+  }
+
+  .hero__inner {
+    gap: 15px;
+    padding-top: 66px;
+    padding-bottom: 18px;
+  }
+
+  .hero__visual {
+    aspect-ratio: 16 / 8.2;
+  }
+
+  .hero h1 {
+    margin-top: 10px;
+    font-size: clamp(27px, 7.45vw, 31px);
+    line-height: 1.04;
+  }
+
+  .hero__lede {
+    margin-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .hero__actions {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .hero__actions .btn {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 8px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+
+  .hero__actions .btn--primary,
+  .hero__actions .btn--ghost {
+    flex: none;
+  }
+
+  .hero__actions .btn--ghost {
+    border: 1px solid var(--line);
+    background: var(--white);
+  }
+
+  .hero__meta {
+    gap: 8px 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+
+  .hero__meta strong {
+    font-size: 12px;
+  }
+
+  .hero__meta small {
+    font-size: 10px;
+  }
+
+  .menu-grid {
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .product-card {
+    grid-template-columns: 100px minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .product-card__media {
+    width: 100px;
+    min-height: 0;
+    aspect-ratio: 5 / 6;
+  }
+
+  .product-card__body {
+    gap: 0;
+    padding: 9px 11px;
+  }
+
+  .product-card h3 {
+    margin-top: 2px;
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .product-card__body > p {
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .product-card__foot {
+    margin-top: 4px;
+    padding-top: 0;
+  }
+
+  .product-card__price {
+    font-size: 16px;
+  }
+
+  .product-card__add {
+    width: 36px;
+    height: 36px;
+  }
+
+  .flavor-strip::before {
+    margin-bottom: 16px;
+  }
+
+  .install-fab {
+    right: 12px;
+    bottom: calc(80px + var(--safe-bottom));
+    width: 46px;
+    height: 46px;
+  }
+
+  .install-fab__taco {
+    width: 36px;
+    height: 36px;
+  }
+
+  .install-fab__arrow {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Tablet: dos columnas de tarjetas horizontales para no alargar el menú. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .product-card {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .product-card__media {
+    width: 112px;
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+  }
+
+  .product-card__body {
+    gap: 0;
+    padding: 12px 14px;
+  }
+
+  .product-card h3 {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+
+  .product-card__body > p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .product-card__foot {
+    margin-top: auto;
+    padding-top: 6px;
+  }
+
+  .product-card__price {
+    font-size: 17px;
+  }
+}
+
+/* Menú de escritorio en cuadrícula: más producto, menos vacío. */
+@media (min-width: 901px) {
+  .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  .product-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .product-card__media {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 8.5;
+  }
+
+  .product-card__body {
+    padding: 14px 16px 15px;
+  }
+
+  .product-card h3 {
+    font-size: 17px;
+  }
+
+  .product-card__body > p {
+    font-size: 12.5px;
+  }
+
+  .product-card__foot {
+    margin-top: 10px;
+    padding-top: 0;
+  }
+
+  .product-card__price {
+    font-size: 18px;
+  }
 }
 
 /* ---------- 20. Movimiento reducido ---------- */

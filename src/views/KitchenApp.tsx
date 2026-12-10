@@ -36,11 +36,6 @@ export default function KitchenApp() {
   const [mobileColumn, setMobileColumn] = useState<KitchenColumn>("pending");
   const [soundOn, setSoundOn] = useState(true);
 
-  const goHome = () => {
-    setMobileColumn("pending");
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(interval);
@@ -80,9 +75,7 @@ export default function KitchenApp() {
     <div className="kitchen-app">
       <header className="kitchen-topbar">
         <div className="kitchen-topbar__brand">
-          <button type="button" className="brand-button" onClick={goHome} aria-label="Ir al inicio">
-            <Brand />
-          </button>
+          <Brand />
           <span className="kitchen-mode">
             <ChefHat size={13} />
             Modo cocina

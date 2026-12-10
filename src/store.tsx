@@ -645,6 +645,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ? "Servicio en mesa · Local físico"
           : customer.addressNotes,
         paymentMethod: payment,
+        paymentNotes: customer.paymentNotes?.trim() ?? "",
         items,
         subtotal,
         deliveryFee,

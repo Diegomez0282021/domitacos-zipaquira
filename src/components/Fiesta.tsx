@@ -97,15 +97,6 @@ export function SalsaBowl({ className = "" }: PropProps) {
   );
 }
 
-const flagColors = [
-  "#1F3A56",
-  "#2F6B4F",
-  "#B85C2E",
-  "#C9932F",
-  "#3C7A80",
-  "#8F4520",
-];
-
 interface DecorativeProps extends PropProps {
   size?: number;
 }
@@ -188,6 +179,15 @@ export function Pinata({ className = "", size = 56 }: DecorativeProps) {
     </svg>
   );
 }
+
+const flagColors = [
+  "#1F3A56",
+  "#2F6B4F",
+  "#B85C2E",
+  "#C9932F",
+  "#3C7A80",
+  "#8F4520",
+];
 
 /** Papel picado bunting that sways gently above the client experience. */
 export function PapelPicado() {

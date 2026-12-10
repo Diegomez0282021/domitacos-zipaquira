@@ -46,7 +46,14 @@ export type OrderStatus =
   | "on_the_way"
   | "delivered";
 
-export type PaymentMethod = "cash" | "card";
+export type PaymentMethod =
+  | "cash"
+  | "nequi"
+  | "daviplata"
+  | "bancolombia"
+  | "llaves"
+  /** Método legado de pedidos antiguos. */
+  | "card";
 
 export interface Order {
   id: string;
@@ -62,6 +69,8 @@ export interface Order {
   address: string;
   addressNotes: string;
   paymentMethod: PaymentMethod;
+  /** Notas del cliente para el pago o la entrega. */
+  paymentNotes?: string;
   items: OrderItem[];
   subtotal: number;
   deliveryFee: number;
@@ -113,6 +122,7 @@ export interface CustomerDetails {
   tableZone?: TableZone;
   address: string;
   addressNotes: string;
+  paymentNotes?: string;
 }
 
 export type StaffRole = "Administradora" | "Taquero" | "Domiciliario" | "Cocina" | "Mesero";

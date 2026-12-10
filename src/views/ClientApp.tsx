@@ -10,11 +10,12 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
-  CreditCard,
   Download,
   Flame,
   Home,
   Instagram,
+  KeyRound,
+  Landmark,
   Leaf,
   Loader2,
   MapPin,
@@ -28,6 +29,7 @@ import {
   Search,
   ShieldCheck,
   ShoppingBag,
+  Smartphone,
   Sparkles,
   Star,
   Timer,
@@ -104,6 +106,44 @@ const badgeLabel = (badge?: string) => {
   if (value.includes("nuevo")) return "Nuevo";
   return badge;
 };
+
+const paymentMethodOptions: Array<{
+  id: PaymentMethod;
+  title: string;
+  detail: string;
+  icon: ReactNode;
+}> = [
+  {
+    id: "nequi",
+    title: "Nequi",
+    detail: "Transfiere al recibir",
+    icon: <Smartphone size={20} />,
+  },
+  {
+    id: "daviplata",
+    title: "Daviplata",
+    detail: "Transfiere al recibir",
+    icon: <Smartphone size={20} />,
+  },
+  {
+    id: "bancolombia",
+    title: "Bancolombia",
+    detail: "Transferencia al recibir",
+    icon: <Landmark size={20} />,
+  },
+  {
+    id: "llaves",
+    title: "Llaves",
+    detail: "Pago con Llaves al recibir",
+    icon: <KeyRound size={20} />,
+  },
+  {
+    id: "cash",
+    title: "Efectivo",
+    detail: "Paga cuando recibas",
+    icon: <Banknote size={20} />,
+  },
+];
 
 /** Importe con conteo animado y respeto por movimiento reducido. */
 function AnimatedMoney({ value }: { value: number }) {
@@ -342,6 +382,7 @@ export default function ClientApp() {
 
   const quickAdd = (product: Product, anchor?: HTMLElement) => {
     addToCart(product.id, 1);
+    navigator.vibrate?.(8);
     notify(`${product.name} agregado al pedido`);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (anchor && !reducedMotion && flyProductToCart(product, anchor)) {
@@ -692,8 +733,8 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
             Tacos con <em>alma mexicana</em>, en tu mesa o en tu casa.
           </h1>
           <p className="hero__lede">
-            Masa nixtamalizada, carne al carbón y salsas de la casa. Pide en el
-            salón o recibe tus tacos calientitos en Zipaquirá.
+            Masa nixtamalizada, carbón y salsas de la casa. En el salón o a
+            domicilio en Zipaquirá.
           </p>
           <div className="hero__actions">
             <button type="button" className="btn btn--primary btn--lg" onClick={onOrder}>
@@ -1013,6 +1054,11 @@ function ReviewsSection() {
           Publicar reseña
           <ArrowRight size={16} />
         </button>
+        {!comment.trim() && (
+          <small className="review-form__hint">
+            Escribe tu reseña para publicarla.
+          </small>
+        )}
       </form>
     </section>
   );
@@ -1432,7 +1478,7 @@ function CartDrawer({
             </div>
             <p>
               <Clock3 size={13} />{" "}
-              {dineIn ? "Listo en 15–25 min en tu mesa" : "Llega en 35–45 min"} · Pago 100% seguro
+              {dineIn ? "Listo en 15–25 min en tu mesa" : "Llega en 35–45 min"} · Pago al recibir
             </p>
             <button type="button" className="btn btn--primary btn--lg btn--full" onClick={onCheckout}>
               Ir a pagar
@@ -1509,7 +1555,7 @@ function CheckoutFlow({
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
-  const [payment, setPayment] = useState<PaymentMethod>("card");
+  const [payment, setPayment] = useState<PaymentMethod>("cash");
   const [tipPercent, setTipPercent] = useState(0);
   const [deliveryMode, setDeliveryMode] = useState<"asap" | "scheduled">("asap");
   const [scheduledTime, setScheduledTime] = useState("19:00");
@@ -1523,16 +1569,37 @@ function CheckoutFlow({
     successOrder &&
       state.orders.find((item) => item.id === successOrder.id)?.whatsappConfirmedAt,
   );
-  const [card, setCard] = useState({
-    number: "4242 4242 4242 4242",
-    expiry: "12/29",
-    cvv: "123",
-  });
+  const needsWhatsAppConfirmation = Boolean(successOrder && !successConfirmed);
+
+  const requireWhatsAppConfirmation = (
+    message = "Confirma tu pedido por WhatsApp para continuar",
+  ) => {
+    if (needsWhatsAppConfirmation) {
+      notify(message, "info");
+      return false;
+    }
+    return true;
+  };
+
+  const guardedClose = () => {
+    if (requireWhatsAppConfirmation("Confirma tu pedido por WhatsApp para cerrar")) {
+      onClose();
+    }
+  };
+
+  const guardedHome = () => {
+    if (requireWhatsAppConfirmation()) onHome();
+  };
+
+  const guardedTrack = () => {
+    if (requireWhatsAppConfirmation()) onTrack();
+  };
 
   useEffect(() => {
     if (open) {
       setStep(1);
-      setDetails(state.customer);
+      setDetails({ ...state.customer, paymentNotes: "" });
+      setPayment("cash");
       setErrors({});
       setLoading(false);
       setSuccessOrder(null);
@@ -1588,10 +1655,6 @@ function CheckoutFlow({
     event.preventDefault();
     if (step === 1) {
       if (validateDetails()) setStep(2);
-      return;
-    }
-    if (payment === "card" && (!card.number || !card.expiry || !card.cvv)) {
-      notify("Completa los datos de la tarjeta de prueba", "error");
       return;
     }
     setLoading(true);
@@ -1867,96 +1930,66 @@ function CheckoutFlow({
                 <span className="eyebrow eyebrow--small">Paso 2 de 2</span>
                 <h1>Así quieres pagar</h1>
                 <p className="checkout-section__lede">
-                  Elige tu método. En esta demo no se realiza ningún cobro real.
+                  Elige cómo pagarás cuando recibas tu pedido. No hacemos cobros ahora ni
+                  abrimos pasarelas externas.
                 </p>
 
-                <div className="payment-options">
-                  <button
-                    type="button"
-                    className={`payment-option ${payment === "card" ? "is-active" : ""}`}
-                    onClick={() => setPayment("card")}
-                  >
-                    <span className="payment-option__icon">
-                      <CreditCard size={20} />
-                    </span>
-                    <span>
-                      <strong>Tarjeta débito / crédito</strong>
-                      <small>Pago seguro e inmediato</small>
-                    </span>
-                    <span className="radio-mark">
-                      <i />
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`payment-option ${payment === "cash" ? "is-active" : ""}`}
-                    onClick={() => setPayment("cash")}
-                  >
-                    <span className="payment-option__icon">
-                      <Banknote size={20} />
-                    </span>
-                    <span>
-                      <strong>Efectivo {dineIn ? "en caja al terminar" : "contra entrega"}</strong>
-                      <small>{dineIn ? "Paga en caja cuando quieras" : "Paga cuando recibas el pedido"}</small>
-                    </span>
-                    <span className="radio-mark">
-                      <i />
-                    </span>
-                  </button>
+                <div
+                  className="payment-options"
+                  role="radiogroup"
+                  aria-label="Método de pago al recibir"
+                >
+                  {paymentMethodOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={payment === option.id}
+                      className={`payment-option ${payment === option.id ? "is-active" : ""}`}
+                      onClick={() => setPayment(option.id)}
+                    >
+                      <span className="payment-option__icon">{option.icon}</span>
+                      <span>
+                        <strong>{option.title}</strong>
+                        <small>{option.detail}</small>
+                      </span>
+                      <span className="radio-mark">
+                        <i />
+                      </span>
+                    </button>
+                  ))}
                 </div>
 
-                {payment === "card" ? (
-                  <div className="card-form">
-                    <label className="form-field">
-                      <span>Número de tarjeta</span>
-                      <div className="input-with-icon">
-                        <CreditCard size={16} />
-                        <input
-                          value={card.number}
-                          onChange={(event) => setCard((prev) => ({ ...prev, number: event.target.value }))}
-                          inputMode="numeric"
-                          placeholder="0000 0000 0000 0000"
-                        />
-                      </div>
-                    </label>
-                    <div className="form-grid">
-                      <label className="form-field">
-                        <span>Vencimiento</span>
-                        <input
-                          value={card.expiry}
-                          onChange={(event) => setCard((prev) => ({ ...prev, expiry: event.target.value }))}
-                          placeholder="MM/AA"
-                        />
-                      </label>
-                      <label className="form-field">
-                        <span>CVV</span>
-                        <input
-                          value={card.cvv}
-                          onChange={(event) => setCard((prev) => ({ ...prev, cvv: event.target.value }))}
-                          inputMode="numeric"
-                          placeholder="123"
-                        />
-                      </label>
-                    </div>
-                    <div className="card-form__note">
-                      <ShieldCheck size={14} />
-                      Pago cifrado de prueba · Usa los datos precargados
-                    </div>
+                <div className="payment-receipt-note">
+                  <span className="payment-receipt-note__icon">
+                    <Banknote size={20} />
+                  </span>
+                  <div>
+                    <strong>Pago al recibir</strong>
+                    <p>
+                      No se hace ningún cobro ahora. El domiciliario o mesero confirmará
+                      el pago con el método que elegiste al entregarte el pedido.
+                    </p>
                   </div>
-                ) : (
-                  <div className="cash-note">
-                    <Banknote size={22} />
-                    <div>
-                      <strong>{dineIn ? "Paga en caja cuando termines" : "Ten listo el valor exacto si puedes"}</strong>
-                      <p>
-                        {dineIn
-                          ? "Puedes disfrutar tranquilo y pagar al final en la caja del local."
-                          : "Nuestro domiciliario llevará cambio, pero nos ayudas a agilizar la entrega."}{" "}
-                        Total: <b>{money(total)}</b>.
-                      </p>
-                    </div>
-                  </div>
-                )}
+                </div>
+
+                <label className="checkout-payment-notes">
+                  <span>
+                    Notas para tu pedido <em>Opcional</em>
+                  </span>
+                  <textarea
+                    value={details.paymentNotes ?? ""}
+                    onChange={(event) =>
+                      setDetails((prev) => ({
+                        ...prev,
+                        paymentNotes: event.target.value,
+                      }))
+                    }
+                    placeholder="Ej. pagaré con Nequi al recibir, dejar en portería..."
+                    rows={2}
+                    maxLength={240}
+                  />
+                </label>
 
                 <div className="checkout-tip">
                   <div className="checkout-tip__head">
@@ -2029,7 +2062,7 @@ function CheckoutFlow({
 
                 <div className="checkout-trust">
                   <span>
-                    <ShieldCheck size={13} /> Pago seguro
+                    <Banknote size={13} /> Pago al recibir
                   </span>
                   <span>
                     <Clock3 size={13} /> Entrega estimada

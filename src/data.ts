@@ -3,6 +3,7 @@ import type {
   Order,
   OrderItem,
   OrderStatus,
+  PaymentMethod,
   Product,
   Review,
   StaffMember,
@@ -164,7 +165,7 @@ export const seedProducts: Product[] = [
     id: "gobernador",
     name: "Taco Gobernador",
     description:
-      "Camarón salteado, queso gratinado, pico de gallo y crema de chipotle en tortilla de maíz.",
+      "Camarón, queso gratinado, pico de gallo y crema de chipotle.",
     price: 19900,
     category: "Especiales",
     image: "images/pexels-30007063.jpg",
@@ -177,7 +178,7 @@ export const seedProducts: Product[] = [
     id: "camaron",
     name: "Tacos de Camarón",
     description:
-      "Camarón a la mantequilla de ajo, col morada, aguacate y mayonesa de chile ahumado.",
+      "Camarón a la mantequilla, col morada y mayonesa de chile.",
     price: 23900,
     category: "Especiales",
     image: "images/pexels-10296432.jpg",
@@ -282,7 +283,7 @@ interface OrderInput {
   phone: string;
   address?: string;
   addressNotes?: string;
-  paymentMethod?: "cash" | "card";
+  paymentMethod?: PaymentMethod;
   items: OrderItem[];
   courier?: string;
   waiter?: string;
@@ -311,7 +312,7 @@ function order(input: OrderInput): Order {
     phone: input.phone,
     address: dineIn ? `Mesa ${table} · ${zone}` : (input.address ?? ""),
     addressNotes: input.addressNotes ?? (dineIn ? "Servicio en mesa · Local físico" : ""),
-    paymentMethod: input.paymentMethod ?? "card",
+    paymentMethod: input.paymentMethod ?? "cash",
     items: input.items,
     subtotal,
     deliveryFee,

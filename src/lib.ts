@@ -96,8 +96,20 @@ export const SERVICE_LABELS: Record<ServiceType, string> = {
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash: "Efectivo",
+  nequi: "Nequi",
+  daviplata: "Daviplata",
+  bancolombia: "Bancolombia",
+  llaves: "Llaves",
   card: "Tarjeta",
 };
+
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  "cash",
+  "nequi",
+  "daviplata",
+  "bancolombia",
+  "llaves",
+];
 
 export interface TablePaymentSummary {
   total: number;
