@@ -87,6 +87,41 @@
   white-space: nowrap;
 }
 
+.waiter-online--break,
+.waiter-shift__status--break {
+  color: var(--orange-dark);
+}
+
+.waiter-online--off,
+.waiter-shift__status--off {
+  color: var(--red);
+}
+
+.waiter-online--unlinked,
+.waiter-shift__status--unlinked {
+  color: var(--muted);
+}
+
+.waiter-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.waiter-status-dot--break {
+  background: var(--orange);
+}
+
+.waiter-status-dot--off {
+  background: var(--red);
+}
+
+.waiter-status-dot--unlinked {
+  background: var(--muted);
+}
+
 .waiter-user {
   display: flex;
   align-items: center;

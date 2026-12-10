@@ -405,13 +405,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
         () => {
           void refreshReviews();
         },
-      )
-      .subscribe();
+      );
+
+    // Staff rows are protected by staff-only RLS, so only authenticated team
+    // sessions subscribe to roster/status changes.
+    if (staffSession) {
+      channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "staff" },
+        () => {
+          void refreshStaff();
+        },
+      );
+    }
+
+    channel.subscribe();
 
     return () => {
       void client.removeChannel(channel);
     };
-  }, [ready, refreshOrders, refreshProducts, refreshReviews]);
+  }, [ready, staffSession, refreshOrders, refreshProducts, refreshReviews, refreshStaff]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (dataMode !== "supabase") return { ok: true };
