@@ -43,6 +43,7 @@ import {
   RoleSwitcher,
   StatusBadge,
   TacoMark,
+  isModalBackInProgress,
   useToast,
 } from "../components/UI";
 import type {
@@ -137,6 +138,8 @@ function AnimatedMoney({ value }: { value: number }) {
 }
 
 type ClientPage = "home" | "tracking";
+const CLIENT_HISTORY_KEY = "__domitacosClientPage";
+const CLIENT_SCROLL_KEY = "__domitacosScrollY";
 
 /** Vuela la foto del producto desde el botón hasta el carrito del header. */
 function flyProductToCart(product: Product, anchor: HTMLElement) {
@@ -202,12 +205,44 @@ function flyProductToCart(product: Product, anchor: HTMLElement) {
 export default function ClientApp() {
   const { state, activeOrder, cartItems, addToCart } = useApp();
   const { notify } = useToast();
-  const [page, setPage] = useState<ClientPage>("home");
+  const [page, setPage] = useState<ClientPage>(() =>
+    window.history.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home",
+  );
   const [category, setCategory] = useState<(typeof categories)[number]>("Todos");
   const [query, setQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  useEffect(() => {
+    const current =
+      window.history.state && typeof window.history.state === "object"
+        ? window.history.state
+        : {};
+    if (current[CLIENT_HISTORY_KEY] !== page) {
+      window.history.replaceState(
+        { ...current, [CLIENT_HISTORY_KEY]: page },
+        "",
+        window.location.href,
+      );
+    }
+
+    const restorePage = (event: PopStateEvent) => {
+      // Modal Back restores its own history entry and closes the overlay;
+      // don't also switch the page underneath it for the same event.
+      if (isModalBackInProgress() || document.querySelector(".modal")) return;
+      const nextPage: ClientPage =
+        event.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home";
+      setPage(nextPage);
+      if (nextPage === "home") {
+        const scrollY = Number(event.state?.[CLIENT_SCROLL_KEY] ?? 0);
+        window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
+      }
+    };
+
+    window.addEventListener("popstate", restorePage);
+    return () => window.removeEventListener("popstate", restorePage);
+  }, []);
 
   const filteredProducts = useMemo(() => {
     return state.products.filter((product) => {
@@ -245,9 +280,36 @@ export default function ClientApp() {
     return () => window.removeEventListener("keydown", handler);
   }, [page]);
 
+  const goHome = () => {
+    const current =
+      window.history.state && typeof window.history.state === "object"
+        ? window.history.state
+        : {};
+    const hasOpenModal =
+      checkoutOpen || cartOpen || selectedProduct !== null;
+
+    if (
+      page === "tracking" &&
+      current[CLIENT_HISTORY_KEY] === "tracking" &&
+      !hasOpenModal
+    ) {
+      window.history.back();
+      return;
+    }
+
+    window.history.replaceState(
+      { ...current, [CLIENT_HISTORY_KEY]: "home" },
+      "",
+      window.location.href,
+    );
+    setPage("home");
+    const scrollY = Number(current[CLIENT_SCROLL_KEY] ?? 0);
+    window.requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "instant" }));
+  };
+
   const goToSection = (id: string) => {
     if (page !== "home") {
-      setPage("home");
+      goHome();
       window.setTimeout(() => {
         document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
@@ -256,12 +318,24 @@ export default function ClientApp() {
     }
   };
 
-  const goHome = () => {
-    setPage("home");
-    window.scrollTo({ top: 0, behavior: "instant" });
-  };
-
   const openTracking = () => {
+    if (page !== "tracking") {
+      const current =
+        window.history.state && typeof window.history.state === "object"
+          ? window.history.state
+          : {};
+      const homeState = {
+        ...current,
+        [CLIENT_HISTORY_KEY]: "home",
+        [CLIENT_SCROLL_KEY]: window.scrollY,
+      };
+      window.history.replaceState(homeState, "", window.location.href);
+      window.history.pushState(
+        { ...homeState, [CLIENT_HISTORY_KEY]: "tracking" },
+        "",
+        window.location.href,
+      );
+    }
     setPage("tracking");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -417,9 +491,9 @@ export default function ClientApp() {
       ) : (
         <TrackingPage
           order={activeOrder}
-          onBack={() => setPage("home")}
+          onBack={goHome}
           onMenu={() => {
-            setPage("home");
+            goHome();
             window.setTimeout(() => goToSection("menu"), 80);
           }}
           onOpenCart={() => setCartOpen(true)}
@@ -1067,51 +1141,53 @@ function ProductModal({
         </div>
       </div>
       <div className="product-modal__body">
-        <span className="product-modal__category">{product.category}</span>
-        <h2>{product.name}</h2>
-        <div className="product-modal__rating">
-          <span className="stars">
-            {[0, 1, 2, 3, 4].map((star) => (
-              <Star key={star} size={13} fill="currentColor" />
-            ))}
-          </span>
-          <span>4.9 · 284 reseñas</span>
-          <span className="dot-sep">·</span>
-          <span>{product.prepTime}</span>
-        </div>
-        <p className="product-modal__description">{product.description}</p>
-        <div className="product-modal__tags">
-          <span>
-            <MaizeIcon size={13} /> Masa artesanal
-          </span>
-          <span>
-            <ChefHat size={13} /> Hecho al momento
-          </span>
-          <span>
-            <UtensilsCrossed size={13} /> Mesa o domicilio
-          </span>
-          {product.spicy > 0 && (
-            <span>
-              <ChileIcon size={13} /> Picante {product.spicy === 1 ? "suave" : product.spicy === 2 ? "medio" : "alto"}
+        <div className="product-modal__content">
+          <span className="product-modal__category">{product.category}</span>
+          <h2>{product.name}</h2>
+          <div className="product-modal__rating">
+            <span className="stars">
+              {[0, 1, 2, 3, 4].map((star) => (
+                <Star key={star} size={13} fill="currentColor" />
+              ))}
             </span>
-          )}
+            <span>4.9 · 284 reseñas</span>
+            <span className="dot-sep">·</span>
+            <span>{product.prepTime}</span>
+          </div>
+          <p className="product-modal__description">{product.description}</p>
+          <div className="product-modal__tags">
+            <span>
+              <MaizeIcon size={13} /> Masa artesanal
+            </span>
+            <span>
+              <ChefHat size={13} /> Hecho al momento
+            </span>
+            <span>
+              <UtensilsCrossed size={13} /> Mesa o domicilio
+            </span>
+            {product.spicy > 0 && (
+              <span>
+                <ChileIcon size={13} /> Picante {product.spicy === 1 ? "suave" : product.spicy === 2 ? "medio" : "alto"}
+              </span>
+            )}
+          </div>
+
+          <p className="product-modal__allergens">
+            <ShieldCheck size={13} />
+            Puede contener maíz, lácteos y cebolla. Si tienes una alergia, déjanos una
+            nota.
+          </p>
+
+          <label className="notes-field">
+            <span>¿Alguna observación?</span>
+            <textarea
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Ej. sin cebolla, salsa aparte, tortilla bien dorada..."
+              rows={3}
+            />
+          </label>
         </div>
-
-        <p className="product-modal__allergens">
-          <ShieldCheck size={13} />
-          Puede contener maíz, lácteos y cebolla. Si tienes una alergia, déjanos una
-          nota.
-        </p>
-
-        <label className="notes-field">
-          <span>¿Alguna observación?</span>
-          <textarea
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Ej. sin cebolla, salsa aparte, tortilla bien dorada..."
-            rows={3}
-          />
-        </label>
 
         <div className="product-modal__actions">
           <div className="quantity-stepper quantity-stepper--lg">
@@ -1320,25 +1396,25 @@ function CartDrawer({
                 </div>
               </div>
             ))}
-          </div>
 
-          <div className="cart-suggestion">
-            <span className="cart-suggestion__icon">
-              <Sparkles size={16} />
-            </span>
-            <span>
-              <small>Completa el antojo</small>
-              <strong>Agrega una horchata bien fría</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const horchata = state.products.find((p) => p.id === "horchata");
-                if (horchata) setCartQuantity("horchata", 1);
-              }}
-            >
-              + $8.900
-            </button>
+            <div className="cart-suggestion">
+              <span className="cart-suggestion__icon">
+                <Sparkles size={16} />
+              </span>
+              <span>
+                <small>Completa el antojo</small>
+                <strong>Agrega una horchata bien fría</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const horchata = state.products.find((p) => p.id === "horchata");
+                  if (horchata) setCartQuantity("horchata", 1);
+                }}
+              >
+                + $8.900
+              </button>
+            </div>
           </div>
 
           <div className="cart-summary">
