@@ -39,6 +39,57 @@ import type { OrderStatus, Role, ServiceType } from "../types";
 import { dataMode } from "../db/client";
 import { roleCanAccess } from "../db/api";
 
+interface ModalBackEntry {
+  id: symbol;
+  state: unknown;
+  url: string;
+  onBack: () => void;
+}
+
+const modalBackStack: ModalBackEntry[] = [];
+let modalBackInProgress = false;
+
+function handleModalPopState(event: PopStateEvent): void {
+  const top = modalBackStack.at(-1);
+  if (!top) return;
+
+  // A modal gets first chance at Back. Restore the current app entry before
+  // closing it so Back doesn't also navigate the page underneath.
+  modalBackInProgress = true;
+  window.setTimeout(() => {
+    modalBackInProgress = false;
+  }, 0);
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  window.history.pushState(top.state, "", top.url);
+  top.onBack();
+}
+
+export function isModalBackInProgress(): boolean {
+  return modalBackInProgress;
+}
+
+function registerModalBack(onBack: () => void): () => void {
+  const entry: ModalBackEntry = {
+    id: Symbol("domitacos-modal"),
+    state: window.history.state,
+    url: window.location.href,
+    onBack,
+  };
+  modalBackStack.push(entry);
+  if (modalBackStack.length === 1) {
+    window.addEventListener("popstate", handleModalPopState, true);
+  }
+
+  return () => {
+    const index = modalBackStack.findIndex((item) => item.id === entry.id);
+    if (index >= 0) modalBackStack.splice(index, 1);
+    if (modalBackStack.length === 0) {
+      window.removeEventListener("popstate", handleModalPopState, true);
+    }
+  };
+}
+
 export function TacoMark({ size = 26 }: { size?: number }) {
   return (
     <svg
@@ -409,20 +460,27 @@ export function Modal({
   label: string;
 }) {
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
-    const previous = document.body.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousRootOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    const unregisterModalBack = registerModalBack(() => onCloseRef.current());
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", handleKey);
     return () => {
-      document.body.style.overflow = previous;
+      unregisterModalBack();
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
       window.removeEventListener("keydown", handleKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

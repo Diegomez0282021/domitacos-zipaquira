@@ -1578,7 +1578,9 @@ const chartSets = {
 };
 
 function SalesChart({ period }: { period: "today" | "week" | "month" }) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const chart = chartSets[period];
+  useEffect(() => setActiveIndex(null), [period]);
   const width = 760;
   const height = 250;
   const padX = 20;
@@ -1608,6 +1610,23 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
   const primaryLine = makeSmooth(primaryPoints);
   const area = `${primaryLine} L ${primaryPoints[primaryPoints.length - 1][0]} ${height - padY} L ${primaryPoints[0][0]} ${height - padY} Z`;
   const gridLines = [0.2, 0.4, 0.6, 0.8];
+  const tooltipWidth = 164;
+  const tooltipHeight = 58;
+  const activePoint =
+    activeIndex === null ? null : primaryPoints[activeIndex];
+  const tooltipX =
+    activePoint === null
+      ? 0
+      : Math.max(
+          padX,
+          Math.min(activePoint[0] - tooltipWidth / 2, width - padX - tooltipWidth),
+        );
+  const tooltipY =
+    activePoint === null
+      ? 0
+      : activePoint[1] > padY + tooltipHeight + 12
+        ? activePoint[1] - tooltipHeight - 12
+        : activePoint[1] + 14;
 
   return (
     <div className="sales-chart">
@@ -1616,7 +1635,7 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
           <span key={value}>{Math.round((max * value) / 100)}k</span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Gráfico de ventas ${period}`}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Gráfico de ventas ${period}`}>
         <defs>
           <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2F5D7C" stopOpacity="0.2" />
@@ -1665,6 +1684,58 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
             className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
           />
         ))}
+        {chart.labels.map((label, index) => {
+          const [x, y] = primaryPoints[index];
+          const targetWidth = Math.max(
+            28,
+            ((width - padX * 2) / chart.labels.length) * 0.72,
+          );
+          return (
+            <rect
+              key={`hover-${label}-${index}`}
+              className="chart-hover-target"
+              x={x - targetWidth / 2}
+              y={padY}
+              width={targetWidth}
+              height={height - padY * 2}
+              role="button"
+              tabIndex={0}
+              aria-label={`${label}: período actual ${money(chart.primary[index] * 1000)}, período anterior ${money(chart.secondary[index] * 1000)}`}
+              onPointerEnter={() => setActiveIndex(index)}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") setActiveIndex(null);
+              }}
+              onFocus={() => setActiveIndex(index)}
+              onBlur={() => setActiveIndex(null)}
+              onClick={() => setActiveIndex(index)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setActiveIndex(index);
+                }
+              }}
+            />
+          );
+        })}
+        {activeIndex !== null && activePoint && (
+          <g
+            className="sales-chart__tooltip"
+            transform={`translate(${tooltipX} ${tooltipY})`}
+            aria-hidden="true"
+            pointerEvents="none"
+          >
+            <rect width={tooltipWidth} height={tooltipHeight} rx="8" />
+            <text x="11" y="17" className="sales-chart__tooltip-label">
+              {chart.labels[activeIndex]}
+            </text>
+            <text x="11" y="34">
+              Actual · {money(chart.primary[activeIndex] * 1000)}
+            </text>
+            <text x="11" y="49">
+              Anterior · {money(chart.secondary[activeIndex] * 1000)}
+            </text>
+          </g>
+        )}
       </svg>
       <div className="sales-chart__x">
         {chart.labels.map((label) => (
