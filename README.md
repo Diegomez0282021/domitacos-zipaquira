@@ -66,6 +66,7 @@ El proyecto incluye `netlify.toml` con:
 - Caché para assets e `index.html`
 
 Para desplegar: conecta el repositorio en Netlify o arrastra la carpeta `dist` al panel de Netlify.
+
 La app funciona sin base de datos (`VITE_DATA_MODE=local`). Para usar Postgres
 en producción, configura las variables de Supabase y sigue
 [`docs/backend-supabase.md`](docs/backend-supabase.md). La variable
