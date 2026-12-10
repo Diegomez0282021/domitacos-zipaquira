@@ -71,6 +71,7 @@ export interface OrderItemRow {
 
 export interface StaffRow {
   id: string;
+  profile_id: string | null;
   name: string;
   role: string;
   phone: string;
@@ -213,6 +214,7 @@ export function orderFromRows(
 export function staffFromRow(row: StaffRow): StaffMember {
   return {
     id: row.id,
+    profileId: row.profile_id ?? undefined,
     name: row.name,
     role: row.role as StaffRole,
     phone: row.phone ?? "",

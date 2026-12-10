@@ -29,7 +29,13 @@ import {
   useToast,
 } from "../components/UI";
 import { TABLES, WAITER_NAME, type TableSpot } from "../data";
-import type { Category, Order, PaymentMethod, TableZone } from "../types";
+import type {
+  Category,
+  Order,
+  PaymentMethod,
+  StaffStatus,
+  TableZone,
+} from "../types";
 import {
   formatClock,
   minutesAgo,
@@ -70,7 +76,14 @@ const tableStateLabel = (group: TableGroup) => {
 };
 
 export default function MeseroApp() {
-  const { state, updateOrderStatus, releaseTable, payTable, reopenTable } = useApp();
+  const {
+    state,
+    staffSession,
+    updateOrderStatus,
+    releaseTable,
+    payTable,
+    reopenTable,
+  } = useApp();
   const { notify } = useToast();
   const [now, setNow] = useState(Date.now());
   const [tableOpen, setTableOpen] = useState<number | null>(null);
@@ -78,6 +91,32 @@ export default function MeseroApp() {
     tableNumber: number;
     round: boolean;
   } | null>(null);
+
+  const currentStaff = useMemo(() => {
+    if (!staffSession) return undefined;
+    return (
+      state.staff.find((member) => member.profileId === staffSession.id) ??
+      state.staff.find(
+        (member) =>
+          member.role === "Mesero" &&
+          member.name.trim().toLocaleLowerCase() ===
+            staffSession.fullName.trim().toLocaleLowerCase(),
+      )
+    );
+  }, [staffSession, state.staff]);
+  const waiterName = currentStaff?.name ?? staffSession?.fullName ?? WAITER_NAME;
+  const waiterStatus = currentStaff?.status;
+  const waiterStatusLabels: Record<StaffStatus, string> = {
+    active: "En turno",
+    break: "En descanso",
+    off: "Fuera de turno",
+  };
+  const waiterStatusLabel = staffSession
+    ? waiterStatus
+      ? waiterStatusLabels[waiterStatus]
+      : "Estado sin vincular"
+    : waiterStatusLabels.active;
+  const waiterStatusTone = staffSession ? waiterStatus ?? "unlinked" : "active";
 
   const goHome = () => {
     setTableOpen(null);
@@ -225,8 +264,9 @@ export default function MeseroApp() {
         </div>
 
         <div className="waiter-topbar__right">
-          <span className="waiter-online">
-            <span className="live-dot" /> En turno
+          <span className={`waiter-online waiter-online--${waiterStatusTone}`} role="status" aria-live="polite">
+            <span className={`waiter-status-dot waiter-status-dot--${waiterStatusTone}`} />
+            {waiterStatusLabel}
           </span>
           <RoleSwitcher />
           <button
@@ -245,9 +285,9 @@ export default function MeseroApp() {
             <Bell size={17} />
           </button>
           <div className="waiter-user">
-            <Avatar name={WAITER_NAME} size="sm" tone="green" />
+            <Avatar name={waiterName} size="sm" tone="green" />
             <span>
-              <strong>Camila</strong>
+              <strong>{waiterName.split(" ")[0]}</strong>
               <small>Mesero</small>
             </span>
           </div>
@@ -276,12 +316,11 @@ export default function MeseroApp() {
             </span>
             <span>
               <small>Tu turno</small>
-              <strong>2:00 p.m. – 10:00 p.m.</strong>
+              <strong>{currentStaff?.shift ?? "Horario sin asignar"}</strong>
             </span>
-            <span className="waiter-shift__progress">
-              <span style={{ width: "62%" }} />
-            </span>
-            <small>62% completado</small>
+            <small className={`waiter-shift__status waiter-shift__status--${waiterStatusTone}`}>
+              {waiterStatusLabel}
+            </small>
           </div>
         </div>
 
@@ -461,14 +500,15 @@ export default function MeseroApp() {
             <div className="waiter-turn">
               <div className="waiter-turn__head">
                 <span className="eyebrow eyebrow--small">Tu turno</span>
-                <span className="waiter-online">
-                  <span className="live-dot" /> Activo
+                <span className={`waiter-online waiter-online--${waiterStatusTone}`} role="status" aria-live="polite">
+                  <span className={`waiter-status-dot waiter-status-dot--${waiterStatusTone}`} />
+                  {waiterStatusLabel}
                 </span>
               </div>
               <div className="waiter-turn__person">
-                <Avatar name={WAITER_NAME} tone="green" />
+                <Avatar name={waiterName} tone="green" />
                 <div>
-                  <strong>{WAITER_NAME}</strong>
+                  <strong>{waiterName}</strong>
                   <small>Mesero · Salón y terraza</small>
                 </div>
               </div>
@@ -488,11 +528,8 @@ export default function MeseroApp() {
               </div>
               <div className="waiter-turn__meter">
                 <div>
-                  <span>Turno 2:00 – 10:00 p.m.</span>
-                  <strong>62%</strong>
-                </div>
-                <div className="waiter-turn__bar">
-                  <span style={{ width: "62%" }} />
+                  <span>{currentStaff?.shift ?? "Horario sin asignar"}</span>
+                  <strong>{waiterStatusLabel}</strong>
                 </div>
               </div>
             </div>
@@ -612,7 +649,8 @@ export default function MeseroApp() {
 
       <footer className="waiter-footer">
         <span>
-          <span className="live-dot" /> Turno activo · {WAITER_NAME}
+          <span className={`waiter-status-dot waiter-status-dot--${waiterStatusTone}`} />
+          {waiterStatusLabel} · {waiterName}
         </span>
         <span>DomiTacos · Mesero v2.0</span>
         <span className="waiter-footer__hint">
@@ -637,6 +675,7 @@ export default function MeseroApp() {
           key={`${composer.tableNumber}-${composer.round ? "round" : "new"}`}
           tableNumber={composer.tableNumber}
           round={composer.round}
+          waiterName={waiterName}
           onClose={() => setComposer(null)}
         />
       )}
@@ -964,10 +1003,12 @@ function TableDrawer({
 function OrderComposer({
   tableNumber,
   round,
+  waiterName,
   onClose,
 }: {
   tableNumber: number;
   round: boolean;
+  waiterName: string;
   onClose: () => void;
 }) {
   const { state, placeTableOrder } = useApp();
@@ -1063,7 +1104,7 @@ function OrderComposer({
             Mesa {table.number} <em>· {table.zone}</em>
           </h2>
           <p>
-            {table.seats} puestos · {WAITER_NAME}
+            {table.seats} puestos · {waiterName}
           </p>
         </div>
         <button

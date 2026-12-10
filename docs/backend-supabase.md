@@ -11,6 +11,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261204000100_init.sql` | Tablas, enums, índices, triggers y vistas de reportes. |
 | `supabase/migrations/20261204000200_rls.sql` | Seguridad por fila (quién ve y edita qué) + permisos. |
 | `supabase/migrations/20261205000100_ordering_and_reviews.sql` | Propina, confirmación por WhatsApp, imágenes en ítems, reseñas, RPCs de pedidos/cobros y Realtime. |
+| `supabase/migrations/20261209000100_staff_status_realtime.sql` | Permisos admin para agregar/actualizar personal y Realtime del roster. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -75,6 +76,7 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261204000100_init.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261204000200_rls.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000100_ordering_and_reviews.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000100_staff_status_realtime.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
@@ -133,6 +135,10 @@ En modo `supabase`:
   pedidos.
 - El personal entra por la pantalla **Ingreso del personal** con correo y
   contraseña. La vista disponible depende de su rol.
+- Los cambios del roster (`staff`) se sincronizan por Realtime entre sesiones
+  autenticadas del equipo. Si el perfil está vinculado a su ficha de personal
+  (o coincide su nombre), el mesero ve su estado actualizado en su panel.
+  Cambiar el estado del roster no bloquea la cuenta de Auth.
 - Si el navegador no puede conectar, la app muestra un aviso y no inventa
   datos: nunca pisa la base con el estado de demostración.
 

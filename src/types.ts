@@ -130,6 +130,7 @@ export type StaffStatus = "active" | "break" | "off";
 
 export interface StaffMember {
   id: string;
+  profileId?: string;
   name: string;
   role: StaffRole;
   phone: string;
