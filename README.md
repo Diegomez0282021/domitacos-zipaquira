@@ -18,6 +18,18 @@ Cambia de rol y de tema desde el selector "Ver como" en la esquina superior dere
 El modo claro es el predeterminado; el modo oscuro se activa desde ese mismo panel.
 Para volver a los datos iniciales usa **Reiniciar datos demo**.
 
+## Confirmación por WhatsApp
+
+Cada pedido ofrece un paso de validación por WhatsApp con el resumen completo (código, cliente, productos, total y pago). Administración ve si el pedido está confirmado y puede solicitar la validación al cliente.
+
+Copia `.env.example` a `.env` y ajusta el número del restaurante:
+
+```env
+VITE_WHATSAPP_NUMBER=573105552214
+```
+
+El flujo actual usa `wa.me` (click-to-chat). Para enviar confirmaciones automáticas con WhatsApp Cloud API y validar por webhook, revisa [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
+
 ## Repositorio y demo online
 
 - Código: https://github.com/mbordaborda-ui/domitacos-zipaquira
