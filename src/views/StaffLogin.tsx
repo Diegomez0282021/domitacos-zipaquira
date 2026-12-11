@@ -5,10 +5,12 @@ import {
   EyeOff,
   Loader2,
   LockKeyhole,
+  LogOut,
   Mail,
   UserRound,
 } from "lucide-react";
-import { Brand } from "../components/UI";
+import { Brand, useToast } from "../components/UI";
+import { initials } from "../lib";
 import { useApp } from "../store";
 
 /**
@@ -25,7 +27,15 @@ export default function StaffLogin({
   overlay?: boolean;
   onClose?: () => void;
 }) {
-  const { authenticate, signUpCustomer, requestPasswordReset, setRole } = useApp();
+  const {
+    authenticate,
+    signUpCustomer,
+    requestPasswordReset,
+    signOutCustomer,
+    customerSession,
+    setRole,
+  } = useApp();
+  const { notify } = useToast();
   const [mode, setMode] = useState<"login" | "signup" | "recover">("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -138,24 +148,59 @@ export default function StaffLogin({
               <LockKeyhole size={16} />
             </span>
             <h2>
-              {confirmation
-                ? "Revisa tu correo"
-                : mode === "login"
-                  ? "Ingresa a tu cuenta"
-                  : title}
+              {customerSession
+                ? "Mi cuenta"
+                : confirmation
+                  ? "Revisa tu correo"
+                  : mode === "login"
+                    ? "Ingresa a tu cuenta"
+                    : title}
             </h2>
             <p>
-              {confirmation
-                ? "Si el correo es nuevo, recibirás un enlace para confirmar la cuenta."
-                : mode === "recover"
-                  ? "Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña."
-                  : mode === "signup"
-                    ? "Guarda tus pedidos y tus datos de entrega para la próxima."
-                    : "Correo y contraseña de tu cuenta."}
+              {customerSession
+                ? "Tus pedidos y tus datos quedan asociados a esta cuenta."
+                : confirmation
+                  ? "Si el correo es nuevo, recibirás un enlace para confirmar la cuenta."
+                  : mode === "recover"
+                    ? "Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña."
+                    : mode === "signup"
+                      ? "Guarda tus pedidos y tus datos de entrega para la próxima."
+                      : "Correo y contraseña de tu cuenta."}
             </p>
           </header>
 
-          {confirmation ? (
+          {customerSession ? (
+            <div className="staff-login__account">
+              <div className="account-auth__profile">
+                <span className="account-auth__avatar" aria-hidden="true">
+                  {initials(customerSession.fullName)}
+                </span>
+                <div>
+                  <strong>{customerSession.fullName}</strong>
+                  <small>{customerSession.email}</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn--primary staff-login__submit"
+                onClick={close}
+              >
+                Seguir comprando
+              </button>
+              <button
+                type="button"
+                className="staff-login__link"
+                onClick={async () => {
+                  await signOutCustomer();
+                  notify("Sesión cerrada", "info");
+                  close();
+                }}
+              >
+                <LogOut size={14} />
+                Cerrar sesión
+              </button>
+            </div>
+          ) : confirmation ? (
             <div className="staff-login__confirmation" role="status">
               <Mail size={22} />
               <p>

@@ -270,6 +270,18 @@
   color: var(--red);
 }
 
+.staff-login__account {
+  display: grid;
+  gap: 12px;
+}
+
+.staff-login__account .staff-login__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .staff-login__confirmation {
   display: grid;
   justify-items: center;
