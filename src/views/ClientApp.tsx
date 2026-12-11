@@ -1519,7 +1519,7 @@ function CheckoutFlow({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const { state, placeOrder } = useApp();
+  const { state, storeInfo, placeOrder } = useApp();
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
@@ -1604,9 +1604,20 @@ function CheckoutFlow({
     const next: Record<string, string> = {};
     if (details.name.trim().length < 3) next.name = "Cuéntanos a nombre de quién va el pedido.";
     if (details.phone.replace(/\D/g, "").length < 7)
-      next.phone = "Necesitamos un teléfono para avisarte.";
-    if (details.address.trim().length < 8) {
-      next.address = "Agrega una dirección completa para llegar sin problemas.";
+      next.phone = "El teléfono es obligatorio para llamarte si hay algún problema.";
+    const address = details.address.trim();
+    if (address.length < 8) {
+      next.address =
+        "Escribe la dirección completa: calle o carrera, número y barrio.";
+    } else if (!/\d/.test(address)) {
+      next.address = "Incluye el número de la dirección. Ej: Calle 4 # 6-12.";
+    } else if (
+      !/(calle|cll|carrera|cra|avenida|av\.?|diagonal|transversal|autopista|km|manzana|mz|barrio|vereda|centro)/i.test(
+        address,
+      )
+    ) {
+      next.address =
+        "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -1643,11 +1654,17 @@ function CheckoutFlow({
         ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
         : details.addressNotes;
 
+    const address = details.address.trim();
+    const addressWithCity = /zipaquir/i.test(address)
+      ? address
+      : `${address}, ${storeInfo.city}`;
+
     try {
       const created = await placeOrder(
         {
           ...details,
           serviceType: "delivery",
+          address: addressWithCity,
           tableNumber: undefined,
           tableZone: undefined,
           addressNotes: deliveryNote,
@@ -1781,7 +1798,9 @@ function CheckoutFlow({
                     {errors.name && <small>{errors.name}</small>}
                   </label>
                   <label className={`form-field ${errors.phone ? "has-error" : ""}`}>
-                    <span>Teléfono</span>
+                    <span>
+                      Teléfono <em>Obligatorio</em>
+                    </span>
                     <input
                       value={details.phone}
                       onChange={(event) =>
@@ -1790,8 +1809,15 @@ function CheckoutFlow({
                       placeholder="Ej. 312 456 7890"
                       inputMode="tel"
                       autoComplete="tel"
+                      required
                     />
-                    {errors.phone && <small>{errors.phone}</small>}
+                    {errors.phone ? (
+                      <small>{errors.phone}</small>
+                    ) : (
+                      <small className="field-hint">
+                        Lo usamos para llamarte si hay algún problema con la entrega.
+                      </small>
+                    )}
                   </label>
 
                   <label className={`form-field form-field--wide ${errors.address ? "has-error" : ""}`}>
@@ -1803,12 +1829,20 @@ function CheckoutFlow({
                         onChange={(event) =>
                           setDetails((prev) => ({ ...prev, address: event.target.value }))
                         }
-                        placeholder="Calle, número, apartamento"
+                        placeholder="Ej. Calle 4 # 6-12, Centro"
                         autoComplete="street-address"
                         list="direcciones-zipa"
+                        required
                       />
                     </div>
-                    {errors.address && <small>{errors.address}</small>}
+                    {errors.address ? (
+                      <small>{errors.address}</small>
+                    ) : (
+                      <small className="field-hint">
+                        Escribe calle o carrera, número y barrio. Así Maps y Waze
+                        llegarán a la dirección correcta.
+                      </small>
+                    )}
                   </label>
                   <datalist id="direcciones-zipa">
                     <option value="Calle 4 # 6-12, Centro" />
@@ -2067,7 +2101,7 @@ function CheckoutFlow({
             </div>
             <div className="checkout-summary__help">
               <Phone size={14} />
-              ¿Dudas? Escríbenos al 310 555 2214
+              ¿Dudas? Escríbenos al {storeInfo.phone}
             </div>
             </div>
           </aside>
@@ -2648,6 +2682,7 @@ function TrackingStatusCard({
 }
 
 function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: () => void }) {
+  const { storeInfo } = useApp();
   return (
     <footer className="client-footer">
       <div className="client-footer__inner">
@@ -2681,13 +2716,12 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         </div>
         <div className="client-footer__col">
           <span>Horario</span>
-          <p>Lunes a jueves<br />12:00 p.m. – 10:00 p.m.</p>
-          <p>Viernes a domingo<br />12:00 p.m. – 12:00 a.m.</p>
+          <p>Lunes a domingo<br />{storeInfo.hours}</p>
         </div>
         <div className="client-footer__col">
           <span>Encuéntranos</span>
-          <p>Calle 4 # 6-12, Centro<br />Zipaquirá, Cundinamarca</p>
-          <a href="tel:3105552214">310 555 2214</a>
+          <p>{storeInfo.address}<br />{storeInfo.city}</p>
+          <a href={`tel:${storeInfo.phone.replace(/\D/g, "")}`}>{storeInfo.phone}</a>
           <a href="mailto:hola@domitacos.co">hola@domitacos.co</a>
         </div>
       </div>

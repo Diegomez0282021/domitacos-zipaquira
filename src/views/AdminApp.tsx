@@ -77,7 +77,7 @@ import {
   toCsv,
   timeAgo,
 } from "../lib";
-import { STORE, TABLES } from "../data";
+import { TABLES } from "../data";
 
 const navItems: Array<{
   id: AdminView;
@@ -237,6 +237,8 @@ function todayLabel() {
 export default function AdminApp() {
   const {
     state,
+    storeInfo,
+    updateStoreInfo,
     staffSession,
     productById,
     toggleProductAvailability,
@@ -266,6 +268,7 @@ export default function AdminApp() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
@@ -399,7 +402,7 @@ export default function AdminApp() {
     overview: {
       eyebrow: `${todayLabel()} · Zipaquirá`,
       title: `${greeting()}, ${adminName.split(" ")[0]}`,
-      subtitle: `Esto es lo que está pasando hoy en ${STORE.name}.`,
+      subtitle: `Esto es lo que está pasando hoy en ${storeInfo.name}.`,
     },
     orders: {
       eyebrow: "Operación en vivo",
@@ -481,7 +484,7 @@ export default function AdminApp() {
           <div className="sidebar-status__head">
             <span className="live-dot" />
             <strong>Local abierto</strong>
-            <span>12:00 – 22:00</span>
+            <span>{storeInfo.hours}</span>
           </div>
           <div className="sidebar-status__meter">
             <span style={{ width: `${kitchenLoad}%` }} />
@@ -674,7 +677,7 @@ export default function AdminApp() {
           </span>
           <div>
             <span className="eyebrow eyebrow--small">Sucursal activa</span>
-            <h2>{STORE.name}</h2>
+            <h2>{storeInfo.name}</h2>
           </div>
         </div>
         <div className="store-modal__rows">
@@ -682,22 +685,22 @@ export default function AdminApp() {
             <MapPin size={16} />
             <span>
               <small>Dirección</small>
-              <strong>{STORE.address}</strong>
-              <em>{STORE.city}</em>
+              <strong>{storeInfo.address}</strong>
+              <em>{storeInfo.city}</em>
             </span>
           </div>
           <div>
             <Phone size={16} />
             <span>
               <small>Teléfono</small>
-              <strong>{STORE.phone}</strong>
+              <strong>{storeInfo.phone}</strong>
             </span>
           </div>
           <div>
             <Clock3 size={16} />
             <span>
               <small>Horario</small>
-              <strong>Lunes a domingo · {STORE.hours}</strong>
+              <strong>Lunes a domingo · {storeInfo.hours}</strong>
             </span>
           </div>
           <div>
@@ -712,10 +715,21 @@ export default function AdminApp() {
           <button type="button" className="btn btn--ghost" onClick={() => setStoreOpen(false)}>
             Cerrar
           </button>
+          <button
+            type="button"
+            className="btn btn--outline"
+            onClick={() => {
+              setStoreOpen(false);
+              setSettingsOpen(true);
+            }}
+          >
+            <Pencil size={15} />
+            Editar datos
+          </button>
           <a
             className="btn btn--primary"
             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${STORE.address}, ${STORE.city}`,
+              `${storeInfo.address}, ${storeInfo.city}`,
             )}`}
             target="_blank"
             rel="noreferrer"
@@ -725,6 +739,21 @@ export default function AdminApp() {
           </a>
         </div>
       </Modal>
+
+      <StoreSettingsModal
+        open={settingsOpen}
+        info={storeInfo}
+        onClose={() => setSettingsOpen(false)}
+        onSave={async (info) => {
+          try {
+            await updateStoreInfo(info);
+            notify("Datos del local actualizados");
+            setSettingsOpen(false);
+          } catch {
+            notify("No se pudieron guardar los datos del local", "error");
+          }
+        }}
+      />
 
       <StaffModal
         open={teamModalOpen}
@@ -1053,6 +1082,127 @@ function InfoIcon() {
       <path d="M12 10.6v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
     </svg>
+  );
+}
+
+function StoreSettingsModal({
+  open,
+  info,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  info: { name: string; address: string; city: string; phone: string; hours: string };
+  onClose: () => void;
+  onSave: (info: {
+    name: string;
+    address: string;
+    city: string;
+    phone: string;
+    hours: string;
+  }) => Promise<void>;
+}) {
+  const [name, setName] = useState(info.name);
+  const [address, setAddress] = useState(info.address);
+  const [phone, setPhone] = useState(info.phone);
+  const [hours, setHours] = useState(info.hours);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(info.name);
+    setAddress(info.address);
+    setPhone(info.phone);
+    setHours(info.hours);
+  }, [open, info]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim().length < 2 || address.trim().length < 5 || hours.trim().length < 3) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        address: address.trim(),
+        city: info.city,
+        phone: phone.trim(),
+        hours: hours.trim(),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="staff-modal" label="Editar datos del local">
+      <form onSubmit={submit}>
+        <div className="staff-modal__head">
+          <span className="confirm-modal__icon">
+            <Store size={22} />
+          </span>
+          <h2>Datos del local</h2>
+          <p>
+            Nombre, dirección y horario que se muestran en la app y en los
+            comprobantes.
+          </p>
+        </div>
+        <label className="form-field">
+          <span>Nombre del local</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="DomiTacos Zipaquirá"
+            required
+            minLength={2}
+          />
+        </label>
+        <label className="form-field">
+          <span>Dirección</span>
+          <input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="Calle 4 # 6-12, Centro"
+            required
+            minLength={5}
+          />
+        </label>
+        <div className="form-row">
+          <label className="form-field">
+            <span>Teléfono</span>
+            <input
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="310 555 2214"
+              inputMode="tel"
+            />
+          </label>
+          <label className="form-field">
+            <span>Horario de atención</span>
+            <input
+              value={hours}
+              onChange={(event) => setHours(event.target.value)}
+              placeholder="12:00 p.m. – 10:00 p.m."
+              required
+              minLength={3}
+            />
+          </label>
+        </div>
+        <div className="staff-modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={saving || name.trim().length < 2 || address.trim().length < 5}
+          >
+            {saving ? "Guardando…" : "Guardar cambios"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -2250,6 +2400,7 @@ function OrderDetailDrawer({
   onWhatsAppConfirm: (orderId: string) => void;
   onTrack: (order: Order) => void;
 }) {
+  const { storeInfo } = useApp();
   const [method, setMethod] = useState<PaymentMethod>("cash");
 
   useEffect(() => {
@@ -2490,7 +2641,7 @@ function OrderDetailDrawer({
           onClick={() => {
             // Carga diferida: el generador de PDF no pesa en la carga inicial.
             void import("../lib/pdf").then(({ downloadOrderPdf }) => {
-              downloadOrderPdf(order);
+              downloadOrderPdf(order, storeInfo);
             });
           }}
           title="Genera el PDF. La impresión se hace después desde el archivo."

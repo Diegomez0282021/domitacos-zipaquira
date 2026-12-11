@@ -35,10 +35,13 @@ import {
 const COURIER = "Diego Ramírez";
 
 export default function DeliveryApp() {
-  const { state, staffSession, updateOrderStatus } = useApp();
+  const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
   const { notify } = useToast();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [routeOrder, setRouteOrder] = useState<Order | null>(null);
+  const [routeRequest, setRouteRequest] = useState<{
+    order: Order;
+    updateStatus: boolean;
+  } | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
 
   const courier = useMemo(() => {
@@ -125,17 +128,22 @@ export default function DeliveryApp() {
     notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
   };
   const startRoute = (order: Order) => {
-    setRouteOrder(order);
+    setRouteRequest({ order, updateStatus: true });
+  };
+  const viewRoute = (order: Order) => {
+    setRouteRequest({ order, updateStatus: false });
   };
   const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
-    void updateOrderStatus(order.id, "on_the_way", courierName);
-    notify(
-      `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
-        provider === "maps" ? "Google Maps" : "Waze"
-      }.`,
-    );
-    setRouteOrder(null);
-    setSelectedOrder(null);
+    if (routeRequest?.updateStatus) {
+      void updateOrderStatus(order.id, "on_the_way", courierName);
+      notify(
+        `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
+          provider === "maps" ? "Google Maps" : "Waze"
+        }.`,
+      );
+      setSelectedOrder(null);
+    }
+    setRouteRequest(null);
   };
   const deliver = (order: Order) => {
     void updateOrderStatus(order.id, "delivered", courierName);
@@ -302,6 +310,7 @@ export default function DeliveryApp() {
                       key={order.id}
                       order={order}
                       onStart={() => startRoute(order)}
+                      onViewRoute={() => viewRoute(order)}
                       onDeliver={() => deliver(order)}
                       onOpen={() => setSelectedOrder(order)}
                     />
@@ -416,6 +425,7 @@ export default function DeliveryApp() {
       <DeliveryOrderModal
         order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
+        onViewRoute={(order) => viewRoute(order)}
         onStart={(order) => {
           startRoute(order);
           setSelectedOrder(null);
@@ -428,8 +438,10 @@ export default function DeliveryApp() {
       />
 
       <RouteChoiceModal
-        order={routeOrder}
-        onClose={() => setRouteOrder(null)}
+        order={routeRequest?.order ?? null}
+        city={storeInfo.city}
+        startRoute={routeRequest?.updateStatus ?? false}
+        onClose={() => setRouteRequest(null)}
         onChoose={chooseRouteApp}
       />
     </div>
@@ -513,11 +525,13 @@ function ReadyOrderCard({
 function ActiveOrderCard({
   order,
   onStart,
+  onViewRoute,
   onDeliver,
   onOpen,
 }: {
   order: Order;
   onStart: () => void;
+  onViewRoute: () => void;
   onDeliver: () => void;
   onOpen: () => void;
 }) {
@@ -544,6 +558,15 @@ function ActiveOrderCard({
             <strong>{order.address}</strong>
             <span>{order.addressNotes || "Sin indicaciones adicionales"}</span>
           </div>
+          <button
+            type="button"
+            className="icon-button icon-button--soft"
+            onClick={onViewRoute}
+            aria-label="Ver dirección en mapas"
+            title="Ver dirección en Google Maps o Waze"
+          >
+            <MapPin size={15} />
+          </button>
         </div>
 
         <div className="delivery-active-customer">
@@ -593,15 +616,22 @@ function ActiveOrderCard({
 
 function RouteChoiceModal({
   order,
+  city,
+  startRoute,
   onClose,
   onChoose,
 }: {
   order: Order | null;
+  city: string;
+  startRoute: boolean;
   onClose: () => void;
   onChoose: (order: Order, provider: "maps" | "waze") => void;
 }) {
   if (!order) return null;
-  const address = order.address || `${order.customerName}, Zipaquirá`;
+  const base = order.address || order.customerName;
+  const address = new RegExp(city.split(",")[0], "i").test(base)
+    ? base
+    : `${base}, ${city}`;
   const encoded = encodeURIComponent(address);
   return (
     <Modal
@@ -616,8 +646,14 @@ function RouteChoiceModal({
             <Navigation size={20} />
           </span>
           <div>
-            <span className="eyebrow eyebrow--small">Iniciar ruta</span>
-            <h2>¿Con qué app vas a navegar?</h2>
+            <span className="eyebrow eyebrow--small">
+              {startRoute ? "Iniciar ruta" : "Ver dirección"}
+            </span>
+            <h2>
+              {startRoute
+                ? "¿Con qué app vas a navegar?"
+                : "¿Dónde quieres ver la dirección?"}
+            </h2>
             <p>{address}</p>
           </div>
         </div>
@@ -668,12 +704,14 @@ function RouteChoiceModal({
 function DeliveryOrderModal({
   order,
   onClose,
+  onViewRoute,
   onStart,
   onDeliver,
   onAccept,
 }: {
   order: Order | null;
   onClose: () => void;
+  onViewRoute: (order: Order) => void;
   onStart: (order: Order) => void;
   onDeliver: (order: Order) => void;
   onAccept: (order: Order) => void;
@@ -726,8 +764,14 @@ function DeliveryOrderModal({
           </div>
         </div>
         <div className="delivery-detail__meta">
-          <span><Navigation size={13} /> 2.4 km · 12 min</span>
           <span><CreditCard size={13} /> {order.paidAt ? "Pagado" : `Cobrar con ${PAYMENT_LABELS[order.paymentMethod]}`}</span>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={() => onViewRoute(order)}
+          >
+            <MapPin size={14} /> Ver en mapa
+          </button>
         </div>
         {order.paymentNotes && (
           <div className="delivery-detail__note">

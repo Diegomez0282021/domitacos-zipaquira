@@ -12,6 +12,7 @@ import {
   createInitialState,
   DELIVERY_FEE,
   seedReviews,
+  STORE,
   tableZone,
 } from "./data";
 import type {
@@ -25,6 +26,7 @@ import type {
   Role,
   ServiceType,
   StaffMember,
+  StoreInfo,
   TableOrderInput,
   Theme,
 } from "./types";
@@ -34,6 +36,7 @@ import {
   confirmWhatsappRemote,
   deleteProductRemote,
   ensureClientSession,
+  fetchBusinessSettings,
   fetchOrders,
   fetchProducts,
   fetchReviews,
@@ -57,6 +60,7 @@ import {
   signInUnifiedRemote,
   signOutStaff,
   signUpCustomerRemote,
+  updateBusinessSettingsRemote,
   updateOrderStatusRemote,
   updatePasswordRemote,
   upsertProductRemote,
@@ -66,7 +70,27 @@ import {
 
 const STORAGE_KEY = "domitacos-demo-v2";
 const UI_STORAGE_KEY = "domitacos-ui-v1";
+const STORE_INFO_KEY = "domitacos-store-v1";
 const DB_ERROR_EVENT = "domitacos:db-error";
+
+function loadStoreInfo(): StoreInfo {
+  try {
+    const saved = window.localStorage.getItem(STORE_INFO_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<StoreInfo>;
+      return {
+        name: parsed.name?.trim() || STORE.name,
+        address: parsed.address?.trim() || STORE.address,
+        city: parsed.city?.trim() || STORE.city,
+        phone: parsed.phone?.trim() || STORE.phone,
+        hours: parsed.hours?.trim() || STORE.hours,
+      };
+    }
+  } catch {
+    // Si falla la lectura, se usa la configuración por defecto.
+  }
+  return { ...STORE };
+}
 
 interface SignInResult {
   ok: boolean;
@@ -81,6 +105,8 @@ interface AppContextValue {
   state: AppState;
   /** false mientras se cargan los datos de Supabase. */
   ready: boolean;
+  storeInfo: StoreInfo;
+  updateStoreInfo: (info: StoreInfo) => Promise<void>;
   staffSession: StaffSession | null;
   customerSession: CustomerSession | null;
   authBusy: boolean;
@@ -280,6 +306,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(
     null,
   );
+  const [storeInfo, setStoreInfo] = useState<StoreInfo>(loadStoreInfo);
   const [authOpen, setAuthOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const hydrated = useRef(false);
@@ -385,6 +412,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
               reportDbError(error);
             }
           }
+        }
+
+        const settings = await fetchBusinessSettings().catch(() => null);
+        if (settings) {
+          setStoreInfo((prev) => ({
+            ...prev,
+            name: settings.name || prev.name,
+            address: settings.address || prev.address,
+            phone: settings.phone || prev.phone,
+            hours: settings.hours || prev.hours,
+          }));
         }
 
         const [products, reviews, orders, staff] = await Promise.all([
@@ -538,6 +576,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const updateStoreInfo = useCallback(async (info: StoreInfo) => {
+    if (dataMode === "supabase") {
+      await updateBusinessSettingsRemote({
+        name: info.name,
+        address: info.address,
+        phone: info.phone,
+        hours: info.hours,
+      });
+    } else {
+      try {
+        window.localStorage.setItem(STORE_INFO_KEY, JSON.stringify(info));
+      } catch {
+        // La preferencia es una comodidad; no bloquea el cambio en pantalla.
+      }
+    }
+    setStoreInfo(info);
+  }, []);
 
   const openAuth = useCallback(() => {
     if (dataMode === "supabase") setAuthOpen(true);
@@ -1387,6 +1443,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       ready,
+      storeInfo,
+      updateStoreInfo,
       staffSession,
       customerSession,
       authBusy,
@@ -1432,6 +1490,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       state,
       ready,
+      storeInfo,
+      updateStoreInfo,
       staffSession,
       customerSession,
       authBusy,

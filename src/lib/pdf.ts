@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { STORE } from "../data";
+import type { StoreInfo } from "../types";
 import {
   money,
   orderEta,
@@ -59,19 +60,23 @@ function createDoc(documentTitle: string): jsPDF {
   return doc;
 }
 
-function drawHeader(doc: jsPDF, documentLabel: string): number {
+function drawHeader(
+  doc: jsPDF,
+  documentLabel: string,
+  store: StoreInfo,
+): number {
   doc.setFillColor(...COLORS.brand);
   doc.rect(0, 0, PAGE_WIDTH, 29, "F");
 
   doc.setTextColor(...COLORS.white);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text("DOMITACOS", MARGIN, 13);
+  doc.text(store.name.toUpperCase(), MARGIN, 13);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.text(`${STORE.address} · ${STORE.phone}`, MARGIN, 19);
-  doc.text(STORE.city, MARGIN, 23.5);
+  doc.text(`${store.address} · ${store.phone}`, MARGIN, 19);
+  doc.text(store.city, MARGIN, 23.5);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
@@ -132,7 +137,12 @@ function drawSectionTitle(doc: jsPDF, title: string, y: number): number {
   return y + 10;
 }
 
-function drawItemsTable(doc: jsPDF, order: Order, startY: number): number {
+function drawItemsTable(
+  doc: jsPDF,
+  order: Order,
+  startY: number,
+  store: StoreInfo,
+): number {
   let y = startY;
   const xQty = MARGIN + 2;
   const xName = MARGIN + 11;
@@ -164,7 +174,7 @@ function drawItemsTable(doc: jsPDF, order: Order, startY: number): number {
 
     if (y + rowHeight > PAGE_HEIGHT - 30) {
       doc.addPage();
-      y = drawHeader(doc, "Comprobante de pedido");
+      y = drawHeader(doc, "Comprobante de pedido", store);
     }
 
     doc.setTextColor(...COLORS.ink);
@@ -218,9 +228,9 @@ function drawTotals(doc: jsPDF, order: Order, startY: number): number {
   return y;
 }
 
-export function downloadOrderPdf(order: Order): void {
+export function downloadOrderPdf(order: Order, store: StoreInfo = STORE): void {
   const doc = createDoc(`Pedido ${order.code}`);
-  let y = drawHeader(doc, "Comprobante de pedido");
+  let y = drawHeader(doc, "Comprobante de pedido", store);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(19);
@@ -298,7 +308,7 @@ export function downloadOrderPdf(order: Order): void {
   }
 
   y = drawSectionTitle(doc, "Productos", y + 2);
-  y = drawItemsTable(doc, order, y);
+  y = drawItemsTable(doc, order, y, store);
   y = drawTotals(doc, order, y + 2);
 
   y += 2;
@@ -320,7 +330,12 @@ export function downloadOrderPdf(order: Order): void {
   doc.save(`domitacos-pedido-${sanitizeFilename(order.code)}.pdf`);
 }
 
-function drawKitchenOrder(doc: jsPDF, order: Order, startY: number): number {
+function drawKitchenOrder(
+  doc: jsPDF,
+  order: Order,
+  startY: number,
+  store: StoreInfo,
+): number {
   let y = startY;
 
   doc.setFillColor(...COLORS.soft);
@@ -350,7 +365,7 @@ function drawKitchenOrder(doc: jsPDF, order: Order, startY: number): number {
 
     if (y + height > PAGE_HEIGHT - 30) {
       doc.addPage();
-      y = drawHeader(doc, "Comanda de cocina");
+      y = drawHeader(doc, "Comanda de cocina", store);
     }
 
     doc.setFont("helvetica", "bold");
@@ -395,10 +410,13 @@ function formatTime(timestamp: number): string {
   });
 }
 
-export function downloadKitchenOrderPdf(order: Order): void {
+export function downloadKitchenOrderPdf(
+  order: Order,
+  store: StoreInfo = STORE,
+): void {
   const doc = createDoc(`Comanda ${order.code}`);
-  const y = drawHeader(doc, "Comanda de cocina");
-  drawKitchenOrder(doc, order, y);
+  const y = drawHeader(doc, "Comanda de cocina", store);
+  drawKitchenOrder(doc, order, y, store);
   drawFooter(
     doc,
     `Comanda ${order.code} · Generada por DomiTacos · Lista para imprimir cuando la necesites.`,
@@ -406,9 +424,12 @@ export function downloadKitchenOrderPdf(order: Order): void {
   doc.save(`domitacos-comanda-${sanitizeFilename(order.code)}.pdf`);
 }
 
-export function downloadKitchenTurnPdf(orders: Order[]): void {
+export function downloadKitchenTurnPdf(
+  orders: Order[],
+  store: StoreInfo = STORE,
+): void {
   const doc = createDoc("Turno de cocina");
-  let y = drawHeader(doc, "Turno de cocina");
+  let y = drawHeader(doc, "Turno de cocina", store);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(17);
@@ -433,9 +454,9 @@ export function downloadKitchenTurnPdf(orders: Order[]): void {
     for (const order of orders) {
       if (y > PAGE_HEIGHT - 60) {
         doc.addPage();
-        y = drawHeader(doc, "Turno de cocina");
+        y = drawHeader(doc, "Turno de cocina", store);
       }
-      y = drawKitchenOrder(doc, order, y);
+      y = drawKitchenOrder(doc, order, y, store);
     }
   }
 

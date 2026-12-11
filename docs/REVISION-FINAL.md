@@ -69,7 +69,46 @@ Entregado/Servido**.
   productos se calculan desde Supabase/local.
 - No se cuentan pedidos sin pago como ingreso.
 
-## 4. Verificación
+## 4. Dirección y datos del local
+
+### Domiciliario puede reabrir la dirección
+
+- Se mantiene un botón **“Ver dirección”** en la tarjeta activa y en el detalle.
+- Abre el selector **Google Maps / Waze** sin cambiar el estado del pedido.
+- **Iniciar ruta** sigue siendo la acción que cambia el pedido a `on_the_way`.
+- Los enlaces agregan la ciudad del local para evitar que Maps/Waze busquen en
+  otra ciudad.
+
+### Datos del local editables
+
+En Administración, el selector de sucursal abre la información del local y el
+botón **Editar datos** permite cambiar:
+
+- Nombre.
+- Dirección.
+- Teléfono.
+- Horario de atención.
+
+Los cambios se guardan en `business_settings` cuando Supabase está conectado y
+en `localStorage` en modo demo. Se reflejan en:
+
+- Panel de administración.
+- Pie de página del cliente.
+- Teléfono de ayuda del checkout.
+- Encabezado de los PDFs de pedidos y comandas.
+
+### Dirección del cliente
+
+El checkout ahora:
+
+- Marca el teléfono como **obligatorio**.
+- Explica que se usará para llamar si hay algún problema.
+- Pide escribir calle o carrera, número y barrio.
+- Rechaza direcciones sin número o sin vía/barrio.
+- Agrega automáticamente la ciudad del local al guardar la dirección, para que
+  Maps/Waze no busquen en otra ciudad.
+
+## 5. Verificación
 
 - `npm run build` ✅
 - Probado con cuentas reales de mesero, domiciliario, cocina y superadmin.

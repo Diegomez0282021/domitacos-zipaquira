@@ -93,6 +93,41 @@ export async function fetchTables(force = false): Promise<Map<number, TableZone>
   return zones;
 }
 
+export async function fetchBusinessSettings(): Promise<{
+  name: string;
+  address: string;
+  phone: string;
+  hours: string;
+} | null> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("business_settings")
+    .select("name,address,phone,hours")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) fail(error);
+  return data as {
+    name: string;
+    address: string;
+    phone: string;
+    hours: string;
+  } | null;
+}
+
+export async function updateBusinessSettingsRemote(input: {
+  name: string;
+  address: string;
+  phone: string;
+  hours: string;
+}): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("business_settings")
+    .update(input)
+    .eq("id", 1);
+  if (error) fail(error);
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   const supabase = requireSupabase();
   const { data, error } = await supabase

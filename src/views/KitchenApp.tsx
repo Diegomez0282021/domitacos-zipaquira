@@ -30,7 +30,7 @@ const columns: Array<{
 ];
 
 export default function KitchenApp() {
-  const { state, staffSession, updateOrderStatus } = useApp();
+  const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
   const { notify } = useToast();
   const [now, setNow] = useState(Date.now());
   const [mobileColumn, setMobileColumn] = useState<KitchenColumn>("pending");
@@ -153,7 +153,7 @@ export default function KitchenApp() {
                   (a, b) => a.createdAt - b.createdAt,
                 );
                 void import("../lib/pdf").then(({ downloadKitchenTurnPdf }) => {
-                  downloadKitchenTurnPdf(sorted);
+                  downloadKitchenTurnPdf(sorted, storeInfo);
                   notify("PDF del turno generado. Imprímelo cuando quieras.", "info");
                 });
               }}
@@ -222,7 +222,7 @@ export default function KitchenApp() {
                       onBack={() => moveBack(order)}
                       onPrint={() => {
                         void import("../lib/pdf").then(({ downloadKitchenOrderPdf }) => {
-                          downloadKitchenOrderPdf(order);
+                          downloadKitchenOrderPdf(order, storeInfo);
                           notify(
                             `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
                             "info",
