@@ -2353,9 +2353,19 @@ function OrderDetailDrawer({
       </div>
 
       <div className="order-drawer__actions">
-        <button type="button" className="btn btn--outline" onClick={() => window.print()}>
+        <button
+          type="button"
+          className="btn btn--outline"
+          onClick={() => {
+            // Carga diferida: el generador de PDF no pesa en la carga inicial.
+            void import("../lib/pdf").then(({ downloadOrderPdf }) => {
+              downloadOrderPdf(order);
+            });
+          }}
+          title="Genera el PDF. La impresión se hace después desde el archivo."
+        >
           <Printer size={15} />
-          Imprimir
+          Generar PDF
         </button>
         <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
           <ExternalLink size={15} />

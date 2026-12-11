@@ -4347,6 +4347,10 @@ body {
   color: #fff;
 }
 
+[data-theme="dark"] .delivery-window__options button.is-active {
+  color: #152a40;
+}
+
 .delivery-window__time {
   display: inline-flex;
   align-items: center;

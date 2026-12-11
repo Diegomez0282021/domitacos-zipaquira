@@ -47,7 +47,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  client: "Mesa, domicilio y seguimiento",
+  client: "Domicilios y seguimiento",
   admin: "Ventas, menú y operación",
   kitchen: "Cocina y preparación",
   mesero: "Toma comandas y sirve mesas",

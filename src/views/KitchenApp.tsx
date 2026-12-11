@@ -124,9 +124,21 @@ export default function KitchenApp() {
             <p>Comandas en orden de llegada. Marca cada una al terminar.</p>
           </div>
           <div className="kitchen-head__actions">
-            <button type="button" className="kitchen-tool" onClick={() => notify("Turno de cocina enviado a impresión", "info")}>
+            <button
+              type="button"
+              className="kitchen-tool"
+              onClick={() => {
+                const sorted = [...kitchenOrders].sort(
+                  (a, b) => a.createdAt - b.createdAt,
+                );
+                void import("../lib/pdf").then(({ downloadKitchenTurnPdf }) => {
+                  downloadKitchenTurnPdf(sorted);
+                  notify("PDF del turno generado. Imprímelo cuando quieras.", "info");
+                });
+              }}
+            >
               <Printer size={16} />
-              Imprimir turno
+              Generar PDF del turno
             </button>
           </div>
         </div>
@@ -187,7 +199,15 @@ export default function KitchenApp() {
                       now={now}
                       onAdvance={() => advance(order)}
                       onBack={() => moveBack(order)}
-                      onPrint={() => notify(`Comanda ${order.code} enviada a impresión`, "info")}
+                      onPrint={() => {
+                        void import("../lib/pdf").then(({ downloadKitchenOrderPdf }) => {
+                          downloadKitchenOrderPdf(order);
+                          notify(
+                            `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
+                            "info",
+                          );
+                        });
+                      }}
                     />
                   ))}
               </div>
@@ -300,8 +320,8 @@ function KitchenCard({
           <button
             type="button"
             onClick={onPrint}
-            aria-label={`Imprimir ${order.code}`}
-            title="Imprimir comanda"
+            aria-label={`Generar PDF de ${order.code}`}
+            title="Generar PDF de la comanda"
           >
             <Printer size={14} />
           </button>
