@@ -43,6 +43,9 @@ export const seedReviews: Review[] = [
   },
 ];
 
+export const SUPPORT_EMAIL =
+  import.meta.env.VITE_SUPPORT_EMAIL?.trim() || "soporte@domitacos.co";
+
 export const STORE = {
   name: "DomiTacos Zipaquirá",
   address: "Calle 4 # 6-12, Centro",

@@ -11,7 +11,11 @@ import {
 } from "lucide-react";
 import { Brand, useToast } from "../components/UI";
 import { initials } from "../lib";
+import { SUPPORT_EMAIL } from "../data";
 import { useApp } from "../store";
+
+const isRateLimitError = (message?: string) =>
+  /rate limit|límite de .*correos|too many/i.test(message ?? "");
 
 /**
  * Pantalla única de acceso para clientes y equipo.
@@ -45,6 +49,7 @@ export default function StaffLogin({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
@@ -64,6 +69,7 @@ export default function StaffLogin({
     setError("");
     setNotice("");
     setConfirmation(false);
+    setRateLimited(false);
   };
 
   const handleLogin = async (event: FormEvent) => {
@@ -74,6 +80,10 @@ export default function StaffLogin({
       const result = await authenticate(email, password);
       if (!result.ok) {
         setError(result.error ?? "No pudimos iniciar sesión.");
+        if (isRateLimitError(result.error)) {
+          setRateLimited(true);
+          setCooldown(120);
+        }
       }
     } finally {
       setBusy(false);
@@ -88,6 +98,10 @@ export default function StaffLogin({
       const result = await signUpCustomer(fullName, email, password);
       if (!result.ok) {
         setError(result.error ?? "No pudimos crear la cuenta.");
+        if (isRateLimitError(result.error)) {
+          setRateLimited(true);
+          setCooldown(120);
+        }
         return;
       }
       if (result.needsConfirmation) {
@@ -105,13 +119,15 @@ export default function StaffLogin({
     if (busy || cooldown > 0) return;
     setError("");
     setNotice("");
+    setRateLimited(false);
     setBusy(true);
     try {
       const result = await requestPasswordReset(email);
       if (!result.ok) {
         setError(result.error ?? "No pudimos enviar el correo.");
-        if (/límite de correos|rate limit/i.test(result.error ?? "")) {
-          setCooldown(60);
+        if (isRateLimitError(result.error)) {
+          setRateLimited(true);
+          setCooldown(120);
         }
         return;
       }
@@ -352,23 +368,35 @@ export default function StaffLogin({
                     {notice}
                   </p>
                 )}
+                {rateLimited && (
+                  <div className="staff-login__support" role="alert">
+                    <strong>No pudimos enviar más correos por ahora.</strong>
+                    <p>
+                      Espera unos minutos y vuelve a intentarlo. Si el problema
+                      continúa, contacta a soporte.
+                    </p>
+                    <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                  </div>
+                )}
 
                 <button
                   type="submit"
                   className="btn btn--primary staff-login__submit"
-                  disabled={busy || (mode === "recover" && cooldown > 0)}
+                  disabled={busy || cooldown > 0}
                 >
                   {busy ? (
                     <>
                       <Loader2 size={16} className="staff-login__spin" />
                       Procesando…
                     </>
-                  ) : mode === "recover" ? (
-                    cooldown > 0 ? (
+                  ) : cooldown > 0 ? (
+                    mode === "recover" ? (
                       `Reenviar en ${cooldown}s`
                     ) : (
-                      "Enviar enlace"
+                      `Reintentar en ${cooldown}s`
                     )
+                  ) : mode === "recover" ? (
+                    "Enviar enlace"
                   ) : mode === "signup" ? (
                     "Crear mi cuenta"
                   ) : (

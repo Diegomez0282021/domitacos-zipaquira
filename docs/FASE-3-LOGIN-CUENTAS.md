@@ -96,11 +96,12 @@ varias recuperaciones o confirmaciones seguidas aparece:
 
 > Email rate limit exceeded
 
-La app ahora muestra un mensaje claro y bloquea el botón 60 segundos para no
-empeorar el límite. Para producción se debe configurar un **SMTP propio** en
-**Supabase → Authentication → SMTP Settings** (Resend, Brevo, SendGrid, Amazon
-SES, etc.). Ese ajuste elimina el límite de cortesía y permite que los enlaces
-de recuperación lleguen de forma confiable.
+La app ahora muestra un mensaje claro, bloquea el botón 120 segundos y ofrece
+un correo de soporte configurable con `VITE_SUPPORT_EMAIL`. Para producción se
+debe configurar un **SMTP propio** en **Supabase → Authentication → SMTP
+Settings** (Resend, Brevo, SendGrid, Amazon SES, etc.). Ese ajuste elimina el
+límite de cortesía y permite que los enlaces de recuperación lleguen de forma
+confiable.
 
 EmailJS no sirve como SMTP de Supabase Auth; es un servicio de envío por API.
 Por eso la recuperación de contraseña debe seguir usando el SMTP de Supabase.

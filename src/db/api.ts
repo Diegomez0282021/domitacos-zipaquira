@@ -217,7 +217,7 @@ function authMessage(message: string): string {
       message,
     )
   ) {
-    return "Se alcanzó el límite de correos de Supabase. Espera unos minutos antes de volver a intentarlo. Para evitarlo, configura un SMTP propio en Supabase.";
+    return "Se alcanzó el límite de envío de correos. Espera unos minutos y vuelve a intentarlo. Si el problema continúa, contacta a soporte.";
   }
   const exact = AUTH_ERRORS[message];
   if (exact) return exact;
