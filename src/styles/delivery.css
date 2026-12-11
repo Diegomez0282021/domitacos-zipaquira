@@ -762,6 +762,113 @@
   white-space: nowrap;
 }
 
+/* ===== Elección de app de navegación ===== */
+.route-choice-modal {
+  max-width: 440px;
+  padding: 26px;
+}
+
+.route-choice__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.route-choice__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: var(--navy-soft);
+  color: var(--navy);
+}
+
+.route-choice__head h2 {
+  margin: 4px 0;
+  font-family: var(--font-display);
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+
+.route-choice__head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.route-choice__apps {
+  display: grid;
+  gap: 8px;
+}
+
+.route-choice__app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.route-choice__app:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.route-choice__app > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.route-choice__app strong {
+  font-size: 13px;
+}
+
+.route-choice__app small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.route-choice__app > svg {
+  color: var(--muted);
+}
+
+.route-choice__app-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
+.route-choice__app-icon--maps {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.route-choice__app-icon--waze {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.route-choice__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
 /* Side */
 .delivery-map-card {
   overflow: hidden;

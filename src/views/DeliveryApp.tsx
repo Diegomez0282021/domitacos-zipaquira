@@ -38,6 +38,7 @@ export default function DeliveryApp() {
   const { state, updateOrderStatus } = useApp();
   const { notify } = useToast();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [routeOrder, setRouteOrder] = useState<Order | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
 
   const goHome = () => {
@@ -71,8 +72,17 @@ export default function DeliveryApp() {
     notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
   };
   const startRoute = (order: Order) => {
+    setRouteOrder(order);
+  };
+  const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
     void updateOrderStatus(order.id, "on_the_way", COURIER);
-    notify(`Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}`);
+    notify(
+      `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
+        provider === "maps" ? "Google Maps" : "Waze"
+      }.`,
+    );
+    setRouteOrder(null);
+    setSelectedOrder(null);
   };
   const deliver = (order: Order) => {
     void updateOrderStatus(order.id, "delivered", COURIER);
@@ -287,10 +297,6 @@ export default function DeliveryApp() {
           </div>
 
           <aside className="delivery-side">
-            <DeliveryMap orders={[...activeOrders, ...readyOrders]} onOpen={() => {
-              if (activeOrders[0]) setSelectedOrder(activeOrders[0]);
-            }} />
-
             <div className="delivery-turn-card">
               <div className="delivery-turn-card__head">
                 <span className="eyebrow eyebrow--small">Tu turno</span>
@@ -357,6 +363,12 @@ export default function DeliveryApp() {
           acceptOrder(order);
           setSelectedOrder(null);
         }}
+      />
+
+      <RouteChoiceModal
+        order={routeOrder}
+        onClose={() => setRouteOrder(null)}
+        onChoose={chooseRouteApp}
       />
     </div>
   );
@@ -470,9 +482,6 @@ function ActiveOrderCard({
             <strong>{order.address}</strong>
             <span>{order.addressNotes || "Sin indicaciones adicionales"}</span>
           </div>
-          <a href={`https://maps.google.com/?q=${encodeURIComponent(order.address)}`} target="_blank" rel="noreferrer" className="icon-button icon-button--soft" aria-label="Abrir en mapas">
-            <ExternalLink size={15} />
-          </a>
         </div>
 
         <div className="delivery-active-customer">
@@ -520,39 +529,77 @@ function ActiveOrderCard({
   );
 }
 
-function DeliveryMap({ orders, onOpen }: { orders: Order[]; onOpen: () => void }) {
+function RouteChoiceModal({
+  order,
+  onClose,
+  onChoose,
+}: {
+  order: Order | null;
+  onClose: () => void;
+  onChoose: (order: Order, provider: "maps" | "waze") => void;
+}) {
+  if (!order) return null;
+  const address = order.address || `${order.customerName}, Zipaquirá`;
+  const encoded = encodeURIComponent(address);
   return (
-    <div className="delivery-map-card">
-      <div className="delivery-map-card__head">
-        <div>
-          <span className="eyebrow eyebrow--small">Mapa de ruta</span>
-          <h3>Zipaquirá, Cundinamarca</h3>
+    <Modal
+      open={Boolean(order)}
+      onClose={onClose}
+      className="route-choice-modal"
+      label="Elegir aplicación de ruta"
+    >
+      <div className="route-choice">
+        <div className="route-choice__head">
+          <span className="route-choice__icon">
+            <Navigation size={20} />
+          </span>
+          <div>
+            <span className="eyebrow eyebrow--small">Iniciar ruta</span>
+            <h2>¿Con qué app vas a navegar?</h2>
+            <p>{address}</p>
+          </div>
         </div>
-        <span className="live-pill"><span className="live-dot" /> En vivo</span>
-      </div>
-      <div className="delivery-map">
-        <div className="delivery-map__grid" />
-        <svg viewBox="0 0 420 300" fill="none" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M45 235 C 100 230, 95 140, 165 145 S 250 225, 310 165 S 350 75, 385 75" stroke="#A63D32" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="7 6" className="delivery-map__route" />
-          <path d="M45 235 C 100 230, 95 140, 165 145 S 250 225, 310 165 S 350 75, 385 75" stroke="#A63D32" strokeOpacity=".12" strokeWidth="10" strokeLinecap="round" />
-        </svg>
-        <span className="delivery-map__street delivery-map__street--one">Calle 4</span>
-        <span className="delivery-map__street delivery-map__street--two">Carrera 6</span>
-        <span className="delivery-map__pin delivery-map__pin--store"><Store size={14} /></span>
-        <span className="delivery-map__pin delivery-map__pin--one"><Home size={12} /></span>
-        <span className="delivery-map__pin delivery-map__pin--two"><Home size={12} /></span>
-        <span className="delivery-map__courier"><Bike size={18} /></span>
-        <div className="delivery-map__summary">
-          <span><strong>{orders.length}</strong> paradas</span>
-          <span><strong>8.6</strong> km</span>
-          <span><strong>~42</strong> min</span>
+        <div className="route-choice__apps">
+          <a
+            className="route-choice__app"
+            href={`https://www.google.com/maps/dir/?api=1&destination=${encoded}`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onChoose(order, "maps")}
+          >
+            <span className="route-choice__app-icon route-choice__app-icon--maps">
+              <MapPin size={20} />
+            </span>
+            <span>
+              <strong>Google Maps</strong>
+              <small>Abrir la dirección y navegar</small>
+            </span>
+            <ExternalLink size={15} />
+          </a>
+          <a
+            className="route-choice__app"
+            href={`https://waze.com/ul?q=${encoded}&navigate=yes`}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onChoose(order, "waze")}
+          >
+            <span className="route-choice__app-icon route-choice__app-icon--waze">
+              <Navigation size={20} />
+            </span>
+            <span>
+              <strong>Waze</strong>
+              <small>Abrir la ruta en Waze</small>
+            </span>
+            <ExternalLink size={15} />
+          </a>
         </div>
-        <button type="button" className="delivery-map__open" onClick={onOpen}>
-          Abrir ruta
-          <ChevronRight size={14} />
-        </button>
+        <div className="route-choice__actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            Cancelar
+          </button>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
