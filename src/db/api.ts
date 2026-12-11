@@ -205,6 +205,10 @@ const AUTH_ERRORS: Record<string, string> = {
     "La contraseña debe tener al menos 6 caracteres.",
   "For security purposes, you can only request this after 60 seconds":
     "Espera un minuto antes de volver a intentarlo.",
+  "Email rate limit exceeded":
+    "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.",
+  "Unable to validate email address: invalid format":
+    "El correo no tiene un formato válido.",
 };
 
 export interface CustomerSession {
@@ -334,6 +338,27 @@ export async function signOutStaff(): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.signOut();
   if (error) fail(error);
+}
+
+/**
+ * Solicita el correo de recuperación de Supabase Auth.
+ *
+ * EmailJS no puede restablecer contraseñas de forma segura: el enlace debe
+ * generarlo el servidor de autenticación. Supabase envía ese correo usando el
+ * SMTP configurado en el proyecto.
+ */
+export async function requestPasswordResetRemote(email: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/`,
+  });
+  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+}
+
+export async function updatePasswordRemote(password: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
 }
 
 // ── Pedidos ─────────────────────────────────────────────────────────────────

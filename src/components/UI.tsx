@@ -449,9 +449,10 @@ function CustomerAccountModal({
     signInCustomer,
     signUpCustomer,
     signOutCustomer,
+    requestPasswordReset,
   } = useApp();
   const { notify } = useToast();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "recover">("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -459,13 +460,16 @@ function CustomerAccountModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError("");
     setConfirmation(false);
+    setResetSent(false);
     setBusy(false);
     setPassword("");
+    setMode("login");
   }, [open]);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -473,6 +477,15 @@ function CustomerAccountModal({
     setError("");
     setBusy(true);
     try {
+      if (mode === "recover") {
+        const result = await requestPasswordReset(email);
+        if (!result.ok) {
+          setError(result.error ?? "No pudimos enviar el correo.");
+          return;
+        }
+        setResetSent(true);
+        return;
+      }
       const result =
         mode === "login"
           ? await signInCustomer(email, password)
@@ -506,11 +519,19 @@ function CustomerAccountModal({
         </span>
         <div>
           <span className="eyebrow eyebrow--small">DomiTacos</span>
-          <h2>{customerSession ? "Mi cuenta" : "Entra a tu cuenta"}</h2>
+          <h2>
+            {customerSession
+              ? "Mi cuenta"
+              : mode === "recover"
+                ? "Recuperar contraseña"
+                : "Entra a tu cuenta"}
+          </h2>
           <p>
             {customerSession
               ? "Tus pedidos y tus datos quedan asociados a esta cuenta."
-              : "Crea tu cuenta para guardar tus pedidos y tus datos de entrega."}
+              : mode === "recover"
+                ? "Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña."
+                : "Crea tu cuenta para guardar tus pedidos y tus datos de entrega."}
           </p>
         </div>
       </div>
@@ -564,34 +585,57 @@ function CustomerAccountModal({
             Volver a la tienda
           </button>
         </div>
+      ) : resetSent ? (
+        <div className="account-auth__body">
+          <div className="account-auth__confirmation" role="status">
+            <Mail size={22} />
+            <strong>Revisa tu correo</strong>
+            <p>
+              Si el correo está registrado, recibirás un enlace para restablecer
+              tu contraseña. Revisa también la carpeta de spam.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn--ghost btn--full"
+            onClick={() => {
+              setResetSent(false);
+              setMode("login");
+            }}
+          >
+            Volver a ingresar
+          </button>
+        </div>
       ) : (
         <div className="account-auth__body">
-          <div className="account-auth__tabs" role="tablist" aria-label="Cuenta de cliente">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "login"}
-              className={mode === "login" ? "is-active" : ""}
-              onClick={() => {
-                setMode("login");
-                setError("");
-              }}
-            >
-              Ingresar
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "signup"}
-              className={mode === "signup" ? "is-active" : ""}
-              onClick={() => {
-                setMode("signup");
-                setError("");
-              }}
-            >
-              Crear cuenta
-            </button>
-          </div>
+          {mode !== "recover" && (
+            <div className="account-auth__tabs" role="tablist" aria-label="Cuenta de cliente">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "login"}
+                className={mode === "login" ? "is-active" : ""}
+                onClick={() => {
+                  setMode("login");
+                  setError("");
+                }}
+              >
+                Ingresar
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "signup"}
+                className={mode === "signup" ? "is-active" : ""}
+                onClick={() => {
+                  setMode("signup");
+                  setError("");
+                }}
+              >
+                Crear cuenta
+              </button>
+            </div>
+          )}
 
           <form className="account-auth__form" onSubmit={handleSubmit}>
             {mode === "signup" && (
@@ -627,31 +671,35 @@ function CustomerAccountModal({
               </div>
             </label>
 
-            <label className="staff-login__field">
-              <span>Contraseña</span>
-              <div className="staff-login__control">
-                <LockKeyhole size={16} />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  className="staff-login__reveal"
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={
-                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </label>
+            {mode !== "recover" && (
+              <label className="staff-login__field">
+                <span>Contraseña</span>
+                <div className="staff-login__control">
+                  <LockKeyhole size={16} />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    required
+                    minLength={6}
+                  />
+                  <button
+                    type="button"
+                    className="staff-login__reveal"
+                    onClick={() => setShowPassword((value) => !value)}
+                    aria-label={
+                      showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                    }
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+            )}
 
             {error && (
               <p className="staff-login__error" role="alert">
@@ -671,10 +719,37 @@ function CustomerAccountModal({
                 </>
               ) : mode === "login" ? (
                 "Ingresar"
-              ) : (
+              ) : mode === "signup" ? (
                 "Crear mi cuenta"
+              ) : (
+                "Enviar enlace"
               )}
             </button>
+
+            {mode === "login" && (
+              <button
+                type="button"
+                className="staff-login__link"
+                onClick={() => {
+                  setMode("recover");
+                  setError("");
+                }}
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
+            )}
+            {mode === "recover" && (
+              <button
+                type="button"
+                className="staff-login__link"
+                onClick={() => {
+                  setMode("login");
+                  setError("");
+                }}
+              >
+                Volver a ingresar
+              </button>
+            )}
           </form>
 
           <p className="account-auth__privacy">

@@ -3,6 +3,7 @@ import { AppProvider, useApp } from "./store";
 import { DbErrorListener, ToastProvider } from "./components/UI";
 import { FiestaStripe } from "./components/Fiesta";
 import InstallApp from "./components/InstallApp";
+import PasswordRecovery from "./components/PasswordRecovery";
 import ClientApp from "./views/ClientApp";
 import AdminApp from "./views/AdminApp";
 import KitchenApp from "./views/KitchenApp";
@@ -66,6 +67,7 @@ export default function App() {
         <DbErrorListener />
         <FiestaStripe />
         <RoleRouter />
+        <PasswordRecovery />
         <InstallApp />
       </ToastProvider>
     </AppProvider>

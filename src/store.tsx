@@ -48,6 +48,7 @@ import {
   placeTableOrderRemote,
   releaseTableRemote,
   reopenTableRemote,
+  requestPasswordResetRemote,
   roleCanAccess,
   setProductAvailabilityRemote,
   setStaffStatusRemote,
@@ -56,6 +57,7 @@ import {
   signOutStaff,
   signUpCustomerRemote,
   updateOrderStatusRemote,
+  updatePasswordRemote,
   upsertProductRemote,
   type CustomerSession,
   type StaffSession,
@@ -93,6 +95,8 @@ interface AppContextValue {
     password: string,
   ) => Promise<CustomerAuthResult>;
   signOutCustomer: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<SignInResult>;
+  updatePassword: (password: string) => Promise<SignInResult>;
   productById: (id: string) => Product | undefined;
   activeOrder: Order | undefined;
   cartItems: number;
@@ -355,7 +359,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const session = await getStaffSession();
-        if (session) setStaffSession(session);
+        if (session) {
+          setStaffSession(session);
+          // La credencial define el panel: al recargar, el personal vuelve a su
+          // vista asignada en lugar de quedar en la tienda.
+          setState((prev) => ({ ...prev, role: session.role }));
+        }
         else {
           // Un cliente con cuenta inicia sesión persistente; si no, se usa la
           // sesión anónima para que la tienda siga funcionando.
@@ -606,6 +615,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reportDbError(error);
     }
   }, []);
+
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "La recuperación por correo requiere Supabase conectado.",
+        };
+      }
+      try {
+        await requestPasswordResetRemote(email);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [],
+  );
+
+  const updatePassword = useCallback(
+    async (password: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "El cambio de contraseña requiere Supabase conectado.",
+        };
+      }
+      try {
+        await updatePasswordRemote(password);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [],
+  );
 
   const setRole = useCallback(
     (role: Role) => {
@@ -1288,6 +1333,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInCustomer,
       signUpCustomer,
       signOutCustomer,
+      requestPasswordReset,
+      updatePassword,
       productById,
       activeOrder,
       cartItems: cartCount(state.cart),
@@ -1327,6 +1374,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInCustomer,
       signUpCustomer,
       signOutCustomer,
+      requestPasswordReset,
+      updatePassword,
       productById,
       activeOrder,
       setRole,
