@@ -152,10 +152,14 @@ export default function KitchenApp() {
                 const sorted = [...kitchenOrders].sort(
                   (a, b) => a.createdAt - b.createdAt,
                 );
-                void import("../lib/pdf").then(({ downloadKitchenTurnPdf }) => {
-                  downloadKitchenTurnPdf(sorted, storeInfo);
-                  notify("PDF del turno generado. Imprímelo cuando quieras.", "info");
-                });
+                void import("../lib/pdf")
+                  .then(({ downloadKitchenTurnPdf }) => {
+                    downloadKitchenTurnPdf(sorted, storeInfo);
+                    notify("PDF del turno generado. Imprímelo cuando quieras.", "info");
+                  })
+                  .catch(() => {
+                    notify("No se pudo generar el PDF del turno.", "error");
+                  });
               }}
             >
               <Printer size={16} />
@@ -221,13 +225,17 @@ export default function KitchenApp() {
                       onAdvance={() => advance(order)}
                       onBack={() => moveBack(order)}
                       onPrint={() => {
-                        void import("../lib/pdf").then(({ downloadKitchenOrderPdf }) => {
-                          downloadKitchenOrderPdf(order, storeInfo);
-                          notify(
-                            `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
-                            "info",
-                          );
-                        });
+                        void import("../lib/pdf")
+                          .then(({ downloadKitchenOrderPdf }) => {
+                            downloadKitchenOrderPdf(order, storeInfo);
+                            notify(
+                              `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
+                              "info",
+                            );
+                          })
+                          .catch(() => {
+                            notify("No se pudo generar el PDF de la comanda.", "error");
+                          });
                       }}
                     />
                   ))}

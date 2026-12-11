@@ -64,10 +64,12 @@ import {
   compactMoney,
   downloadFile,
   formatClock,
+  formatSchedule,
   initials,
   money,
   orderEta,
   orderItemsCount,
+  parseSchedule,
   orderLocation,
   PAYMENT_LABELS,
   PAYMENT_METHODS,
@@ -394,8 +396,15 @@ export default function AdminApp() {
         PAYMENT_LABELS[order.paymentMethod],
       ]),
     ];
-    downloadFile(`domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
-    notify("Reporte de pedidos descargado en CSV");
+    try {
+      downloadFile(
+        `domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`,
+        toCsv(rows),
+      );
+      notify("Reporte de pedidos descargado en CSV");
+    } catch {
+      notify("No se pudo generar el reporte. Inténtalo de nuevo.", "error");
+    }
   };
 
   const headers: Record<AdminView, { eyebrow: string; title: string; subtitle: string }> = {
@@ -484,7 +493,7 @@ export default function AdminApp() {
           <div className="sidebar-status__head">
             <span className="live-dot" />
             <strong>Local abierto</strong>
-            <span>{storeInfo.hours}</span>
+            <span>{formatSchedule(storeInfo.hours)}</span>
           </div>
           <div className="sidebar-status__meter">
             <span style={{ width: `${kitchenLoad}%` }} />
@@ -700,7 +709,11 @@ export default function AdminApp() {
             <Clock3 size={16} />
             <span>
               <small>Horario</small>
-              <strong>Lunes a domingo · {storeInfo.hours}</strong>
+              {parseSchedule(storeInfo.hours).map((row) => (
+                <strong key={`${row.days}-${row.hours}`}>
+                  {row.days}: {row.hours}
+                </strong>
+              ))}
             </span>
           </div>
           <div>
@@ -1105,7 +1118,7 @@ function StoreSettingsModal({
   const [name, setName] = useState(info.name);
   const [address, setAddress] = useState(info.address);
   const [phone, setPhone] = useState(info.phone);
-  const [hours, setHours] = useState(info.hours);
+  const [schedules, setSchedules] = useState(() => parseSchedule(info.hours));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -1113,12 +1126,30 @@ function StoreSettingsModal({
     setName(info.name);
     setAddress(info.address);
     setPhone(info.phone);
-    setHours(info.hours);
+    setSchedules(parseSchedule(info.hours));
   }, [open, info]);
+
+  const updateSchedule = (
+    index: number,
+    patch: Partial<{ days: string; hours: string }>,
+  ) => {
+    setSchedules((current) =>
+      current.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...patch } : row,
+      ),
+    );
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim().length < 2 || address.trim().length < 5 || hours.trim().length < 3) {
+    const cleanSchedules = schedules
+      .map((row) => ({ days: row.days.trim(), hours: row.hours.trim() }))
+      .filter((row) => row.hours.length > 0);
+    if (
+      name.trim().length < 2 ||
+      address.trim().length < 5 ||
+      cleanSchedules.length === 0
+    ) {
       return;
     }
     setSaving(true);
@@ -1128,7 +1159,9 @@ function StoreSettingsModal({
         address: address.trim(),
         city: info.city,
         phone: phone.trim(),
-        hours: hours.trim(),
+        hours: cleanSchedules
+          .map((row) => `${row.days || "Lunes a domingo"}||${row.hours}`)
+          .join("\n"),
       });
     } finally {
       setSaving(false);
@@ -1178,16 +1211,68 @@ function StoreSettingsModal({
               inputMode="tel"
             />
           </label>
-          <label className="form-field">
-            <span>Horario de atención</span>
-            <input
-              value={hours}
-              onChange={(event) => setHours(event.target.value)}
-              placeholder="12:00 p.m. – 10:00 p.m."
-              required
-              minLength={3}
-            />
-          </label>
+        </div>
+
+        <div className="store-schedule">
+          <div className="store-schedule__head">
+            <span>Horarios de atención</span>
+            <button
+              type="button"
+              className="store-schedule__add"
+              onClick={() =>
+                setSchedules((current) => [
+                  ...current,
+                  { days: "", hours: "" },
+                ])
+              }
+            >
+              <Plus size={13} /> Agregar franja
+            </button>
+          </div>
+          {schedules.map((row, index) => (
+            <div className="store-schedule__row" key={index}>
+              <label className="form-field">
+                <span>Días</span>
+                <input
+                  value={row.days}
+                  onChange={(event) =>
+                    updateSchedule(index, { days: event.target.value })
+                  }
+                  placeholder="Ej. Lunes a jueves"
+                />
+              </label>
+              <label className="form-field">
+                <span>Horario</span>
+                <input
+                  value={row.hours}
+                  onChange={(event) =>
+                    updateSchedule(index, { hours: event.target.value })
+                  }
+                  placeholder="Ej. 12:00 p.m. – 10:00 p.m."
+                  required={index === 0}
+                />
+              </label>
+              <button
+                type="button"
+                className="icon-button icon-button--soft store-schedule__remove"
+                aria-label="Quitar franja"
+                onClick={() =>
+                  setSchedules((current) =>
+                    current.length > 1
+                      ? current.filter((_, rowIndex) => rowIndex !== index)
+                      : current,
+                  )
+                }
+                disabled={schedules.length === 1}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          <small className="store-schedule__hint">
+            Puedes agregar varias franjas: por ejemplo, lunes a jueves y viernes
+            a domingo con horarios diferentes.
+          </small>
         </div>
         <div className="staff-modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onClose}>
@@ -1196,7 +1281,12 @@ function StoreSettingsModal({
           <button
             type="submit"
             className="btn btn--primary"
-            disabled={saving || name.trim().length < 2 || address.trim().length < 5}
+            disabled={
+              saving ||
+              name.trim().length < 2 ||
+              address.trim().length < 5 ||
+              !schedules.some((row) => row.hours.trim().length > 0)
+            }
           >
             {saving ? "Guardando…" : "Guardar cambios"}
           </button>
@@ -2401,6 +2491,7 @@ function OrderDetailDrawer({
   onTrack: (order: Order) => void;
 }) {
   const { storeInfo } = useApp();
+  const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("cash");
 
   useEffect(() => {
@@ -2640,9 +2731,13 @@ function OrderDetailDrawer({
           className="btn btn--outline"
           onClick={() => {
             // Carga diferida: el generador de PDF no pesa en la carga inicial.
-            void import("../lib/pdf").then(({ downloadOrderPdf }) => {
-              downloadOrderPdf(order, storeInfo);
-            });
+            void import("../lib/pdf")
+              .then(({ downloadOrderPdf }) => {
+                downloadOrderPdf(order, storeInfo);
+              })
+              .catch(() => {
+                notify("No se pudo generar el PDF. Inténtalo de nuevo.", "error");
+              });
           }}
           title="Genera el PDF. La impresión se hace después desde el archivo."
         >

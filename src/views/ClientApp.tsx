@@ -63,6 +63,7 @@ import {
   money,
   orderEta,
   orderLocation,
+  parseSchedule,
   statusLabelFor,
   statusProgress,
   timeAgo,
@@ -2716,7 +2717,13 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         </div>
         <div className="client-footer__col">
           <span>Horario</span>
-          <p>Lunes a domingo<br />{storeInfo.hours}</p>
+          {parseSchedule(storeInfo.hours).map((row) => (
+            <p key={`${row.days}-${row.hours}`}>
+              {row.days}
+              <br />
+              {row.hours}
+            </p>
+          ))}
         </div>
         <div className="client-footer__col">
           <span>Encuéntranos</span>
