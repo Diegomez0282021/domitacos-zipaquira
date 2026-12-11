@@ -20,26 +20,13 @@ export default function StaffLogin() {
   };
 
   return (
-    <main className="staff-login">
-      <section className="staff-login__intro">
-        <Brand tone="dark" />
-        <div className="staff-login__pitch">
-          <span className="eyebrow">Panel del equipo</span>
-          <h1>Todo el servicio, en una sola pantalla.</h1>
-          <p>
-            Cocina, mesas, domicilios y reportes en tiempo real. Ingresa con la
-            cuenta que te asignó la administradora.
-          </p>
-        </div>
-        <ul className="staff-login__points">
-          <li>Pedidos sincronizados al instante</li>
-          <li>Cobros y mesas sin papeles</li>
-          <li>Reportes del día siempre al día</li>
-        </ul>
-      </section>
-
+    <main className="staff-login staff-login--private">
       <section className="staff-login__panel">
         <div className="staff-login__card">
+          <div className="staff-login__brand">
+            <Brand />
+          </div>
+
           <button
             type="button"
             className="staff-login__back"
@@ -53,8 +40,8 @@ export default function StaffLogin() {
             <span className="staff-login__badge">
               <LockKeyhole size={16} />
             </span>
-            <h2>Ingreso del personal</h2>
-            <p>Correo y contraseña de tu cuenta DomiTacos.</p>
+            <h2>Acceso privado</h2>
+            <p>Ingresa con las credenciales asignadas por tu responsable.</p>
           </header>
 
           <form className="staff-login__form" onSubmit={handleSubmit}>
@@ -66,7 +53,7 @@ export default function StaffLogin() {
                   type="email"
                   autoComplete="username"
                   inputMode="email"
-                  placeholder="nombre@domitacos.co"
+                  placeholder="tu correo"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   required
@@ -118,14 +105,13 @@ export default function StaffLogin() {
                   Ingresando…
                 </>
               ) : (
-                "Entrar al panel"
+                "Ingresar"
               )}
             </button>
           </form>
 
           <p className="staff-login__hint">
-            ¿No tienes cuenta? Pide a la administradora que cree tu usuario en
-            Supabase y te asigne un rol.
+            Si necesitas acceso, contacta al responsable de tu área.
           </p>
         </div>
       </section>

@@ -200,7 +200,112 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 const AUTH_ERRORS: Record<string, string> = {
   "Invalid login credentials": "Correo o contraseña incorrectos.",
   "Email not confirmed": "Confirma tu correo antes de ingresar.",
+  "User already registered": "Ese correo ya tiene una cuenta. Inicia sesión.",
+  "Password should be at least 6 characters":
+    "La contraseña debe tener al menos 6 caracteres.",
+  "For security purposes, you can only request this after 60 seconds":
+    "Espera un minuto antes de volver a intentarlo.",
 };
+
+export interface CustomerSession {
+  id: string;
+  email: string;
+  fullName: string;
+}
+
+/** Sesión real de un cliente (no anónima, no personal). */
+export async function getCustomerSession(): Promise<CustomerSession | null> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) fail(error);
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) return null;
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("full_name, role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) fail(profileError);
+
+  const row = profile as { full_name: string | null; role: Role } | null;
+  if (!row || row.role !== "client") return null;
+
+  return {
+    id: user.id,
+    email: user.email ?? "",
+    fullName: row.full_name || user.email || "Cliente DomiTacos",
+  };
+}
+
+export interface CustomerSignUpResult {
+  session: CustomerSession | null;
+  needsConfirmation: boolean;
+}
+
+export async function signUpCustomerRemote(
+  fullName: string,
+  email: string,
+  password: string,
+): Promise<CustomerSignUpResult> {
+  const supabase = requireSupabase();
+
+  // Si veníamos de una sesión anónima, la cerramos para no mezclar identidades.
+  const { data: current } = await supabase.auth.getSession();
+  if (current.session?.user.is_anonymous) {
+    await supabase.auth.signOut();
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        full_name: fullName.trim(),
+        account_type: "client",
+      },
+    },
+  });
+  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+
+  if (!data.session) {
+    return { session: null, needsConfirmation: true };
+  }
+
+  const session = await getCustomerSession();
+  if (!session) {
+    throw new Error(
+      "La cuenta se creó, pero el perfil de cliente aún no está disponible. Intenta iniciar sesión.",
+    );
+  }
+  return { session, needsConfirmation: false };
+}
+
+export async function signInCustomerRemote(
+  email: string,
+  password: string,
+): Promise<CustomerSession> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+
+  const user = data.user;
+  if (user?.is_anonymous) {
+    throw new Error("No pudimos iniciar la sesión de cliente.");
+  }
+
+  const session = await getCustomerSession();
+  if (!session) {
+    await supabase.auth.signOut();
+    throw new Error(
+      "Esta cuenta no es de cliente. Usa el acceso del equipo si eres parte del personal.",
+    );
+  }
+  return session;
+}
 
 export async function signInStaff(
   email: string,
@@ -219,7 +324,7 @@ export async function signInStaff(
   if (!session) {
     await supabase.auth.signOut();
     throw new Error(
-      "Esta cuenta no tiene acceso al panel. Pide a un administrador que te asigne un rol.",
+      "Esta cuenta no tiene acceso al panel. Contacta al responsable de tu área.",
     );
   }
   return session;

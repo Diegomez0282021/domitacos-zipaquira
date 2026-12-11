@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import {
@@ -17,19 +18,27 @@ import {
   ChefHat,
   ChevronDown,
   Crown,
+  Eye,
+  EyeOff,
   HandPlatter,
   Info,
+  Loader2,
+  LockKeyhole,
   LogOut,
+  Mail,
   Moon,
   RotateCcw,
+  ShieldCheck,
   ShoppingBag,
   Sun,
+  UserRound,
   X,
   XCircle,
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import {
+  initials,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   STATUS_LABELS,
@@ -245,9 +254,18 @@ export function RoleSwitcher({
   tone?: "light" | "dark";
   align?: "left" | "right";
 }) {
-  const { state, setRole, setTheme, resetDemo, staffSession, signOut } = useApp();
+  const {
+    state,
+    setRole,
+    setTheme,
+    resetDemo,
+    staffSession,
+    customerSession,
+    signOut,
+  } = useApp();
   const { notify } = useToast();
   const [open, setOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -262,6 +280,38 @@ export function RoleSwitcher({
     setRole(role);
     setOpen(false);
   };
+
+  // Producción: el público nunca ve la lista de roles. Sin sesión de personal
+  // solo aparece "Mi cuenta"; el acceso del equipo queda dentro del modal.
+  if (dataMode === "supabase" && !staffSession) {
+    const firstName = customerSession?.fullName.trim().split(/\s+/)[0];
+    return (
+      <>
+        <button
+          type="button"
+          className={`account-trigger account-trigger--${tone}`}
+          onClick={() => setAccountOpen(true)}
+          aria-haspopup="dialog"
+        >
+          <UserRound size={16} aria-hidden="true" />
+          <span>{firstName ?? "Mi cuenta"}</span>
+        </button>
+        <CustomerAccountModal
+          open={accountOpen}
+          onClose={() => setAccountOpen(false)}
+          onStaffAccess={() => {
+            setAccountOpen(false);
+            setRole("admin");
+          }}
+        />
+      </>
+    );
+  }
+
+  const visibleRoles =
+    dataMode === "supabase" && staffSession
+      ? roles.filter((role) => roleCanAccess(role, staffSession.role))
+      : roles;
 
   return (
     <div className={`role-switch role-switch--${tone}`} data-role={state.role}>
@@ -292,13 +342,11 @@ export function RoleSwitcher({
             <div className="role-menu" role="menu">
               <div className="role-menu__head">
                 <span className="role-menu__eyebrow">
-                  {dataMode === "supabase" ? "Acceso del equipo" : "Experiencia demo"}
+                  {dataMode === "supabase" ? "Sesión del equipo" : "Experiencia demo"}
                 </span>
                 <p>
-                  {dataMode === "supabase"
-                    ? staffSession
-                      ? `Sesión activa: ${staffSession.email}. Puedes entrar a las vistas de tu equipo.`
-                      : "Elige un rol del equipo para iniciar sesión. La tienda sigue abierta para clientes."
+                  {dataMode === "supabase" && staffSession
+                    ? `Sesión activa: ${staffSession.email}. Solo se muestran las vistas habilitadas para tu cuenta.`
                     : "Cambia de rol y elige el tema de la interfaz. Todo se guarda en este navegador."}
                 </p>
               </div>
@@ -327,21 +375,13 @@ export function RoleSwitcher({
                 </div>
               </div>
               <div className="role-menu__options">
-                {roles.map((role) => {
-                  const locked =
-                    dataMode === "supabase" &&
-                    staffSession !== null &&
-                    role !== "client" &&
-                    !roleCanAccess(role, staffSession.role);
-                  return (
+                {visibleRoles.map((role) => (
                   <button
                     key={role}
                     type="button"
                     role="menuitemradio"
                     aria-checked={state.role === role}
                     className={`role-option ${state.role === role ? "is-active" : ""}`}
-                    disabled={locked}
-                    title={locked ? "Tu cuenta no tiene acceso a esta vista" : undefined}
                     onClick={() => choose(role)}
                   >
                     <span className="role-option__icon">{roleIcons[role]}</span>
@@ -355,27 +395,22 @@ export function RoleSwitcher({
                       </span>
                     ) : null}
                   </button>
-                  );
-                })}
+                ))}
               </div>
               <div className="role-menu__foot">
                 {dataMode === "supabase" ? (
-                  staffSession ? (
-                    <button
-                      type="button"
-                      className="role-menu__reset"
-                      onClick={() => {
-                        void signOut();
-                        setOpen(false);
-                        notify("Sesión cerrada", "info");
-                      }}
-                    >
-                      <LogOut size={13} />
-                      Cerrar sesión
-                    </button>
-                  ) : (
-                    <span>Ingreso con cuenta de Supabase</span>
-                  )
+                  <button
+                    type="button"
+                    className="role-menu__reset"
+                    onClick={() => {
+                      void signOut();
+                      setOpen(false);
+                      notify("Sesión cerrada", "info");
+                    }}
+                  >
+                    <LogOut size={13} />
+                    Cerrar sesión
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -397,6 +432,264 @@ export function RoleSwitcher({
           document.body,
         )}
     </div>
+  );
+}
+
+function CustomerAccountModal({
+  open,
+  onClose,
+  onStaffAccess,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onStaffAccess: () => void;
+}) {
+  const {
+    customerSession,
+    signInCustomer,
+    signUpCustomer,
+    signOutCustomer,
+  } = useApp();
+  const { notify } = useToast();
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    setConfirmation(false);
+    setBusy(false);
+    setPassword("");
+  }, [open]);
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const result =
+        mode === "login"
+          ? await signInCustomer(email, password)
+          : await signUpCustomer(fullName, email, password);
+      if (!result.ok) {
+        setError(result.error ?? "No pudimos completar la operación.");
+        return;
+      }
+      if (result.needsConfirmation) {
+        setConfirmation(true);
+        return;
+      }
+      notify("Sesión de cliente iniciada", "info");
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      position="center"
+      className="account-auth"
+      label="Cerrar mi cuenta"
+    >
+      <div className="account-auth__head">
+        <span className="account-auth__badge">
+          <UserRound size={20} />
+        </span>
+        <div>
+          <span className="eyebrow eyebrow--small">DomiTacos</span>
+          <h2>{customerSession ? "Mi cuenta" : "Entra a tu cuenta"}</h2>
+          <p>
+            {customerSession
+              ? "Tus pedidos y tus datos quedan asociados a esta cuenta."
+              : "Crea tu cuenta para guardar tus pedidos y tus datos de entrega."}
+          </p>
+        </div>
+      </div>
+
+      {customerSession ? (
+        <div className="account-auth__body">
+          <div className="account-auth__profile">
+            <span className="account-auth__avatar" aria-hidden="true">
+              {initials(customerSession.fullName)}
+            </span>
+            <div>
+              <strong>{customerSession.fullName}</strong>
+              <small>{customerSession.email}</small>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn--primary btn--full"
+            onClick={onClose}
+          >
+            Seguir comprando
+          </button>
+          <button
+            type="button"
+            className="link-button account-auth__logout"
+            onClick={async () => {
+              await signOutCustomer();
+              notify("Sesión cerrada", "info");
+              onClose();
+            }}
+          >
+            <LogOut size={14} />
+            Cerrar sesión
+          </button>
+          <p className="account-auth__privacy">
+            <ShieldCheck size={13} /> Usamos tus datos solo para gestionar tus
+            pedidos y entregas.
+          </p>
+        </div>
+      ) : confirmation ? (
+        <div className="account-auth__body">
+          <div className="account-auth__confirmation" role="status">
+            <Mail size={22} />
+            <strong>Revisa tu correo</strong>
+            <p>
+              Si el correo es nuevo, recibirás un enlace para confirmar la cuenta.
+              Después podrás iniciar sesión con tu contraseña.
+            </p>
+          </div>
+          <button type="button" className="btn btn--ghost btn--full" onClick={onClose}>
+            Volver a la tienda
+          </button>
+        </div>
+      ) : (
+        <div className="account-auth__body">
+          <div className="account-auth__tabs" role="tablist" aria-label="Cuenta de cliente">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "login"}
+              className={mode === "login" ? "is-active" : ""}
+              onClick={() => {
+                setMode("login");
+                setError("");
+              }}
+            >
+              Ingresar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "signup"}
+              className={mode === "signup" ? "is-active" : ""}
+              onClick={() => {
+                setMode("signup");
+                setError("");
+              }}
+            >
+              Crear cuenta
+            </button>
+          </div>
+
+          <form className="account-auth__form" onSubmit={handleSubmit}>
+            {mode === "signup" && (
+              <label className="staff-login__field">
+                <span>Nombre completo</span>
+                <div className="staff-login__control">
+                  <UserRound size={16} />
+                  <input
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Tu nombre"
+                    autoComplete="name"
+                    required
+                    minLength={3}
+                  />
+                </div>
+              </label>
+            )}
+
+            <label className="staff-login__field">
+              <span>Correo</span>
+              <div className="staff-login__control">
+                <Mail size={16} />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="tu@correo.com"
+                  autoComplete={mode === "login" ? "username" : "email"}
+                  inputMode="email"
+                  required
+                />
+              </div>
+            </label>
+
+            <label className="staff-login__field">
+              <span>Contraseña</span>
+              <div className="staff-login__control">
+                <LockKeyhole size={16} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  required
+                  minLength={6}
+                />
+                <button
+                  type="button"
+                  className="staff-login__reveal"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={
+                    showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
+                  }
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </label>
+
+            {error && (
+              <p className="staff-login__error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn--primary btn--full"
+              disabled={busy}
+            >
+              {busy ? (
+                <>
+                  <Loader2 size={16} className="spin" />
+                  Procesando…
+                </>
+              ) : mode === "login" ? (
+                "Ingresar"
+              ) : (
+                "Crear mi cuenta"
+              )}
+            </button>
+          </form>
+
+          <p className="account-auth__privacy">
+            <ShieldCheck size={13} /> No compartimos tus datos. La cuenta es solo
+            para tus pedidos.
+          </p>
+          <div className="account-auth__staff">
+            <button type="button" className="link-button" onClick={onStaffAccess}>
+              <LockKeyhole size={13} />
+              Acceso para el equipo
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }
 
