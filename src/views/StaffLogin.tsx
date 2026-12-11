@@ -246,6 +246,9 @@ export default function StaffLogin({
               >
                 Volver a ingresar
               </button>
+              <button type="button" className="staff-login__link" onClick={close}>
+                Continuar sin cuenta
+              </button>
             </div>
           ) : (
             <>
@@ -376,6 +379,13 @@ export default function StaffLogin({
                       continúa, contacta a soporte.
                     </p>
                     <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+                    <button
+                      type="button"
+                      className="staff-login__link"
+                      onClick={close}
+                    >
+                      Continuar sin cuenta
+                    </button>
                   </div>
                 )}
 
