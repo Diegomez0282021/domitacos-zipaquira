@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   Eye,
@@ -45,6 +45,15 @@ export default function StaffLogin({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((value) => Math.max(0, value - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
 
   const close = () => {
     if (onClose) onClose();
@@ -93,6 +102,7 @@ export default function StaffLogin({
 
   const handleRecover = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy || cooldown > 0) return;
     setError("");
     setNotice("");
     setBusy(true);
@@ -100,11 +110,15 @@ export default function StaffLogin({
       const result = await requestPasswordReset(email);
       if (!result.ok) {
         setError(result.error ?? "No pudimos enviar el correo.");
+        if (/límite de correos|rate limit/i.test(result.error ?? "")) {
+          setCooldown(60);
+        }
         return;
       }
       setNotice(
         "Si el correo existe, recibirás un enlace para restablecer tu contraseña.",
       );
+      setCooldown(60);
     } finally {
       setBusy(false);
     }
@@ -342,7 +356,7 @@ export default function StaffLogin({
                 <button
                   type="submit"
                   className="btn btn--primary staff-login__submit"
-                  disabled={busy}
+                  disabled={busy || (mode === "recover" && cooldown > 0)}
                 >
                   {busy ? (
                     <>
@@ -350,7 +364,11 @@ export default function StaffLogin({
                       Procesando…
                     </>
                   ) : mode === "recover" ? (
-                    "Enviar enlace"
+                    cooldown > 0 ? (
+                      `Reenviar en ${cooldown}s`
+                    ) : (
+                      "Enviar enlace"
+                    )
                   ) : mode === "signup" ? (
                     "Crear mi cuenta"
                   ) : (

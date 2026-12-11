@@ -211,6 +211,23 @@ const AUTH_ERRORS: Record<string, string> = {
     "El correo no tiene un formato válido.",
 };
 
+function authMessage(message: string): string {
+  if (
+    /rate limit|too many|over_email_send_rate_limit|email rate limit/i.test(
+      message,
+    )
+  ) {
+    return "Se alcanzó el límite de correos de Supabase. Espera unos minutos antes de volver a intentarlo. Para evitarlo, configura un SMTP propio en Supabase.";
+  }
+  const exact = AUTH_ERRORS[message];
+  if (exact) return exact;
+  const lower = message.toLowerCase();
+  const key = Object.keys(AUTH_ERRORS).find((item) =>
+    lower.includes(item.toLowerCase()),
+  );
+  return key ? AUTH_ERRORS[key] : message;
+}
+
 export interface CustomerSession {
   id: string;
   email: string;
@@ -270,7 +287,7 @@ export async function signUpCustomerRemote(
       },
     },
   });
-  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (error) throw new Error(authMessage(error.message));
 
   if (!data.session) {
     return { session: null, needsConfirmation: true };
@@ -302,7 +319,7 @@ export async function signInUnifiedRemote(
     email: email.trim(),
     password,
   });
-  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (error) throw new Error(authMessage(error.message));
   if (!data.user) throw new Error("No pudimos iniciar la sesión.");
 
   const staff = await getStaffSession();
@@ -326,7 +343,7 @@ export async function signInCustomerRemote(
     email: email.trim(),
     password,
   });
-  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (error) throw new Error(authMessage(error.message));
 
   const user = data.user;
   if (user?.is_anonymous) {
@@ -353,7 +370,7 @@ export async function signInStaff(
     password,
   });
   if (error) {
-    throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+    throw new Error(authMessage(error.message));
   }
 
   const session = await getStaffSession();
@@ -384,13 +401,13 @@ export async function requestPasswordResetRemote(email: string): Promise<void> {
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/`,
   });
-  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (error) throw new Error(authMessage(error.message));
 }
 
 export async function updatePasswordRemote(password: string): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (error) throw new Error(authMessage(error.message));
 }
 
 // ── Pedidos ─────────────────────────────────────────────────────────────────

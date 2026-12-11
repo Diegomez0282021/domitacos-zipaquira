@@ -952,7 +952,11 @@ function StaffModal({
             <Users size={22} />
           </span>
           <h2>Agregar al equipo</h2>
-          <p>Registra a la persona y su turno para tener el local bajo control.</p>
+          <p>
+            Registra a la persona y su turno. Esta ficha organiza el equipo, pero
+            no crea credenciales de acceso: la cuenta se crea en Supabase y allí
+            se le asigna su rol.
+          </p>
         </div>
         <label className="form-field">
           <span>Nombre completo</span>

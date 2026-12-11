@@ -86,17 +86,31 @@ where u.email = 'admin@domitacos.co'
 > Para cuentas nuevas, el correo debe crearse primero en
 > **Authentication → Users** y luego asignar el rol desde **SQL Editor**.
 
-## 4. Cuentas de cliente
+## 4. Cuentas de cliente y del equipo
 
-Los clientes ya pueden crear su propia cuenta desde la tienda:
+### Cuentas creadas desde “Crear cuenta”
 
-1. Abre **Mi cuenta** en la cabecera del cliente.
-2. Pestaña **Crear cuenta**.
-3. Nombre, correo y contraseña.
+Todas las cuentas que se registren desde el formulario público **“Crear
+cuenta”** se crean con rol **`client`** por defecto, mediante el trigger
+`handle_new_user`. Aunque la persona sea del equipo, si se registra por ese
+formulario **no tendrá acceso a ningún panel interno** hasta que un
+administrador cambie su rol en la base de datos.
 
-La cuenta se crea con el rol `client` por defecto mediante el trigger
-`handle_new_user`. Si Supabase exige confirmar el correo, la app muestra el
-aviso y el cliente podrá entrar después de confirmarlo.
+### Cuentas creadas desde Administración → Equipo
+
+El botón **Agregar al equipo** del panel administrativo **no crea usuarios de
+Supabase ni credenciales de acceso**. Solo inserta una ficha en la tabla
+`staff` (nombre, rol operativo, teléfono, turno y estado) para organizar el
+roster.
+
+Para que una persona pueda iniciar sesión:
+
+1. Crear el usuario en **Supabase → Authentication → Users**.
+2. Asignarle el rol en `profiles` desde **SQL Editor**.
+3. Opcionalmente, enlazar su `profile_id` con su ficha de `staff`.
+
+Así, un empleado que se registre por error desde el formulario público queda
+como cliente y no puede entrar al panel.
 
 ## 5. Privacidad del login y de los roles
 

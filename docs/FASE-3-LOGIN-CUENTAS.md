@@ -89,7 +89,23 @@ confirmaciones de pedidos, se puede integrar aparte con sus claves
 > (`http://localhost:5173/` y `https://domitacosapp.netlify.app/`) en
 > **Authentication → URL Configuration → Redirect URLs**.
 
-## 6. Cuentas enlazadas al equipo
+## 6. Límite de correos (“Email rate limit exceeded”)
+
+Supabase limita los correos que envía con su SMTP de cortesía. Al solicitar
+varias recuperaciones o confirmaciones seguidas aparece:
+
+> Email rate limit exceeded
+
+La app ahora muestra un mensaje claro y bloquea el botón 60 segundos para no
+empeorar el límite. Para producción se debe configurar un **SMTP propio** en
+**Supabase → Authentication → SMTP Settings** (Resend, Brevo, SendGrid, Amazon
+SES, etc.). Ese ajuste elimina el límite de cortesía y permite que los enlaces
+de recuperación lleguen de forma confiable.
+
+EmailJS no sirve como SMTP de Supabase Auth; es un servicio de envío por API.
+Por eso la recuperación de contraseña debe seguir usando el SMTP de Supabase.
+
+## 7. Cuentas enlazadas al equipo
 
 Se vincularon las cuentas existentes con sus fichas de personal:
 
@@ -103,14 +119,14 @@ Se vincularon las cuentas existentes con sus fichas de personal:
 Esto elimina el estado **“Sin vincular”** en Mesero y permite mostrar el nombre
 y estado real del turno.
 
-## 7. Pendiente de credencial de admin
+## 8. Pendiente de credencial de admin
 
 `admin@domitacos.co` existe con rol `admin`, pero su contraseña no fue
 suministrada. El dominio `domitacos.co` no recibe correos de recuperación, por
 lo que la contraseña debe definirse desde **Supabase → SQL Editor** con el
 procedimiento de `docs/CUENTAS-PERSONAL.md`.
 
-## 8. Archivos tocados
+## 9. Archivos tocados
 
 - `src/components/UI.tsx` (cuenta de cliente y recuperación)
 - `src/components/PasswordRecovery.tsx` (nuevo)
