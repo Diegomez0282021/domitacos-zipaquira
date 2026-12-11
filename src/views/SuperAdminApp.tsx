@@ -1,19 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownRight,
-  ArrowRight,
   ArrowUpRight,
   BarChart3,
-  Bike,
   CalendarDays,
   Check,
-  ChefHat,
-  ChevronDown,
   Clock3,
   Crown,
   Download,
   Info,
-  Repeat2,
+  RefreshCw,
   ShoppingBag,
   Sparkles,
   Star,
@@ -24,79 +19,334 @@ import {
   Wallet,
 } from "lucide-react";
 import { Avatar, Brand, Modal, RoleSwitcher, useToast } from "../components/UI";
-import { compactMoney, downloadFile, money, toCsv } from "../lib";
+import { compactMoney, downloadFile, formatClock, money, PAYMENT_LABELS, toCsv } from "../lib";
+import { dataMode, type DataMode } from "../db/client";
+import { fetchRegisteredClientsCount } from "../db/api";
+import { useApp } from "../store";
+import type { Order, PaymentMethod } from "../types";
 
-const months = ["Dic", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov"];
-const beforeValues = [24.2, 25.1, 26.4, 27.2, 28.5, 27.8, 29.1, 30.4, 31.8, 33.2, 35.1, 38.4];
-const afterValues = [null, null, null, null, null, null, null, 41.2, 48.6, 56.4, 63.8, 71.2];
+const MONTH_LABELS = [
+  "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+  "Jul", "Ago", "Sep", "Oct", "Nov", "Dic",
+];
 
-const kpis = [
-  {
-    label: "Ventas mensuales",
-    value: "$71,2M",
-    before: "$38,4M",
-    delta: "+85%",
-    positive: true,
-    icon: <Wallet size={19} />,
-    tone: "red",
-  },
-  {
-    label: "Pedidos mensuales",
-    value: "2.164",
-    before: "1.248",
-    delta: "+73%",
-    positive: true,
-    icon: <ShoppingBag size={19} />,
-    tone: "orange",
-  },
-  {
-    label: "Ticket promedio",
-    value: "$32.900",
-    before: "$30.700",
-    delta: "+7%",
-    positive: true,
-    icon: <Target size={19} />,
-    tone: "green",
-  },
-  {
-    label: "Tiempo de entrega",
-    value: "28 min",
-    before: "46 min",
-    delta: "−39%",
-    positive: true,
-    icon: <Clock3 size={19} />,
-    tone: "blue",
-  },
-] as const;
+function startOfDay(date = new Date()): number {
+  const value = new Date(date);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+function startOfWeek(date = new Date()): number {
+  const value = new Date(date);
+  const offset = (value.getDay() + 6) % 7; // lunes como primer día
+  value.setDate(value.getDate() - offset);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+function startOfMonth(date = new Date()): number {
+  const value = new Date(date);
+  value.setDate(1);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+/** El esquema actual no tiene un estado "cancelled"; se deja preparado por si
+ *  se agrega en el futuro sin contarlo como venta. */
+function isCancelled(order: Order): boolean {
+  return (order.status as string) === "cancelled";
+}
+
+function sumTotals(orders: Order[]): number {
+  return orders.reduce((sum, order) => sum + order.total, 0);
+}
+
+function monthKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${date.getMonth()}`;
+}
+
+function paidOrdersOf(orders: Order[]): Order[] {
+  return orders.filter((order) => Boolean(order.paidAt) && !isCancelled(order));
+}
+
+function buildMonthlySeries(orders: Order[], monthsCount: number) {
+  const now = new Date();
+  const buckets = Array.from({ length: monthsCount }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (monthsCount - 1 - index), 1);
+    return {
+      key: `${date.getFullYear()}-${date.getMonth()}`,
+      label: MONTH_LABELS[date.getMonth()],
+      value: 0,
+    };
+  });
+  const index = new Map(buckets.map((bucket) => [bucket.key, bucket]));
+  for (const order of orders) {
+    if (!order.paidAt) continue;
+    const bucket = index.get(monthKey(order.paidAt));
+    if (bucket) bucket.value += order.total;
+  }
+  return buckets;
+}
+
+function dataSourceLabel(mode: DataMode): string {
+  return mode === "supabase" ? "Supabase" : "almacenamiento local";
+}
 
 export default function SuperAdminApp() {
+  const { state, refreshData } = useApp();
   const { notify } = useToast();
   const [period, setPeriod] = useState<"6m" | "12m">("6m");
-  const [periodOpen, setPeriodOpen] = useState(false);
   const [projectionOpen, setProjectionOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [registeredClients, setRegisteredClients] = useState<number | null>(null);
+  const [clientsChecked, setClientsChecked] = useState(dataMode !== "supabase");
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+
+  const loadRegisteredClients = useCallback(async () => {
+    if (dataMode !== "supabase") {
+      setRegisteredClients(null);
+      setClientsChecked(true);
+      return;
+    }
+    try {
+      setRegisteredClients(await fetchRegisteredClientsCount());
+    } catch {
+      setRegisteredClients(null);
+    } finally {
+      setClientsChecked(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRegisteredClients();
+  }, [loadRegisteredClients]);
+
+  // La vista se alimenta de los pedidos; si Realtime o una recarga los cambia,
+  // la marca de "Actualizado" debe reflejarlo.
+  useEffect(() => {
+    setUpdatedAt(Date.now());
+  }, [state.orders]);
+
+  const paidOrders = useMemo(() => paidOrdersOf(state.orders), [state.orders]);
+  const unpaidOrders = useMemo(
+    () => state.orders.filter((order) => !order.paidAt && !isCancelled(order)),
+    [state.orders],
+  );
+  const cancelledOrders = useMemo(
+    () => state.orders.filter(isCancelled),
+    [state.orders],
+  );
+  const completedOrders = useMemo(
+    () => state.orders.filter((order) => !isCancelled(order) && order.status === "delivered"),
+    [state.orders],
+  );
+  const pendingOrders = useMemo(
+    () => state.orders.filter((order) => !isCancelled(order) && order.status !== "delivered"),
+    [state.orders],
+  );
+
+  const totalSales = sumTotals(paidOrders);
+  const pendingAmount = sumTotals(unpaidOrders);
+  const salesToday = sumTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfDay()),
+  );
+  const salesWeek = sumTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfWeek()),
+  );
+  const salesMonth = sumTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfMonth()),
+  );
+  const averageTicket = paidOrders.length
+    ? Math.round(totalSales / paidOrders.length)
+    : 0;
+
+  const paymentBreakdown = useMemo(
+    () =>
+      (Object.keys(PAYMENT_LABELS) as PaymentMethod[])
+        .map((method) => {
+          const orders = paidOrders.filter((order) => order.paymentMethod === method);
+          return { method, count: orders.length, amount: sumTotals(orders) };
+        })
+        .filter((row) => row.count > 0)
+        .sort((a, b) => b.amount - a.amount),
+    [paidOrders],
+  );
+
+  const transactions = useMemo(
+    () =>
+      [...paidOrders]
+        .sort((a, b) => (b.paidAt ?? 0) - (a.paidAt ?? 0))
+        .slice(0, 8),
+    [paidOrders],
+  );
+
+  const clientsWithOrders = useMemo(() => {
+    const keys = new Set<string>();
+    for (const order of state.orders) {
+      if (isCancelled(order)) continue;
+      const key = order.phone.replace(/\D/g, "") || order.customerName.trim().toLowerCase();
+      if (key) keys.add(key);
+    }
+    return keys.size;
+  }, [state.orders]);
+  const clientsCount = registeredClients ?? clientsWithOrders;
+  const clientsLabel =
+    registeredClients !== null
+      ? "Clientes registrados"
+      : clientsChecked
+        ? "Clientes con pedidos"
+        : "Clientes registrados";
+  const clientsLabelOne =
+    registeredClients !== null ? "Cliente registrado" : "Cliente con pedidos";
+  const clientsNote =
+    registeredClients !== null
+      ? "Perfiles con rol cliente en Supabase."
+      : dataMode === "supabase" && clientsChecked
+        ? "No se pudo leer la tabla de perfiles; se cuentan teléfonos únicos con pedidos."
+        : "Modo local: se cuentan teléfonos únicos con pedidos.";
+
+  const repeatClients = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const order of paidOrders) {
+      const key = order.phone.replace(/\D/g, "") || order.customerName.trim().toLowerCase();
+      if (!key) continue;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const returning = [...counts.values()].filter((value) => value > 1).length;
+    return counts.size ? Math.round((returning / counts.size) * 100) : 0;
+  }, [paidOrders]);
+
+  const deliveredWithTime = completedOrders.filter(
+    (order) => order.updatedAt > order.createdAt,
+  );
+  const averageDeliveryMinutes = deliveredWithTime.length
+    ? Math.round(
+        deliveredWithTime.reduce(
+          (sum, order) => sum + (order.updatedAt - order.createdAt) / 60_000,
+          0,
+        ) / deliveredWithTime.length,
+      )
+    : 0;
+
+  const completionRate = state.orders.length
+    ? Math.round((completedOrders.length / state.orders.length) * 100)
+    : 0;
+
+  const reviewsAverage = state.reviews.length
+    ? state.reviews.reduce((sum, review) => sum + review.rating, 0) / state.reviews.length
+    : null;
+  const availableProducts = state.products.filter((product) => product.available).length;
+
+  const periodMonths = period === "6m" ? 6 : 12;
+  const chartSeries = buildMonthlySeries(paidOrders, periodMonths);
+  const chartTotal = chartSeries.reduce((sum, point) => sum + point.value, 0);
+  const previousSeries = buildMonthlySeries(paidOrders, periodMonths * 2).slice(
+    0,
+    periodMonths,
+  );
+  const previousTotal = previousSeries.reduce((sum, point) => sum + point.value, 0);
+  const chartDelta =
+    previousTotal > 0
+      ? Math.round(((chartTotal - previousTotal) / previousTotal) * 100)
+      : null;
 
   const downloadExecutiveReport = () => {
     const rows: Array<Array<string | number>> = [
-      ["Reporte ejecutivo DomiTacos", new Date().toLocaleDateString("es-CO")],
+      ["Reporte ejecutivo DomiTacos", new Date().toLocaleString("es-CO")],
+      ["Fuente de datos", dataSourceLabel(dataMode)],
       [],
-      ["Métrica", "Antes de la app", "Después de la app", "Cambio"],
-      ["Ventas mensuales", "$38.400.000", "$71.200.000", "+85%"],
-      ["Pedidos mensuales", 1248, 2164, "+73%"],
-      ["Ticket promedio", "$30.700", "$32.900", "+7%"],
-      ["Tiempo de entrega", "46 min", "28 min", "-39%"],
+      ["Indicador", "Valor"],
+      ["Ventas del día (cobradas)", money(salesToday)],
+      ["Ventas de la semana (cobradas)", money(salesWeek)],
+      ["Ventas del mes (cobradas)", money(salesMonth)],
+      ["Ventas totales (cobradas)", money(totalSales)],
+      ["Por cobrar (pedidos sin pago)", money(pendingAmount)],
+      ["Ticket promedio", money(averageTicket)],
+      ["Pedidos totales", state.orders.length],
+      ["Pedidos pendientes", pendingOrders.length],
+      ["Pedidos completados", completedOrders.length],
+      ["Pedidos cancelados", cancelledOrders.length],
+      [clientsLabel, clientsCount],
+      ["Productos disponibles", `${availableProducts} de ${state.products.length}`],
+      ["Reseñas", state.reviews.length],
       [],
-      ["Canal", "Participación", "Pedidos mensuales"],
-      ["En mesa", "38%", 822],
-      ["A domicilio", "62%", 1342],
+      ["Método de pago", "Cobros", "Ingresos"],
+      ...paymentBreakdown.map((row) => [
+        PAYMENT_LABELS[row.method],
+        row.count,
+        row.amount,
+      ]),
       [],
-      ["Satisfacción", "4.9 / 5", "4.210 clientes activos"],
+      ["Últimas transacciones", "Código", "Cliente", "Fecha", "Método", "Total"],
+      ...transactions.map((order) => [
+        order.code,
+        order.customerName,
+        new Date(order.paidAt ?? order.createdAt).toLocaleString("es-CO"),
+        PAYMENT_LABELS[order.paymentMethod],
+        order.total,
+      ]),
     ];
     downloadFile(
-      `domitacos-reporte-ejecutivo-${new Date().toISOString().slice(0, 10)}.csv`,
+      `domitacos-reporte-real-${new Date().toISOString().slice(0, 10)}.csv`,
       toCsv(rows),
     );
-    notify("Reporte ejecutivo descargado en CSV");
+    notify("Reporte con datos reales descargado en CSV");
   };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshData();
+      await loadRegisteredClients();
+      setUpdatedAt(Date.now());
+      notify("Datos actualizados desde la base de datos", "info");
+    } catch {
+      notify("No se pudieron actualizar los datos. Revisa la conexión.", "error");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const kpis = [
+    {
+      label: "Ventas de hoy",
+      value: compactMoney(salesToday),
+      detail: (() => {
+        const count = paidOrders.filter(
+          (order) => (order.paidAt ?? 0) >= startOfDay(),
+        ).length;
+        return `${count} ${count === 1 ? "cobro registrado" : "cobros registrados"}`;
+      })(),
+      icon: <Wallet size={19} />,
+      tone: "red",
+    },
+    {
+      label: "Ventas de la semana",
+      value: compactMoney(salesWeek),
+      detail: "Desde el lunes, solo pedidos cobrados",
+      icon: <CalendarDays size={19} />,
+      tone: "orange",
+    },
+    {
+      label: "Ventas del mes",
+      value: compactMoney(salesMonth),
+      detail: "Mes calendario en curso",
+      icon: <TrendingUp size={19} />,
+      tone: "green",
+    },
+    {
+      label: "Ventas totales",
+      value: compactMoney(totalSales),
+      detail: `${paidOrders.length} ${
+        paidOrders.length === 1 ? "transacción histórica" : "transacciones históricas"
+      }`,
+      icon: <BarChart3 size={19} />,
+      tone: "blue",
+    },
+  ] as const;
+
+  const maxComparison = Math.max(totalSales, pendingAmount, 1);
 
   return (
     <div className="super-app">
@@ -108,7 +358,7 @@ export default function SuperAdminApp() {
           </span>
         </div>
         <div className="super-topbar__right">
-          <span className="super-view-label">Vista general</span>
+          <span className="super-view-label">Datos del negocio</span>
           <RoleSwitcher tone="light" />
           <div className="super-user">
             <Avatar name="Alejandra Ríos" size="sm" tone="dark" />
@@ -123,45 +373,29 @@ export default function SuperAdminApp() {
       <main className="super-content">
         <div className="super-page-head">
           <div>
-            <span className="eyebrow eyebrow--small">Impacto del negocio · 2026</span>
-            <h1>El crecimiento, <em>en blanco y negro.</em></h1>
+            <span className="eyebrow eyebrow--small">
+              {dataMode === "supabase" ? "Registros de Supabase" : "Registros locales"} ·{" "}
+              {new Date().toLocaleDateString("es-CO", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+            <h1>El negocio, <em>con datos reales.</em></h1>
             <p>
-              Compara cómo operaba DomiTacos antes de la app y qué está pasando hoy.
+              Ventas cobradas, pedidos y operación calculados desde los registros.
+              Los pedidos sin cobro no se cuentan como venta.
             </p>
           </div>
-          <div className="period-selector">
-            <button type="button" onClick={() => setPeriodOpen((value) => !value)}>
-              <CalendarDays size={15} />
-              {period === "6m" ? "Últimos 6 meses" : "Últimos 12 meses"}
-              <ChevronDown size={14} />
-            </button>
-            {periodOpen && (
-              <div className="period-menu">
-                <button
-                  type="button"
-                  className={period === "6m" ? "is-active" : ""}
-                  onClick={() => {
-                    setPeriod("6m");
-                    setPeriodOpen(false);
-                  }}
-                >
-                  Últimos 6 meses
-                  {period === "6m" && <Check size={13} />}
-                </button>
-                <button
-                  type="button"
-                  className={period === "12m" ? "is-active" : ""}
-                  onClick={() => {
-                    setPeriod("12m");
-                    setPeriodOpen(false);
-                  }}
-                >
-                  Últimos 12 meses
-                  {period === "12m" && <Check size={13} />}
-                </button>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            className="super-refresh"
+            onClick={() => void handleRefresh()}
+            disabled={refreshing}
+          >
+            <RefreshCw size={15} className={refreshing ? "spin" : ""} />
+            {refreshing ? "Actualizando…" : "Actualizar datos"}
+          </button>
         </div>
 
         <section className="super-hero">
@@ -169,47 +403,60 @@ export default function SuperAdminApp() {
           <div className="super-hero__grid" />
           <div className="super-hero__copy">
             <span className="super-hero__eyebrow">
-              <span className="live-dot" /> Resultados después de DomiTacos
+              <span className="live-dot" /> Fuente: {dataSourceLabel(dataMode)}
             </span>
             <h2>
-              Más pedidos. Mejor operación.
+              Decisiones con los números
               <br />
-              <em>El mismo sabor.</em>
+              <em>que sí existen.</em>
             </h2>
             <p>
-              La app conectó la cocina, el domicilio y al cliente. Hoy el negocio vende
-              más, entrega mejor y decide con datos.
+              Esta vista no usa cifras de demostración. Cada peso proviene de un pedido
+              con pago registrado y cada pedido se cuenta una sola vez.
             </p>
-            <button
-              type="button"
-              className="btn btn--cream"
-              onClick={downloadExecutiveReport}
-            >
+            <button type="button" className="btn btn--cream" onClick={downloadExecutiveReport}>
               <Download size={16} />
-              Descargar reporte
+              Descargar reporte real
             </button>
           </div>
           <div className="super-hero__impact">
             <div className="super-hero__impact-main">
-              <span>Crecimiento en ventas</span>
-              <strong>+85<span>%</span></strong>
-              <small>después de implementar la app</small>
+              <span>Ingresos cobrados</span>
+              <strong>{compactMoney(totalSales)}</strong>
+              <small>
+                {paidOrders.length}{" "}
+                {paidOrders.length === 1 ? "transacción pagada" : "transacciones pagadas"}
+              </small>
             </div>
             <div className="super-hero__compare">
               <div>
-                <span>Antes</span>
-                <strong>$38,4M</strong>
-                <i><span style={{ width: "42%" }} /></i>
+                <span>Cobrado</span>
+                <strong>{compactMoney(totalSales)}</strong>
+                <i>
+                  <span style={{ width: `${(totalSales / maxComparison) * 100}%` }} />
+                </i>
               </div>
               <div>
-                <span>Después</span>
-                <strong>$71,2M</strong>
-                <i><span style={{ width: "100%" }} /></i>
+                <span>Por cobrar</span>
+                <strong>{compactMoney(pendingAmount)}</strong>
+                <i>
+                  <span style={{ width: `${(pendingAmount / maxComparison) * 100}%` }} />
+                </i>
               </div>
             </div>
             <div className="super-hero__foot">
-              <span><Users size={14} /> 4.210 clientes activos</span>
-              <span><Star size={14} fill="currentColor" /> 4.9 de satisfacción</span>
+              <span>
+                <Users size={14} /> {clientsCount}{" "}
+                {clientsCount === 1
+                  ? clientsLabelOne.toLowerCase()
+                  : clientsLabel.toLowerCase()}
+              </span>
+              <span>
+                <Star size={14} fill="currentColor" />{" "}
+                {reviewsAverage === null
+                  ? "Sin reseñas"
+                  : `${reviewsAverage.toFixed(1)} de satisfacción`}
+              </span>
             </div>
           </div>
         </section>
@@ -219,15 +466,10 @@ export default function SuperAdminApp() {
             <div className={`super-kpi super-kpi--${kpi.tone}`} key={kpi.label}>
               <div className="super-kpi__head">
                 <span className="super-kpi__icon">{kpi.icon}</span>
-                <span className={`trend ${kpi.positive ? "trend--positive" : "trend--negative"}`}>
-                  <ArrowUpRight size={13} /> {kpi.delta}
-                </span>
               </div>
               <span className="super-kpi__label">{kpi.label}</span>
               <strong>{kpi.value}</strong>
-              <span className="super-kpi__before">
-                Antes: <b>{kpi.before}</b>
-              </span>
+              <span className="super-kpi__before">{kpi.detail}</span>
             </div>
           ))}
         </div>
@@ -237,7 +479,7 @@ export default function SuperAdminApp() {
             <div className="panel__head">
               <div>
                 <span className="panel__eyebrow">Evolución</span>
-                <h2>Ventas mes a mes</h2>
+                <h2>Ingresos cobrados por mes</h2>
               </div>
               <div className="segmented">
                 <button
@@ -258,22 +500,42 @@ export default function SuperAdminApp() {
             </div>
             <div className="super-chart-summary">
               <div>
-                <strong>$71,2M</strong>
-                <span className="trend trend--positive">
-                  <TrendingUp size={14} /> +85% vs. antes
-                </span>
+                <strong>{compactMoney(chartTotal)}</strong>
+                {chartDelta === null ? (
+                  <span className="trend">
+                    <Info size={14} /> Sin período anterior comparable
+                  </span>
+                ) : (
+                  <span
+                    className={`trend ${
+                      chartDelta >= 0 ? "trend--positive" : "trend--negative"
+                    }`}
+                  >
+                    <ArrowUpRight size={14} /> {chartDelta >= 0 ? "+" : ""}
+                    {chartDelta}% vs. período anterior
+                  </span>
+                )}
               </div>
               <span>
-                <i className="legend-dot legend-dot--primary" /> Después de la app
-                <i className="legend-dot legend-dot--muted" /> Antes
+                <i className="legend-dot legend-dot--primary" /> Pagos registrados
               </span>
             </div>
-            <GrowthChart period={period} />
+            {chartTotal > 0 ? (
+              <RevenueChart data={chartSeries} />
+            ) : (
+              <div className="super-empty">
+                <BarChart3 size={22} />
+                <strong>Aún no hay pagos en este período</strong>
+                <span>
+                  Cuando el equipo cobre un pedido, aparecerá aquí con su fecha de pago.
+                </span>
+              </div>
+            )}
             <div className="super-chart-note">
-              <Sparkles size={14} />
+              <Info size={14} />
               <span>
-                <strong>Julio 2026:</strong> lanzamiento de DomiTacos. El crecimiento
-                sostenido comienza en ese punto.
+                Suma de <strong>total</strong> por fecha de pago. No incluye pedidos
+                pendientes de cobro ni pedidos cancelados.
               </span>
             </div>
           </section>
@@ -282,13 +544,22 @@ export default function SuperAdminApp() {
             <div className="panel__head">
               <div>
                 <span className="panel__eyebrow">Operación</span>
-                <h2>Efectividad</h2>
+                <h2>Estado de los pedidos</h2>
               </div>
-              <span className="super-badge"><span className="live-dot" /> En vivo</span>
+              <span className="super-badge">
+                <span className="live-dot" /> {state.orders.length} registros
+              </span>
             </div>
             <div className="effectiveness-ring">
               <svg viewBox="0 0 140 140" aria-hidden="true">
-                <circle cx="70" cy="70" r="55" fill="none" stroke="rgba(29,20,16,.08)" strokeWidth="12" />
+                <circle
+                  cx="70"
+                  cy="70"
+                  r="55"
+                  fill="none"
+                  stroke="rgba(29,20,16,.08)"
+                  strokeWidth="12"
+                />
                 <circle
                   cx="70"
                   cy="70"
@@ -298,36 +569,43 @@ export default function SuperAdminApp() {
                   strokeWidth="12"
                   strokeLinecap="round"
                   strokeDasharray="345.6"
-                  strokeDashoffset={345.6 * (1 - 0.94)}
+                  strokeDashoffset={345.6 * (1 - completionRate / 100)}
                   transform="rotate(-90 70 70)"
                 />
               </svg>
               <div>
-                <strong>94%</strong>
-                <span>entregas a tiempo</span>
+                <strong>{completionRate}%</strong>
+                <span>pedidos completados</span>
               </div>
             </div>
             <div className="effectiveness-list">
               <div>
-                <span><Bike size={14} /> Entregas a tiempo</span>
-                <strong>94%</strong>
+                <span><ShoppingBag size={14} /> Pedidos totales</span>
+                <strong>{state.orders.length}</strong>
               </div>
               <div>
-                <span><Repeat2 size={14} /> Clientes que recompra</span>
-                <strong>46%</strong>
+                <span><Clock3 size={14} /> Pendientes</span>
+                <strong>{pendingOrders.length}</strong>
               </div>
               <div>
-                <span><Clock3 size={14} /> Tiempo promedio</span>
-                <strong>28 min</strong>
+                <span><Check size={14} /> Completados</span>
+                <strong>{completedOrders.length}</strong>
               </div>
               <div>
-                <span><ShoppingBag size={14} /> Pedidos cancelados</span>
-                <strong>2,1%</strong>
+                <span><Info size={14} /> Cancelados</span>
+                <strong>{cancelledOrders.length}</strong>
+              </div>
+              <div>
+                <span><Target size={14} /> Ticket promedio</span>
+                <strong>{money(averageTicket)}</strong>
               </div>
             </div>
             <div className="effectiveness-note">
-              <ArrowUpRight size={14} />
-              <span>La efectividad subió 21 puntos desde el lanzamiento.</span>
+              <Info size={14} />
+              <span>
+                El esquema actual no maneja un estado de cancelación. Si se agrega,
+                estos pedidos no se sumarán a las ventas.
+              </span>
             </div>
           </section>
         </div>
@@ -336,220 +614,319 @@ export default function SuperAdminApp() {
           <section className="panel comparison-panel">
             <div className="panel__head">
               <div>
-                <span className="panel__eyebrow">Antes y después</span>
-                <h2>La diferencia en números</h2>
+                <span className="panel__eyebrow">Cobros</span>
+                <h2>Ingresos por método de pago</h2>
               </div>
               <span className="comparison-legend">
-                <i className="legend-dot legend-dot--muted" /> Antes
-                <i className="legend-dot legend-dot--primary" /> Después
+                <i className="legend-dot legend-dot--primary" /> Solo pagos registrados
               </span>
             </div>
-            <div className="comparison-table">
-              <div className="comparison-head">
-                <span>Métrica</span>
-                <span>Antes</span>
-                <span>Después</span>
-                <span>Cambio</span>
-              </div>
-              {[
-                { label: "Ventas mensuales", before: "$38,4M", after: "$71,2M", delta: "+85%", pct: 85 },
-                { label: "Pedidos mensuales", before: "1.248", after: "2.164", delta: "+73%", pct: 73 },
-                { label: "Ticket promedio", before: "$30.700", after: "$32.900", delta: "+7%", pct: 7 },
-                { label: "Tiempo de respuesta", before: "46 min", after: "28 min", delta: "−39%", pct: 39 },
-              ].map((row) => (
-                <div className="comparison-row" key={row.label}>
-                  <span className="comparison-row__label">{row.label}</span>
-                  <span>{row.before}</span>
-                  <span>
-                    <strong>{row.after}</strong>
-                    <i className="comparison-bar"><span style={{ width: `${row.pct}%` }} /></i>
-                  </span>
-                  <span className={row.label === "Tiempo de respuesta" ? "comparison-down" : "comparison-up"}>
-                    {row.delta}
-                  </span>
+            {paymentBreakdown.length > 0 ? (
+              <div className="comparison-table">
+                <div className="comparison-head">
+                  <span>Método</span>
+                  <span>Cobros</span>
+                  <span>Ingresos</span>
+                  <span>%</span>
                 </div>
-              ))}
-            </div>
+                {paymentBreakdown.map((row) => (
+                  <div className="comparison-row" key={row.method}>
+                    <span className="comparison-row__label">{PAYMENT_LABELS[row.method]}</span>
+                    <span>{row.count}</span>
+                    <span>
+                      <strong>{money(row.amount)}</strong>
+                      <i className="comparison-bar">
+                        <span
+                          style={{
+                            width: `${totalSales ? (row.amount / totalSales) * 100 : 0}%`,
+                          }}
+                        />
+                      </i>
+                    </span>
+                    <span className="comparison-up">
+                      {totalSales ? Math.round((row.amount / totalSales) * 100) : 0}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="super-empty super-empty--compact">
+                <Wallet size={22} />
+                <strong>Sin cobros registrados</strong>
+                <span>Los ingresos aparecerán cuando se cobre el primer pedido.</span>
+              </div>
+            )}
             <div className="comparison-foot">
               <Info size={14} />
-              Datos demostrativos basados en los últimos 6 meses de operación.
+              Total cobrado: {money(totalSales)} · Por cobrar: {money(pendingAmount)}
             </div>
           </section>
 
           <section className="panel changes-panel">
             <div className="panel__head">
               <div>
-                <span className="panel__eyebrow">Lo que cambió</span>
-                <h2>Resultados que se sienten</h2>
+                <span className="panel__eyebrow">Movimientos</span>
+                <h2>Historial de transacciones</h2>
               </div>
             </div>
-            <div className="changes-list">
-              <div className="change-item">
-                <span className="change-item__icon change-item__icon--red"><Store size={17} /></span>
-                <div>
-                  <strong>Más ventas, sin más mesas</strong>
-                  <p>El canal propio de pedidos abrió una nueva fuente de ingresos.</p>
-                </div>
+            {transactions.length > 0 ? (
+              <div className="super-transactions">
+                {transactions.map((order) => (
+                  <div className="super-transaction" key={order.id}>
+                    <span className="super-transaction__icon">
+                      <Wallet size={15} />
+                    </span>
+                    <div className="super-transaction__copy">
+                      <strong>{order.code} · {order.customerName}</strong>
+                      <small>
+                        {new Date(order.paidAt ?? order.createdAt).toLocaleString("es-CO", {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}{" "}
+                        · {PAYMENT_LABELS[order.paymentMethod]}
+                      </small>
+                    </div>
+                    <strong className="super-transaction__amount">{money(order.total)}</strong>
+                  </div>
+                ))}
               </div>
-              <div className="change-item">
-                <span className="change-item__icon change-item__icon--green"><ChefHat size={17} /></span>
-                <div>
-                  <strong>Una cocina más ordenada</strong>
-                  <p>Los pedidos llegan claros y en orden. Menos errores, menos estrés.</p>
-                </div>
+            ) : (
+              <div className="super-empty super-empty--compact">
+                <Clock3 size={22} />
+                <strong>Aún no hay transacciones</strong>
+                <span>El historial se llena con pedidos que tengan pago registrado.</span>
               </div>
-              <div className="change-item">
-                <span className="change-item__icon change-item__icon--orange"><Bike size={17} /></span>
-                <div>
-                  <strong>Entregas más rápidas</strong>
-                  <p>El seguimiento en vivo redujo el tiempo de entrega 18 minutos.</p>
-                </div>
-              </div>
-              <div className="change-item">
-                <span className="change-item__icon change-item__icon--blue"><BarChart3 size={17} /></span>
-                <div>
-                  <strong>Decisiones con datos</strong>
-                  <p>Ahora saben qué se vende, cuándo y qué falta antes de que pase.</p>
-                </div>
-              </div>
-            </div>
+            )}
             <div className="changes-cta">
               <div>
-                <span className="changes-cta__icon"><Sparkles size={18} /></span>
+                <span className="changes-cta__icon"><Info size={18} /></span>
                 <span>
-                  <strong>El siguiente paso</strong>
-                  <small>Expandir a una segunda sucursal</small>
+                  <strong>
+                    {transactions.length
+                      ? `Mostrando ${transactions.length} de ${paidOrders.length} pagos`
+                      : "Sin pagos para mostrar"}
+                  </strong>
+                  <small>Ordenados del más reciente al más antiguo.</small>
                 </span>
               </div>
-              <button type="button" onClick={() => setProjectionOpen(true)}>
-                Ver proyección
-                <ArrowRight size={14} />
-              </button>
             </div>
           </section>
         </div>
 
+        <section className="panel super-business-panel">
+          <div className="panel__head">
+            <div>
+              <span className="panel__eyebrow">Indicadores</span>
+              <h2>Pedidos, clientes y menú</h2>
+            </div>
+            <span className="super-badge">
+              <Store size={12} /> {dataSourceLabel(dataMode)}
+            </span>
+          </div>
+          <div className="super-stat-grid">
+            <div>
+              <small>Pedidos totales</small>
+              <strong>{state.orders.length}</strong>
+              <span>Histórico cargado</span>
+            </div>
+            <div>
+              <small>Pedidos pendientes</small>
+              <strong>{pendingOrders.length}</strong>
+              <span>Sin entregar</span>
+            </div>
+            <div>
+              <small>Pedidos completados</small>
+              <strong>{completedOrders.length}</strong>
+              <span>Entregados o servidos</span>
+            </div>
+            <div>
+              <small>Pedidos cancelados</small>
+              <strong>{cancelledOrders.length}</strong>
+              <span>Estado no contemplado hoy</span>
+            </div>
+            <div>
+              <small>{clientsLabel}</small>
+              <strong>{clientsCount}</strong>
+              <span>{clientsNote}</span>
+            </div>
+            <div>
+              <small>Productos disponibles</small>
+              <strong>{availableProducts} / {state.products.length}</strong>
+              <span>Menú cargado desde la fuente</span>
+            </div>
+            <div>
+              <small>Reseñas registradas</small>
+              <strong>{state.reviews.length}</strong>
+              <span>
+                {reviewsAverage === null
+                  ? "Sin promedio todavía"
+                  : `Promedio ${reviewsAverage.toFixed(1)} / 5`}
+              </span>
+            </div>
+            <div>
+              <small>Equipo registrado</small>
+              <strong>{state.staff.length}</strong>
+              <span>Personal en la fuente de datos</span>
+            </div>
+          </div>
+          <div className="comparison-foot">
+            <Info size={14} />
+            {registeredClients !== null
+              ? "Clientes registrados: perfiles con rol cliente en Supabase (las sesiones anónimas también crean un perfil)."
+              : "Clientes con pedidos: teléfonos únicos en pedidos no cancelados; los perfiles registrados no están disponibles en esta fuente."}{" "}
+            Tiempo promedio de entrega (aprox.):{" "}
+            {averageDeliveryMinutes > 0 ? `${averageDeliveryMinutes} min` : "sin datos"} ·
+            Recompra: {repeatClients}%. Histórico: hasta 2.000 pedidos (límite
+            actual de la consulta).
+          </div>
+        </section>
+
         <footer className="super-footer">
           <span>DomiTacos · Panel de superadministración</span>
           <span>
-            <span className="live-dot" /> Datos actualizados hace 2 min · Prototipo visual
+            <span className="live-dot" /> Actualizado {formatClock(updatedAt)} · Fuente:{" "}
+            {dataSourceLabel(dataMode)}
           </span>
         </footer>
       </main>
 
-      <Modal
+      <ModalProjection
         open={projectionOpen}
         onClose={() => setProjectionOpen(false)}
-        className="projection-modal"
-        label="Proyección de expansión"
-      >
-        <div className="projection-head">
-          <span className="projection-head__icon">
-            <Target size={22} />
-          </span>
-          <div>
-            <span className="eyebrow eyebrow--small">Proyección de expansión</span>
-            <h2>Segunda sucursal DomiTacos</h2>
-            <p>Modelo financiero estimado con el desempeño actual de Zipaquirá.</p>
-          </div>
-        </div>
-
-        <div className="projection-kpis">
-          <div>
-            <small>Inversión inicial</small>
-            <strong>$180M</strong>
-            <span>Adecuación, equipo y marca</span>
-          </div>
-          <div>
-            <small>Ventas proyectadas</small>
-            <strong>$58M / mes</strong>
-            <span>Escenario conservador</span>
-          </div>
-          <div>
-            <small>Punto de equilibrio</small>
-            <strong>7 meses</strong>
-            <span>Con 1.400 pedidos/mes</span>
-          </div>
-        </div>
-
-        <div className="projection-timeline">
-          <span>Hoy</span>
-          <i />
-          <span>Mes 1–2<br /><small>Adecuación</small></span>
-          <i />
-          <span>Mes 3<br /><small>Apertura</small></span>
-          <i />
-          <span>Mes 7<br /><small>Break-even</small></span>
-          <i />
-          <span>Mes 12<br /><small>Rentabilidad</small></span>
-        </div>
-
-        <div className="projection-branches">
-          <article>
-            <span className="projection-branches__icon"><Store size={17} /></span>
-            <div>
-              <strong>Zipaquirá · actual</strong>
-              <small>12 mesas · salón, terraza y barra</small>
-            </div>
-            <span className="projection-branches__tag">Operando</span>
-          </article>
-          <article>
-            <span className="projection-branches__icon projection-branches__icon--next"><Sparkles size={17} /></span>
-            <div>
-              <strong>Sucursal Norte · Chía</strong>
-              <small>16 mesas · cocina centralizada</small>
-            </div>
-            <span className="projection-branches__tag projection-branches__tag--next">Proyectada</span>
-          </article>
-        </div>
-
-        <div className="projection-actions">
-          <button type="button" className="btn btn--ghost" onClick={() => setProjectionOpen(false)}>
-            Cerrar
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => {
-              const rows: Array<Array<string | number>> = [
-                ["Proyección de expansión DomiTacos", new Date().toLocaleDateString("es-CO")],
-                ["Inversión inicial", "$180.000.000"],
-                ["Ventas proyectadas por mes", "$58.000.000"],
-                ["Punto de equilibrio", "7 meses"],
-                ["Pedidos mensuales para break-even", 1400],
-                ["Sucursal propuesta", "Chía, Cundinamarca"],
-              ];
-              downloadFile("domitacos-proyeccion.csv", toCsv(rows));
-              notify("Proyección descargada en CSV");
-            }}
-          >
-            <Download size={15} />
-            Descargar proyección
-          </button>
-        </div>
-      </Modal>
+        onDownload={() => {
+          const rows: Array<Array<string | number>> = [
+            ["Proyección de expansión DomiTacos", new Date().toLocaleDateString("es-CO")],
+            ["Tipo de dato", "Estimación financiera, no un registro histórico"],
+            ["Inversión inicial", "$180.000.000"],
+            ["Ventas proyectadas por mes", "$58.000.000"],
+            ["Punto de equilibrio", "7 meses"],
+            ["Pedidos mensuales para break-even", 1400],
+            ["Sucursal propuesta", "Chía, Cundinamarca"],
+          ];
+          downloadFile("domitacos-proyeccion.csv", toCsv(rows));
+          notify("Proyección descargada en CSV");
+        }}
+      />
     </div>
   );
 }
 
-function GrowthChart({ period }: { period: "6m" | "12m" }) {
+function ModalProjection({
+  open,
+  onClose,
+  onDownload,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDownload: () => void;
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      className="projection-modal"
+      label="Proyección de expansión"
+    >
+      <div className="projection-head">
+        <span className="projection-head__icon">
+          <Target size={22} />
+        </span>
+        <div>
+          <span className="eyebrow eyebrow--small">Proyección de expansión</span>
+          <h2>Segunda sucursal DomiTacos</h2>
+          <p>
+            Modelo financiero <strong>estimado</strong>. No son cifras históricas ni
+            estadísticas de la operación actual.
+          </p>
+        </div>
+      </div>
+
+      <div className="projection-kpis">
+        <div>
+          <small>Inversión inicial</small>
+          <strong>$180M</strong>
+          <span>Adecuación, equipo y marca</span>
+        </div>
+        <div>
+          <small>Ventas proyectadas</small>
+          <strong>$58M / mes</strong>
+          <span>Escenario conservador</span>
+        </div>
+        <div>
+          <small>Punto de equilibrio</small>
+          <strong>7 meses</strong>
+          <span>Con 1.400 pedidos/mes</span>
+        </div>
+      </div>
+
+      <div className="projection-timeline">
+        <span>Hoy</span>
+        <i />
+        <span>Mes 1–2<br /><small>Adecuación</small></span>
+        <i />
+        <span>Mes 3<br /><small>Apertura</small></span>
+        <i />
+        <span>Mes 7<br /><small>Break-even</small></span>
+        <i />
+        <span>Mes 12<br /><small>Rentabilidad</small></span>
+      </div>
+
+      <div className="projection-branches">
+        <article>
+          <span className="projection-branches__icon"><Store size={17} /></span>
+          <div>
+            <strong>Zipaquirá · actual</strong>
+            <small>12 mesas · salón, terraza y barra</small>
+          </div>
+          <span className="projection-branches__tag">Operando</span>
+        </article>
+        <article>
+          <span className="projection-branches__icon projection-branches__icon--next">
+            <Sparkles size={17} />
+          </span>
+          <div>
+            <strong>Sucursal Norte · Chía</strong>
+            <small>16 mesas · cocina centralizada</small>
+          </div>
+          <span className="projection-branches__tag projection-branches__tag--next">
+            Proyectada
+          </span>
+        </article>
+      </div>
+
+      <div className="projection-actions">
+        <button type="button" className="btn btn--ghost" onClick={onClose}>
+          Cerrar
+        </button>
+        <button type="button" className="btn btn--primary" onClick={onDownload}>
+          <Download size={15} />
+          Descargar proyección
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function RevenueChart({
+  data,
+}: {
+  data: Array<{ label: string; value: number }>;
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  useEffect(() => setActiveIndex(null), [period]);
-  const startIndex = period === "6m" ? 5 : 0;
-  const labels = months.slice(startIndex);
-  const before = beforeValues.slice(startIndex);
-  const after = afterValues.slice(startIndex);
   const width = 760;
   const height = 250;
   const padX = 16;
   const padY = 22;
-  const all = [...before, ...after.filter((value): value is number => value !== null)];
-  const max = Math.max(...all) * 1.15;
-  const splitIndex = 7 - startIndex;
-  const xFor = (index: number) => padX + (index / (labels.length - 1)) * (width - padX * 2);
-  const yFor = (value: number) => height - padY - (value / max) * (height - padY * 2);
-  const combined = before.map((value, index) => after[index] ?? value);
-  const points = combined.map((value, index) => [xFor(index), yFor(value)] as const);
+  const max = Math.max(...data.map((point) => point.value), 1) * 1.15;
+  const xFor = (index: number) =>
+    data.length <= 1
+      ? width / 2
+      : padX + (index / (data.length - 1)) * (width - padX * 2);
+  const yFor = (value: number) =>
+    height - padY - (value / max) * (height - padY * 2);
+  const points = data.map((point, index) => [xFor(index), yFor(point.value)] as const);
   const smooth = (pts: ReadonlyArray<readonly [number, number]>) =>
     pts.reduce((path, point, index) => {
       if (index === 0) return `M ${point[0]} ${point[1]}`;
@@ -559,10 +936,9 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
     }, "");
   const linePath = smooth(points);
   const areaPath = `${linePath} L ${points[points.length - 1][0]} ${height - padY} L ${points[0][0]} ${height - padY} Z`;
-  const splitX = xFor(Math.max(0, splitIndex));
-  const tooltipWidth = 166;
-  const tooltipHeight = 62;
   const activePoint = activeIndex === null ? null : points[activeIndex];
+  const tooltipWidth = 156;
+  const tooltipHeight = 52;
   const tooltipX =
     activePoint === null
       ? 0
@@ -576,20 +952,19 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
       : activePoint[1] > padY + tooltipHeight + 12
         ? activePoint[1] - tooltipHeight - 12
         : activePoint[1] + 14;
-  const formatMillions = (value: number | null) =>
-    value === null
-      ? "—"
-      : `$${value.toLocaleString("es-CO", {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        })}M`;
 
   return (
     <div className="growth-chart">
       <div className="growth-chart__y">
-        {["80M", "60M", "40M", "20M", "0"].map((label) => <span key={label}>{label}</span>)}
+        {[1, 0.75, 0.5, 0.25, 0].map((factor) => (
+          <span key={factor}>{compactMoney(max * factor)}</span>
+        ))}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label="Gráfico de crecimiento en ventas">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="group"
+        aria-label="Ingresos cobrados por mes"
+      >
         <defs>
           <linearGradient id="super-area" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#A63D32" stopOpacity=".22" />
@@ -607,35 +982,25 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
             strokeDasharray="3 5"
           />
         ))}
-        <rect x={splitX} y={padY} width={width - padX - splitX} height={height - padY * 2} fill="rgba(232,75,47,.035)" />
-        <line x1={splitX} x2={splitX} y1={padY} y2={height - padY} stroke="rgba(232,75,47,.45)" strokeDasharray="4 5" />
-        <text x={splitX + 8} y={padY + 14} className="growth-chart__marker">Lanzamiento</text>
         <path d={areaPath} fill="url(#super-area)" />
         <path d={linePath} fill="none" stroke="#A63D32" strokeWidth="3" strokeLinecap="round" />
-        {points.map(([x, y], index) => {
-          const isLaunch = index === splitIndex;
-          return (
-            <circle
-              key={index}
-              cx={x}
-              cy={y}
-              r={isLaunch ? 5 : 3}
-              fill="#fff8ef"
-              stroke="#A63D32"
-              strokeWidth={isLaunch ? 3 : 2}
-            />
-          );
-        })}
-        {labels.map((label, index) => {
+        {points.map(([x, y], index) => (
+          <circle
+            key={index}
+            cx={x}
+            cy={y}
+            r={3}
+            fill="#fff8ef"
+            stroke="#A63D32"
+            strokeWidth={2}
+          />
+        ))}
+        {data.map((point, index) => {
           const x = xFor(index);
-          const targetWidth = Math.max(
-            28,
-            ((width - padX * 2) / labels.length) * 0.72,
-          );
-          const afterValue = after[index];
+          const targetWidth = Math.max(28, ((width - padX * 2) / data.length) * 0.72);
           return (
             <rect
-              key={`hover-${label}-${index}`}
+              key={`${point.label}-${index}`}
               className="chart-hover-target chart-hover-target--growth"
               x={x - targetWidth / 2}
               y={padY}
@@ -643,7 +1008,7 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
               height={height - padY * 2}
               role="button"
               tabIndex={0}
-              aria-label={`${label}: antes ${formatMillions(before[index])}, después ${formatMillions(afterValue)}`}
+              aria-label={`${point.label}: ${money(point.value)}`}
               onPointerEnter={() => setActiveIndex(index)}
               onPointerLeave={(event) => {
                 if (event.pointerType === "mouse") setActiveIndex(null);
@@ -669,15 +1034,16 @@ function GrowthChart({ period }: { period: "6m" | "12m" }) {
           >
             <rect width={tooltipWidth} height={tooltipHeight} rx="8" />
             <text x="11" y="17" className="growth-chart__hover-label">
-              {labels[activeIndex]}
+              {data[activeIndex].label}
             </text>
-            <text x="11" y="36">Antes · {formatMillions(before[activeIndex])}</text>
-            <text x="11" y="52">Después · {formatMillions(after[activeIndex])}</text>
+            <text x="11" y="37">Cobrado · {money(data[activeIndex].value)}</text>
           </g>
         )}
       </svg>
       <div className="growth-chart__x">
-        {labels.map((label) => <span key={label}>{label}</span>)}
+        {data.map((point, index) => (
+          <span key={`${point.label}-${index}`}>{point.label}</span>
+        ))}
       </div>
     </div>
   );

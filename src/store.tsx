@@ -594,8 +594,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }));
           return order;
         } catch (error) {
-          reportDbError(error);
-          return null;
+          // El checkout necesita conocer el motivo real para no mostrar una
+          // confirmación falsa ni un aviso genérico.
+          throw error instanceof Error ? error : new Error(messageFrom(error));
         }
       }
 

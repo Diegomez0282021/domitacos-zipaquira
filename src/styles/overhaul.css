@@ -369,6 +369,70 @@ h3 {
   white-space: nowrap;
 }
 
+/* Selector de tema visible en la cabecera del cliente. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--white) 82%, var(--paper));
+}
+
+.theme-toggle svg {
+  flex: 0 0 auto;
+  color: var(--orange-dark);
+}
+
+.theme-toggle.is-dark svg {
+  color: var(--gold);
+}
+
+@media (max-width: 760px) {
+  .theme-toggle {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+  }
+
+  .theme-toggle__label {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  /* En pantallas muy angostas el tema y el carrito pesan más que el acceso
+     directo a instalar; la instalación sigue disponible desde el aviso PWA. */
+  .client-header .header-install {
+    display: none;
+  }
+
+  .client-header__actions {
+    gap: 6px;
+  }
+
+  .theme-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+}
+
 .cart-button {
   min-height: 40px;
   padding: 0 16px;

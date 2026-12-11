@@ -45,6 +45,7 @@ import {
   RoleSwitcher,
   StatusBadge,
   TacoMark,
+  ThemeToggle,
   isModalBackInProgress,
   useToast,
 } from "../components/UI";
@@ -253,6 +254,24 @@ export default function ClientApp() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // El "vuelo" del producto abre el carrito 650 ms después. Si el cliente ya
+  // abrió el carrito o pasó al checkout, ese temporizador no debe reabrirlo
+  // encima del pago.
+  const cartOpenTimer = useRef<number | null>(null);
+
+  const cancelCartOpenTimer = () => {
+    if (cartOpenTimer.current !== null) {
+      window.clearTimeout(cartOpenTimer.current);
+      cartOpenTimer.current = null;
+    }
+  };
+
+  const openCart = () => {
+    cancelCartOpenTimer();
+    setCartOpen(true);
+  };
+
+  useEffect(() => cancelCartOpenTimer, []);
 
   useEffect(() => {
     const current =
@@ -312,6 +331,7 @@ export default function ClientApp() {
       }
 
       if (event.key.toLowerCase() === "c" && !event.metaKey && !event.ctrlKey) {
+        cancelCartOpenTimer();
         setCartOpen(true);
       }
     };
@@ -386,9 +406,13 @@ export default function ClientApp() {
     notify(`${product.name} agregado al pedido`);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (anchor && !reducedMotion && flyProductToCart(product, anchor)) {
-      window.setTimeout(() => setCartOpen(true), 650);
+      cancelCartOpenTimer();
+      cartOpenTimer.current = window.setTimeout(() => {
+        cartOpenTimer.current = null;
+        setCartOpen(true);
+      }, 650);
     } else {
-      setCartOpen(true);
+      openCart();
     }
   };
 
@@ -397,7 +421,7 @@ export default function ClientApp() {
       <ClientHeader
         cartCount={cartItems}
         activeOrder={activeOrder}
-        onCart={() => setCartOpen(true)}
+        onCart={openCart}
         onTracking={openTracking}
         onMenu={() => goToSection("menu")}
         onStory={() => goToSection("story")}
@@ -537,7 +561,7 @@ export default function ClientApp() {
             goHome();
             window.setTimeout(() => goToSection("menu"), 80);
           }}
-          onOpenCart={() => setCartOpen(true)}
+          onOpenCart={openCart}
         />
       )}
 
@@ -559,18 +583,23 @@ export default function ClientApp() {
           addToCart(selectedProduct.id, quantity, notes);
           notify(`${selectedProduct.name} agregado al pedido`);
           setSelectedProduct(null);
-          setCartOpen(true);
+          openCart();
         }}
       />
 
       <CartDrawer
         open={cartOpen}
-        onClose={() => setCartOpen(false)}
+        onClose={() => {
+          cancelCartOpenTimer();
+          setCartOpen(false);
+        }}
         onCheckout={() => {
+          cancelCartOpenTimer();
           setCartOpen(false);
           setCheckoutOpen(true);
         }}
         onMenu={() => {
+          cancelCartOpenTimer();
           setCartOpen(false);
           goToSection("menu");
         }}
@@ -640,6 +669,7 @@ function ClientHeader({
               <strong>Zipaquirá</strong>
             </span>
           </span>
+          <ThemeToggle />
           <div className="header-role">
             <RoleSwitcher />
           </div>
@@ -1540,6 +1570,29 @@ function TablePicker({
   );
 }
 
+function placeOrderErrorMessage(error: unknown): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : "No se pudo conectar con la base de datos.";
+  if (/enum payment_method|invalid input value for enum/i.test(message)) {
+    return "El método de pago elegido aún no está habilitado en la base de datos. Elige Efectivo o pide al equipo que active los demás métodos.";
+  }
+  if (/Se requiere una sesión|anonymous|acceso anónimo/i.test(message)) {
+    return "Tu sesión de cliente no está activa. Recarga la página e inténtalo de nuevo.";
+  }
+  if (/Producto no disponible|no tiene productos/i.test(message)) {
+    return "Uno de los productos ya no está disponible. Revisa tu pedido e inténtalo de nuevo.";
+  }
+  if (/row-level security|permission denied|42501/i.test(message)) {
+    return "La base de datos rechazó el pedido por permisos. Avisa al equipo para revisar la configuración.";
+  }
+  if (/Failed to fetch|network|fetch/i.test(message)) {
+    return "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
+  }
+  return `No pudimos registrar el pedido: ${message}`;
+}
+
 function CheckoutFlow({
   open,
   onClose,
@@ -1561,6 +1614,7 @@ function CheckoutFlow({
   const [scheduledTime, setScheduledTime] = useState("19:00");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(() =>
     window.matchMedia("(min-width: 761px)").matches,
@@ -1602,6 +1656,7 @@ function CheckoutFlow({
       setPayment("cash");
       setErrors({});
       setLoading(false);
+      submittingRef.current = false;
       setSuccessOrder(null);
       setSummaryOpen(window.matchMedia("(min-width: 761px)").matches);
       setTipPercent(0);
@@ -1651,32 +1706,58 @@ function CheckoutFlow({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (loading || submittingRef.current) return;
+
     if (step === 1) {
       if (validateDetails()) setStep(2);
       return;
     }
+
+    if (!lines.length) {
+      notify("Tu pedido está vacío. Agrega productos antes de confirmar.", "error");
+      return;
+    }
+
+    // Se vuelve a validar antes de enviar: si el cliente editó sus datos y
+    // volvió al pago, no se crea un pedido incompleto.
+    if (!validateDetails()) {
+      setStep(1);
+      notify("Revisa los datos obligatorios para continuar.", "error");
+      return;
+    }
+
+    // Evita pedidos duplicados por doble clic o doble envío del formulario.
+    submittingRef.current = true;
     setLoading(true);
-    window.setTimeout(() => {
-      const deliveryNote =
-        !dineIn && deliveryMode === "scheduled" && scheduledTime
-          ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
-          : details.addressNotes;
-      void placeOrder({ ...details, addressNotes: deliveryNote }, payment, tipAmount)
-        .then((created) => {
-          if (created) {
-            setSuccessOrder(created);
-            notify("Pedido recibido. Confirma por WhatsApp para validarlo", "info");
-          } else {
-            notify(
-              "No pudimos crear el pedido. Revisa tu carrito e inténtalo de nuevo.",
-              "error",
-            );
-          }
-        })
-        .finally(() => setLoading(false));
-    }, 850);
+
+    const deliveryNote =
+      !dineIn && deliveryMode === "scheduled" && scheduledTime
+        ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
+        : details.addressNotes;
+
+    try {
+      const created = await placeOrder(
+        { ...details, addressNotes: deliveryNote },
+        payment,
+        tipAmount,
+      );
+      if (created) {
+        setSuccessOrder(created);
+        notify("Pedido registrado. Confirma por WhatsApp para validarlo", "info");
+      } else {
+        notify(
+          "No pudimos registrar el pedido. Revisa tu carrito e inténtalo de nuevo.",
+          "error",
+        );
+      }
+    } catch (error) {
+      notify(placeOrderErrorMessage(error), "error");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+    }
   };
 
   return (
@@ -1722,7 +1803,7 @@ function CheckoutFlow({
       {successOrder ? (
         <OrderSuccess order={successOrder} onTrack={onTrack} onHome={onHome} />
       ) : (
-        <form className="checkout-body" onSubmit={handleSubmit}>
+        <form className="checkout-body" onSubmit={handleSubmit} aria-busy={loading}>
           <div className="checkout-main">
             <button type="button" className="back-link" onClick={step === 1 ? onClose : () => setStep(1)}>
               <ArrowLeft size={15} />

@@ -400,6 +400,32 @@ export function RoleSwitcher({
   );
 }
 
+/**
+ * Control visible de tema. Reutiliza el mismo estado y la misma función
+ * `setTheme` del contexto: no crea un sistema de temas paralelo.
+ */
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const { state, setTheme } = useApp();
+  const isDark = state.theme === "dark";
+  const nextTheme = isDark ? "light" : "dark";
+
+  return (
+    <button
+      type="button"
+      className={`theme-toggle ${isDark ? "is-dark" : ""} ${className}`.trim()}
+      onClick={() => setTheme(nextTheme)}
+      aria-label={`Cambiar a tema ${nextTheme === "dark" ? "oscuro" : "claro"}`}
+      aria-pressed={isDark}
+      title={`Cambiar a tema ${nextTheme === "dark" ? "oscuro" : "claro"}`}
+    >
+      {isDark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+      <span className="theme-toggle__label">
+        {isDark ? "Modo claro" : "Modo oscuro"}
+      </span>
+    </button>
+  );
+}
+
 export function StatusBadge({
   status,
   label,

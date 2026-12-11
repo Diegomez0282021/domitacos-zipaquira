@@ -128,6 +128,21 @@ export async function fetchStaff(): Promise<StaffMember[]> {
   return ((data ?? []) as StaffRow[]).map(staffFromRow);
 }
 
+/**
+ * Clientes con perfil registrado. Solo el personal autenticado puede leer
+ * `profiles` (RLS), por eso se usa en el panel de superadministración y no en
+ * la tienda pública.
+ */
+export async function fetchRegisteredClientsCount(): Promise<number> {
+  const supabase = requireSupabase();
+  const { count, error } = await supabase
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "client");
+  if (error) fail(error);
+  return count ?? 0;
+}
+
 export async function fetchReviews(): Promise<Review[]> {
   const supabase = requireSupabase();
   const { data, error } = await supabase

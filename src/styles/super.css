@@ -889,3 +889,176 @@
   align-items: center;
   gap: 5px;
 }
+
+/* En oscuro, el botón claro del hero necesita texto oscuro para contraste. */
+[data-theme="dark"] .super-hero .btn--cream {
+  background: var(--gold);
+  color: #1d130e;
+}
+
+/* ---------- Datos reales: refresco, vacíos e historial ---------- */
+.super-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.super-refresh:hover:not(:disabled) {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.super-refresh:disabled {
+  cursor: progress;
+  opacity: 0.62;
+}
+
+.super-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 190px;
+  margin-top: 14px;
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.super-empty svg {
+  color: var(--muted);
+}
+
+.super-empty strong {
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.super-empty span {
+  max-width: 320px;
+  font-size: 8.5px;
+  line-height: 1.5;
+}
+
+.super-empty--compact {
+  min-height: 150px;
+}
+
+.super-transactions {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.super-transaction {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 2px;
+  border-bottom: 1px solid rgba(33, 22, 17, 0.06);
+}
+
+.super-transaction:last-child {
+  border-bottom: 0;
+}
+
+.super-transaction__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.super-transaction__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.super-transaction__copy strong {
+  overflow: hidden;
+  font-size: 9px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.super-transaction__copy small {
+  color: var(--muted);
+  font-size: 7.5px;
+}
+
+.super-transaction__amount {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.super-business-panel {
+  margin-top: 13px;
+  padding: 19px;
+}
+
+.super-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.super-stat-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper-2);
+}
+
+.super-stat-grid small {
+  color: var(--muted);
+  font-size: 7.5px;
+}
+
+.super-stat-grid strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.super-stat-grid span {
+  color: var(--muted);
+  font-size: 7.5px;
+  line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .super-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
