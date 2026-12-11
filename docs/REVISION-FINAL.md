@@ -87,7 +87,8 @@ botón **Editar datos** permite cambiar:
 - Nombre.
 - Dirección.
 - Teléfono.
-- Horario de atención.
+- Horarios de atención: se pueden agregar varias franjas, por ejemplo
+  “Lunes a jueves” y “Viernes a domingo” con horarios distintos.
 
 Los cambios se guardan en `business_settings` cuando Supabase está conectado y
 en `localStorage` en modo demo. Se reflejan en:
