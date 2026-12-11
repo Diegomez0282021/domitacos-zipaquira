@@ -11,14 +11,14 @@ Las credenciales compartidas corresponden a:
 | `domicilios@domitacos.co` | Domiciliario |
 | `mesero@domitacos.co` | Mesero |
 
-**No se recibió una cuenta `admin@domitacos.co`.** La cuenta de
-superadministrador sí puede abrir la vista de Administración, pero si se quiere
-una cuenta exclusiva de administración hay que crearla en Supabase.
+En la base de producción **sí existe** `admin@domitacos.co` y su perfil ya tiene
+rol `admin`. Sin embargo, no se recibió su contraseña y la contraseña por
+defecto del resto del equipo (`Temporal123!`) no funciona para esa cuenta.
 
-No es posible crear usuarios de Supabase desde este repositorio: el proyecto
-solo contiene la llave pública del frontend y no tiene `SUPABASE_DB_URL` ni una
-`service_role key`. La creación se hace desde el panel de Supabase o con la
-Admin API usando una llave secreta que no debe vivir en el repo.
+Por eso no hay que crear un usuario duplicado: hay que **restablecer la
+contraseña** de la cuenta existente. El correo `admin@domitacos.co` no sirve
+para recuperación automática (el dominio no recibe el enlace), así que el
+restablecimiento debe hacerse desde Supabase.
 
 ## 2. Verificar qué cuentas existen
 
@@ -36,27 +36,43 @@ left join public.profiles p on p.id = u.id
 order by u.email;
 ```
 
-Si `admin@domitacos.co` no aparece, la cuenta no existe.
+`admin@domitacos.co` debe aparecer con rol `admin`.
 
-## 3. Crear la cuenta de administración
+## 3. Restablecer la contraseña de administración
 
-1. Entra a **Authentication → Users → Add user**.
-2. Correo: `admin@domitacos.co`.
-3. Contraseña: usa una contraseña fuerte y única (no reutilices
-   `Temporal123!`). Guárdala en un gestor de contraseñas.
-4. Activa **Auto Confirm User**.
-5. En **SQL Editor**, asigna el rol:
+En **SQL Editor** de Supabase, ejecuta (reemplaza la contraseña por una fuerte y
+única; no la guardes en el repositorio):
 
 ```sql
-update public.profiles p
-set role = 'admin',
-    full_name = coalesce(nullif(p.full_name, ''), 'Administración DomiTacos')
-from auth.users u
-where p.id = u.id
-  and u.email = 'admin@domitacos.co';
+create extension if not exists pgcrypto;
+
+update auth.users
+set encrypted_password = crypt('TU_CONTRASEÑA_NUEVA', gen_salt('bf')),
+    email_confirmed_at = coalesce(email_confirmed_at, now()),
+    updated_at = now()
+where email = 'admin@domitacos.co';
 ```
 
-6. Opcionalmente, enlaza la cuenta con la ficha de personal:
+Comprueba el perfil (debe seguir siendo `admin`):
+
+```sql
+select p.role, p.full_name
+from public.profiles p
+join auth.users u on u.id = p.id
+where u.email = 'admin@domitacos.co';
+```
+
+Si el perfil no existiera:
+
+```sql
+insert into public.profiles (id, full_name, role)
+select id, 'Administración DomiTacos', 'admin'
+from auth.users
+where email = 'admin@domitacos.co'
+on conflict (id) do update set role = 'admin';
+```
+
+Opcionalmente, enlaza la cuenta con la ficha de personal:
 
 ```sql
 update public.staff s
@@ -67,8 +83,8 @@ where u.email = 'admin@domitacos.co'
   and s.name = 'Valentina Ruiz';
 ```
 
-> Repite el mismo procedimiento para cualquier cuenta nueva. El correo debe
-> crearse primero en **Authentication → Users**.
+> Para cuentas nuevas, el correo debe crearse primero en
+> **Authentication → Users** y luego asignar el rol desde **SQL Editor**.
 
 ## 4. Cuentas de cliente
 
@@ -98,6 +114,8 @@ aviso y el cliente podrá entrar después de confirmarlo.
 
 - Cambia las contraseñas `Temporal123!` por contraseñas únicas.
 - No guardes contraseñas en el repositorio ni en capturas.
+- Usa correos reales con buzón accesible para las cuentas del equipo; así
+  funcionan la confirmación y la recuperación de contraseña.
 - Activa confirmación de correo para las cuentas del personal.
 - Revisa periódicamente la lista de usuarios y desactiva cuentas que ya no se
   usen.
