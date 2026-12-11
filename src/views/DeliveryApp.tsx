@@ -35,11 +35,31 @@ import {
 const COURIER = "Diego Ramírez";
 
 export default function DeliveryApp() {
-  const { state, updateOrderStatus } = useApp();
+  const { state, staffSession, updateOrderStatus } = useApp();
   const { notify } = useToast();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [routeOrder, setRouteOrder] = useState<Order | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
+
+  const courier = useMemo(() => {
+    if (!staffSession) {
+      return state.staff.find((member) => member.role === "Domiciliario");
+    }
+    return (
+      state.staff.find((member) => member.profileId === staffSession.id) ??
+      state.staff.find(
+        (member) =>
+          member.role === "Domiciliario" &&
+          member.name.trim().toLowerCase() ===
+            staffSession.fullName.trim().toLowerCase(),
+      ) ??
+      state.staff.find((member) => member.role === "Domiciliario")
+    );
+  }, [staffSession, state.staff]);
+  const courierName = courier?.name ?? staffSession?.fullName ?? COURIER;
+  const courierRating =
+    courier?.rating !== undefined ? courier.rating.toFixed(1) : "—";
+  const courierDeliveries = courier?.deliveries ?? 0;
 
   const goHome = () => {
     setSelectedOrder(null);
@@ -51,13 +71,13 @@ export default function DeliveryApp() {
     (order) =>
       order.serviceType === "delivery" &&
       order.status === "ready" &&
-      (!order.courier || order.courier === COURIER),
+      (!order.courier || order.courier === courierName),
   );
   const activeOrders = state.orders.filter(
     (order) =>
       order.serviceType === "delivery" &&
       (order.status === "picked_up" || order.status === "on_the_way") &&
-      (!order.courier || order.courier === COURIER),
+      (!order.courier || order.courier === courierName),
   );
   const completedOrders = useMemo(
     () =>
@@ -66,16 +86,49 @@ export default function DeliveryApp() {
         .sort((a, b) => b.updatedAt - a.updatedAt),
     [state.orders],
   );
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const completedToday = completedOrders.filter(
+    (order) => order.updatedAt >= todayStart.getTime(),
+  );
+  const earningsToday = completedToday.reduce(
+    (sum, order) => sum + (order.deliveryFee ?? 0) + (order.tip ?? 0),
+    0,
+  );
+  const tipsToday = completedToday.reduce(
+    (sum, order) => sum + (order.tip ?? 0),
+    0,
+  );
+  const activeDue = activeOrders.reduce(
+    (sum, order) => sum + (order.paidAt ? 0 : order.total),
+    0,
+  );
+  const effectiveness =
+    completedOrders.length + activeOrders.length > 0
+      ? Math.round(
+          (completedOrders.length /
+            (completedOrders.length + activeOrders.length)) *
+            100,
+        )
+      : 0;
+  const shiftProgress =
+    completedToday.length + activeOrders.length > 0
+      ? Math.round(
+          (completedToday.length /
+            (completedToday.length + activeOrders.length)) *
+            100,
+        )
+      : 0;
 
   const acceptOrder = (order: Order) => {
-    void updateOrderStatus(order.id, "picked_up", COURIER);
+    void updateOrderStatus(order.id, "picked_up", courierName);
     notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
   };
   const startRoute = (order: Order) => {
     setRouteOrder(order);
   };
   const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
-    void updateOrderStatus(order.id, "on_the_way", COURIER);
+    void updateOrderStatus(order.id, "on_the_way", courierName);
     notify(
       `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
         provider === "maps" ? "Google Maps" : "Waze"
@@ -85,7 +138,7 @@ export default function DeliveryApp() {
     setSelectedOrder(null);
   };
   const deliver = (order: Order) => {
-    void updateOrderStatus(order.id, "delivered", COURIER);
+    void updateOrderStatus(order.id, "delivered", courierName);
     notify(`Pedido ${order.code} entregado. ¡Bien hecho!`);
     setSelectedOrder(null);
   };
@@ -111,9 +164,9 @@ export default function DeliveryApp() {
             <MessageCircle size={17} />
           </button>
           <div className="courier-user">
-            <Avatar name={COURIER} size="sm" tone="green" />
+            <Avatar name={courierName} size="sm" tone="green" />
             <span>
-              <strong>{COURIER}</strong>
+              <strong>{courierName}</strong>
               <small>Domiciliario</small>
             </span>
           </div>
@@ -140,12 +193,12 @@ export default function DeliveryApp() {
             </span>
             <span>
               <small>Turno actual</small>
-              <strong>12:00 p.m. – 8:00 p.m.</strong>
+              <strong>{courier?.shift ?? "Horario sin asignar"}</strong>
             </span>
             <span className="delivery-shift__progress">
-              <span style={{ width: "46%" }} />
+              <span style={{ width: `${shiftProgress}%` }} />
             </span>
-            <small>46% completado</small>
+            <small>{shiftProgress}% completado</small>
           </div>
         </div>
 
@@ -159,7 +212,7 @@ export default function DeliveryApp() {
               <strong>{completedOrders.length}</strong>
             </div>
             <span className="delivery-stat__foot">
-              <TrendingUp size={12} /> +2 hoy
+              <TrendingUp size={12} /> {completedToday.length} hoy
             </span>
           </div>
           <div className="delivery-stat">
@@ -178,9 +231,11 @@ export default function DeliveryApp() {
             </span>
             <div>
               <small>Ganancias de hoy</small>
-              <strong>$38.400</strong>
+              <strong>{money(earningsToday)}</strong>
             </div>
-            <span className="delivery-stat__foot">+ $9.600 propinas</span>
+            <span className="delivery-stat__foot">
+              + {money(tipsToday)} propinas
+            </span>
           </div>
           <div className="delivery-stat">
             <span className="delivery-stat__icon delivery-stat__icon--blue">
@@ -188,9 +243,9 @@ export default function DeliveryApp() {
             </span>
             <div>
               <small>Calificación</small>
-              <strong>4.9</strong>
+              <strong>{courierRating}</strong>
             </div>
-            <span className="delivery-stat__foot">420 entregas</span>
+            <span className="delivery-stat__foot">{courierDeliveries} entregas</span>
           </div>
         </div>
 
@@ -303,27 +358,34 @@ export default function DeliveryApp() {
                 <span className="courier-online"><span className="live-dot" /> Activo</span>
               </div>
               <div className="delivery-turn-card__earnings">
-                <small>Ganancias estimadas</small>
-                <strong>$52.800</strong>
-                <span>Incluye propinas y bonificación</span>
+                <small>Ganancias de hoy</small>
+                <strong>{money(earningsToday)}</strong>
+                <span>Incluye domicilios y propinas</span>
               </div>
               <div className="delivery-turn-card__metrics">
                 <div>
-                  <strong>8</strong>
+                  <strong>{completedToday.length}</strong>
                   <small>Entregas</small>
                 </div>
                 <div>
-                  <strong>2.4 km</strong>
-                  <small>Distancia</small>
+                  <strong>{money(activeDue)}</strong>
+                  <small>Por cobrar</small>
                 </div>
                 <div>
-                  <strong>98%</strong>
+                  <strong>{effectiveness}%</strong>
                   <small>Efectividad</small>
                 </div>
               </div>
               <div className="delivery-turn-card__meter">
-                <div><span>Meta del turno</span><strong>8/12</strong></div>
-                <div className="delivery-turn-card__bar"><span style={{ width: "66%" }} /></div>
+                <div>
+                  <span>Avance del turno</span>
+                  <strong>
+                    {completedToday.length}/{completedToday.length + activeOrders.length}
+                  </strong>
+                </div>
+                <div className="delivery-turn-card__bar">
+                  <span style={{ width: `${shiftProgress}%` }} />
+                </div>
               </div>
             </div>
 
