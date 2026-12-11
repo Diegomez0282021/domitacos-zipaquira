@@ -21,7 +21,7 @@ login funciona.
 
 ## 2. El rol se deduce de la credencial
 
-1. El usuario entra por **Acceso para el equipo**.
+1. El usuario entra por **Mi cuenta**, la misma pantalla para clientes y equipo.
 2. Supabase valida correo y contraseña.
 3. `getStaffSession()` lee `profiles.role`.
 4. La app abre el panel correspondiente:
@@ -39,14 +39,17 @@ Verificado con `mesero@domitacos.co` → abrió el módulo de Mesero y mostró
 
 - El visitante sin sesión solo ve **Mi cuenta**.
 - No hay selector público de roles en producción.
-- El login no menciona cocina, mesas, domicilios, reportes ni cargos.
+- Tampoco existe un botón separado de “Acceso para el equipo”: todos usan la
+  misma pantalla de cuenta.
+- El texto del login es neutral (pedidos, seguimiento y direcciones); no
+  menciona cocina, mesas, reportes ni cargos.
 - El personal autenticado solo ve las vistas que su rol permite.
 
 El selector de roles sigue existiendo únicamente en el modo demo local.
 
 ## 4. Cuenta de cliente
 
-En **Mi cuenta → Crear cuenta** el cliente registra:
+En la misma pantalla **Mi cuenta → Crear cuenta** el cliente registra:
 
 - Nombre.
 - Correo.

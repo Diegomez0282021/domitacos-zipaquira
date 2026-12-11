@@ -285,6 +285,38 @@ export async function signUpCustomerRemote(
   return { session, needsConfirmation: false };
 }
 
+export type UnifiedSignInResult =
+  | { kind: "staff"; staff: StaffSession }
+  | { kind: "customer"; customer: CustomerSession };
+
+/**
+ * Un solo formulario para clientes y equipo. El perfil de la cuenta decide a
+ * qué panel entrar; el usuario nunca ve una lista de roles.
+ */
+export async function signInUnifiedRemote(
+  email: string,
+  password: string,
+): Promise<UnifiedSignInResult> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+  if (!data.user) throw new Error("No pudimos iniciar la sesión.");
+
+  const staff = await getStaffSession();
+  if (staff) return { kind: "staff", staff };
+
+  const customer = await getCustomerSession();
+  if (customer) return { kind: "customer", customer };
+
+  await supabase.auth.signOut();
+  throw new Error(
+    "Esta cuenta no tiene acceso. Contacta al responsable de tu área.",
+  );
+}
+
 export async function signInCustomerRemote(
   email: string,
   password: string,

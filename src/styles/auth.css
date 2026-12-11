@@ -270,6 +270,36 @@
   color: var(--red);
 }
 
+.staff-login__confirmation {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.staff-login__confirmation svg {
+  color: var(--green);
+}
+
+.staff-login__confirmation p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.staff-login--overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  overflow-y: auto;
+}
+
 @keyframes staff-login-spin {
   to {
     transform: rotate(360deg);

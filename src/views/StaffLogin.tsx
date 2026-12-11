@@ -1,24 +1,83 @@
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Eye, EyeOff, Loader2, LockKeyhole, Mail } from "lucide-react";
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  UserRound,
+} from "lucide-react";
 import { Brand } from "../components/UI";
 import { useApp } from "../store";
 
-export default function StaffLogin() {
-  const { signIn, authBusy, setRole, requestPasswordReset } = useApp();
+/**
+ * Pantalla única de acceso para clientes y equipo.
+ *
+ * El diseño es el mismo que el de la versión desplegada (panel de marca +
+ * tarjeta de acceso), pero el texto es neutral: no revela roles, áreas internas
+ * ni que el negocio use la app para operación. La credencial decide el panel.
+ */
+export default function StaffLogin({
+  overlay = false,
+  onClose,
+}: {
+  overlay?: boolean;
+  onClose?: () => void;
+}) {
+  const { authenticate, signUpCustomer, requestPasswordReset, setRole } = useApp();
+  const [mode, setMode] = useState<"login" | "signup" | "recover">("login");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [mode, setMode] = useState<"login" | "recover">("login");
-  const [recoverBusy, setRecoverBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState(false);
 
-  const handleSubmit = async (event: FormEvent) => {
+  const close = () => {
+    if (onClose) onClose();
+    else setRole("client");
+  };
+
+  const resetFeedback = () => {
+    setError("");
+    setNotice("");
+    setConfirmation(false);
+  };
+
+  const handleLogin = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    const result = await signIn(email, password);
-    if (!result.ok) {
-      setError(result.error ?? "No pudimos iniciar sesión.");
+    setBusy(true);
+    try {
+      const result = await authenticate(email, password);
+      if (!result.ok) {
+        setError(result.error ?? "No pudimos iniciar sesión.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignup = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const result = await signUpCustomer(fullName, email, password);
+      if (!result.ok) {
+        setError(result.error ?? "No pudimos crear la cuenta.");
+        return;
+      }
+      if (result.needsConfirmation) {
+        setConfirmation(true);
+        return;
+      }
+      if (onClose) onClose();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -26,7 +85,7 @@ export default function StaffLogin() {
     event.preventDefault();
     setError("");
     setNotice("");
-    setRecoverBusy(true);
+    setBusy(true);
     try {
       const result = await requestPasswordReset(email);
       if (!result.ok) {
@@ -37,36 +96,39 @@ export default function StaffLogin() {
         "Si el correo existe, recibirás un enlace para restablecer tu contraseña.",
       );
     } finally {
-      setRecoverBusy(false);
+      setBusy(false);
     }
   };
 
+  const title =
+    mode === "recover"
+      ? "Recuperar contraseña"
+      : mode === "signup"
+        ? "Crea tu cuenta"
+        : "Ingresa a tu cuenta";
+
   return (
-    <main className="staff-login">
+    <main className={`staff-login ${overlay ? "staff-login--overlay" : ""}`}>
       <section className="staff-login__intro">
         <Brand tone="dark" />
         <div className="staff-login__pitch">
-          <span className="eyebrow">Panel del equipo</span>
-          <h1>Todo el servicio, en una sola pantalla.</h1>
+          <span className="eyebrow">Tu cuenta</span>
+          <h1>Tu antojo, en una sola pantalla.</h1>
           <p>
-            Cocina, mesas, domicilios y reportes en tiempo real. Ingresa con la
-            cuenta que te asignó la administradora.
+            Pide a domicilio, sigue tu pedido y guarda tus datos de entrega. Todo
+            desde tu cuenta.
           </p>
         </div>
         <ul className="staff-login__points">
-          <li>Pedidos sincronizados al instante</li>
-          <li>Cobros y mesas sin papeles</li>
-          <li>Reportes del día siempre al día</li>
+          <li>Pide en minutos</li>
+          <li>Sigue tu pedido en vivo</li>
+          <li>Guarda tus direcciones</li>
         </ul>
       </section>
 
       <section className="staff-login__panel">
         <div className="staff-login__card">
-          <button
-            type="button"
-            className="staff-login__back"
-            onClick={() => setRole("client")}
-          >
+          <button type="button" className="staff-login__back" onClick={close}>
             <ArrowLeft size={15} />
             Volver a la tienda
           </button>
@@ -75,81 +137,110 @@ export default function StaffLogin() {
             <span className="staff-login__badge">
               <LockKeyhole size={16} />
             </span>
-            <h2>{mode === "recover" ? "Recuperar contraseña" : "Ingreso del personal"}</h2>
+            <h2>
+              {confirmation
+                ? "Revisa tu correo"
+                : mode === "login"
+                  ? "Ingresa a tu cuenta"
+                  : title}
+            </h2>
             <p>
-              {mode === "recover"
-                ? "Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña."
-                : "Correo y contraseña de tu cuenta DomiTacos."}
+              {confirmation
+                ? "Si el correo es nuevo, recibirás un enlace para confirmar la cuenta."
+                : mode === "recover"
+                  ? "Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña."
+                  : mode === "signup"
+                    ? "Guarda tus pedidos y tus datos de entrega para la próxima."
+                    : "Correo y contraseña de tu cuenta."}
             </p>
           </header>
 
-          {mode === "recover" ? (
-            <form className="staff-login__form" onSubmit={handleRecover}>
-              <label className="staff-login__field">
-                <span>Correo</span>
-                <div className="staff-login__control">
-                  <Mail size={16} />
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="tu correo"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    required
-                    autoFocus
-                  />
-                </div>
-              </label>
-
-              {error && (
-                <p className="staff-login__error" role="alert">
-                  {error}
-                </p>
-              )}
-              {notice && (
-                <p className="staff-login__notice" role="status">
-                  {notice}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                className="btn btn--primary staff-login__submit"
-                disabled={recoverBusy}
-              >
-                {recoverBusy ? (
-                  <>
-                    <Loader2 size={16} className="staff-login__spin" />
-                    Enviando…
-                  </>
-                ) : (
-                  "Enviar enlace"
-                )}
-              </button>
-
+          {confirmation ? (
+            <div className="staff-login__confirmation" role="status">
+              <Mail size={22} />
+              <p>
+                Después de confirmar el correo podrás ingresar con tu contraseña.
+              </p>
               <button
                 type="button"
-                className="staff-login__link"
+                className="btn btn--ghost staff-login__submit"
                 onClick={() => {
+                  resetFeedback();
                   setMode("login");
-                  setError("");
-                  setNotice("");
                 }}
               >
                 Volver a ingresar
               </button>
-            </form>
+            </div>
           ) : (
             <>
-              <form className="staff-login__form" onSubmit={handleSubmit}>
+              {mode !== "recover" && (
+                <div
+                  className="account-auth__tabs"
+                  role="tablist"
+                  aria-label="Acceso a la cuenta"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "login"}
+                    className={mode === "login" ? "is-active" : ""}
+                    onClick={() => {
+                      resetFeedback();
+                      setMode("login");
+                    }}
+                  >
+                    Ingresar
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "signup"}
+                    className={mode === "signup" ? "is-active" : ""}
+                    onClick={() => {
+                      resetFeedback();
+                      setMode("signup");
+                    }}
+                  >
+                    Crear cuenta
+                  </button>
+                </div>
+              )}
+
+              <form
+                className="staff-login__form"
+                onSubmit={
+                  mode === "recover"
+                    ? handleRecover
+                    : mode === "signup"
+                      ? handleSignup
+                      : handleLogin
+                }
+              >
+                {mode === "signup" && (
+                  <label className="staff-login__field">
+                    <span>Nombre completo</span>
+                    <div className="staff-login__control">
+                      <UserRound size={16} />
+                      <input
+                        value={fullName}
+                        onChange={(event) => setFullName(event.target.value)}
+                        placeholder="Tu nombre"
+                        autoComplete="name"
+                        required
+                        minLength={3}
+                      />
+                    </div>
+                  </label>
+                )}
+
                 <label className="staff-login__field">
                   <span>Correo</span>
                   <div className="staff-login__control">
                     <Mail size={16} />
                     <input
                       type="email"
-                      autoComplete="username"
+                      autoComplete={mode === "login" ? "username" : "email"}
                       inputMode="email"
                       placeholder="tu correo"
                       value={email}
@@ -160,68 +251,93 @@ export default function StaffLogin() {
                   </div>
                 </label>
 
-                <label className="staff-login__field">
-                  <span>Contraseña</span>
-                  <div className="staff-login__control">
-                    <LockKeyhole size={16} />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      minLength={6}
-                    />
-                    <button
-                      type="button"
-                      className="staff-login__reveal"
-                      onClick={() => setShowPassword((value) => !value)}
-                      aria-label={
-                        showPassword ? "Ocultar contraseña" : "Mostrar contraseña"
-                      }
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </label>
+                {mode !== "recover" && (
+                  <label className="staff-login__field">
+                    <span>Contraseña</span>
+                    <div className="staff-login__control">
+                      <LockKeyhole size={16} />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        autoComplete={
+                          mode === "login" ? "current-password" : "new-password"
+                        }
+                        placeholder="Mínimo 6 caracteres"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        className="staff-login__reveal"
+                        onClick={() => setShowPassword((value) => !value)}
+                        aria-label={
+                          showPassword
+                            ? "Ocultar contraseña"
+                            : "Mostrar contraseña"
+                        }
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </label>
+                )}
 
                 {error && (
                   <p className="staff-login__error" role="alert">
                     {error}
                   </p>
                 )}
+                {notice && (
+                  <p className="staff-login__notice" role="status">
+                    {notice}
+                  </p>
+                )}
 
                 <button
                   type="submit"
                   className="btn btn--primary staff-login__submit"
-                  disabled={authBusy}
+                  disabled={busy}
                 >
-                  {authBusy ? (
+                  {busy ? (
                     <>
                       <Loader2 size={16} className="staff-login__spin" />
-                      Ingresando…
+                      Procesando…
                     </>
+                  ) : mode === "recover" ? (
+                    "Enviar enlace"
+                  ) : mode === "signup" ? (
+                    "Crear mi cuenta"
                   ) : (
                     "Ingresar"
                   )}
                 </button>
-                <button
-                  type="button"
-                  className="staff-login__link"
-                  onClick={() => {
-                    setMode("recover");
-                    setError("");
-                    setNotice("");
-                  }}
-                >
-                  ¿Olvidaste tu contraseña?
-                </button>
-              </form>
 
-              <p className="staff-login__hint">
-                Si necesitas acceso, contacta al responsable de tu área.
-              </p>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    className="staff-login__link"
+                    onClick={() => {
+                      resetFeedback();
+                      setMode("recover");
+                    }}
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                )}
+                {mode === "recover" && (
+                  <button
+                    type="button"
+                    className="staff-login__link"
+                    onClick={() => {
+                      resetFeedback();
+                      setMode("login");
+                    }}
+                  >
+                    Volver a ingresar
+                  </button>
+                )}
+              </form>
             </>
           )}
         </div>

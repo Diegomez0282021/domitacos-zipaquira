@@ -54,6 +54,7 @@ import {
   setStaffStatusRemote,
   signInCustomerRemote,
   signInStaff,
+  signInUnifiedRemote,
   signOutStaff,
   signUpCustomerRemote,
   updateOrderStatusRemote,
@@ -83,6 +84,10 @@ interface AppContextValue {
   staffSession: StaffSession | null;
   customerSession: CustomerSession | null;
   authBusy: boolean;
+  authOpen: boolean;
+  openAuth: () => void;
+  closeAuth: () => void;
+  authenticate: (email: string, password: string) => Promise<SignInResult>;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
   signInCustomer: (
@@ -275,6 +280,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(
     null,
   );
+  const [authOpen, setAuthOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const hydrated = useRef(false);
 
@@ -508,6 +514,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (session: CustomerSession) => {
       setCustomerSession(session);
       setStaffSession(null);
+      setAuthOpen(false);
       try {
         const [orders, products, reviews] = await Promise.all([
           fetchOrders(),
@@ -530,6 +537,61 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     },
     [],
+  );
+
+  const openAuth = useCallback(() => {
+    if (dataMode === "supabase") setAuthOpen(true);
+  }, []);
+
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
+
+  const authenticate = useCallback(
+    async (email: string, password: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "El acceso con cuenta requiere Supabase conectado.",
+        };
+      }
+      try {
+        const result = await signInUnifiedRemote(email, password);
+        if (result.kind === "staff") {
+          setCustomerSession(null);
+          setStaffSession(result.staff);
+          setAuthOpen(false);
+          setState((prev) => ({ ...prev, role: result.staff.role }));
+          try {
+            const [staff, orders, products, reviews] = await Promise.all([
+              fetchStaff(),
+              fetchOrders(),
+              fetchProducts(),
+              fetchReviews(),
+            ]);
+            setState((prev) => ({
+              ...prev,
+              staff,
+              orders,
+              products,
+              reviews,
+            }));
+          } catch (error) {
+            reportDbError(error);
+          }
+        } else {
+          setAuthOpen(false);
+          await applyCustomerSession(result.customer);
+        }
+        return { ok: true };
+      } catch (error) {
+        try {
+          await ensureClientSession();
+        } catch {
+          // La tienda sigue mostrando el error de conexión si aplica.
+        }
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [applyCustomerSession],
   );
 
   const signInCustomer = useCallback(
@@ -1328,6 +1390,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       staffSession,
       customerSession,
       authBusy,
+      authOpen,
+      openAuth,
+      closeAuth,
+      authenticate,
       signIn,
       signOut,
       signInCustomer,
@@ -1369,6 +1435,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       staffSession,
       customerSession,
       authBusy,
+      authOpen,
+      openAuth,
+      closeAuth,
+      authenticate,
       signIn,
       signOut,
       signInCustomer,
