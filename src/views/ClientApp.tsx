@@ -1731,7 +1731,7 @@ function CheckoutFlow({
       </div>
 
       {successOrder ? (
-        <OrderSuccess order={successOrder} onTrack={onTrack} onHome={onHome} />
+        <OrderSuccess order={successOrder} onTrack={guardedTrack} onHome={onHome} />
       ) : (
         <form className="checkout-body" onSubmit={handleSubmit} aria-busy={loading}>
           <div className="checkout-main">
@@ -2110,7 +2110,7 @@ function CheckoutFlow({
   );
 }
 
-function OrderSuccess({
+export function OrderSuccess({
   order,
   onTrack,
   onHome,
@@ -2217,6 +2217,7 @@ function OrderSuccess({
           type="button"
           className="btn btn--primary btn--lg"
           onClick={onTrack}
+          disabled={!confirmed}
         >
           {dineIn ? "Ver estado en mesa" : "Seguir mi pedido"}
           <ArrowRight size={17} />
