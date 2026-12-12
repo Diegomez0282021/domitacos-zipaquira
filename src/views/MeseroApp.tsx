@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Banknote,
   Bell,
@@ -676,7 +677,10 @@ export default function MeseroApp() {
           tableNumber={composer.tableNumber}
           round={composer.round}
           waiterName={waiterName}
-          onClose={() => setComposer(null)}
+          onBackToTable={() => {
+            setComposer(null);
+            setTableOpen(composer.tableNumber);
+          }}
         />
       )}
     </div>
@@ -1004,12 +1008,12 @@ function OrderComposer({
   tableNumber,
   round,
   waiterName,
-  onClose,
+  onBackToTable,
 }: {
   tableNumber: number;
   round: boolean;
   waiterName: string;
-  onClose: () => void;
+  onBackToTable: () => void;
 }) {
   const { state, placeTableOrder } = useApp();
   const { notify } = useToast();
@@ -1084,19 +1088,27 @@ function OrderComposer({
     notify(
       `${order.code} enviada a cocina · Mesa ${tableNumber}${round ? " · nueva ronda" : ""}`,
     );
-    onClose();
+    onBackToTable();
   };
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={onBackToTable}
       position="right"
       className="waiter-composer"
       label="Cerrar comanda"
     >
       <div className="waiter-composer__head">
-        <div>
+        <button
+          type="button"
+          className="waiter-composer__back"
+          onClick={onBackToTable}
+        >
+          <ArrowLeft size={15} />
+          Volver a la mesa
+        </button>
+        <div className="waiter-composer__head-copy">
           <span className="eyebrow eyebrow--small">
             {round ? "Nueva ronda" : "Nueva comanda"}
           </span>
@@ -1110,7 +1122,7 @@ function OrderComposer({
         <button
           type="button"
           className="icon-button"
-          onClick={onClose}
+          onClick={onBackToTable}
           aria-label="Cerrar"
         >
           <X size={18} />
