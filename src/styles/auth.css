@@ -243,9 +243,364 @@
   text-align: center;
 }
 
+.staff-login__notice {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.staff-login__support {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--red) 26%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--red-soft);
+  color: var(--red-dark);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.staff-login__support strong {
+  font-size: 0.86rem;
+}
+
+.staff-login__support p {
+  margin: 0;
+}
+
+.staff-login__support a {
+  width: fit-content;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.staff-login__link {
+  justify-self: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.staff-login__link:hover {
+  color: var(--red);
+}
+
+.staff-login__account {
+  display: grid;
+  gap: 12px;
+}
+
+.staff-login__account .staff-login__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.staff-login__confirmation {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.staff-login__confirmation svg {
+  color: var(--green);
+}
+
+.staff-login__confirmation p {
+  max-width: 320px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.staff-login--overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  overflow-y: auto;
+}
+
 @keyframes staff-login-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ── Acceso privado del equipo (sin listar roles) ─────────────────────────── */
+.staff-login--private {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  background:
+    radial-gradient(80% 60% at 50% 0%, rgba(201, 151, 66, 0.1), transparent 60%),
+    var(--paper);
+}
+
+.staff-login--private .staff-login__panel {
+  width: 100%;
+  padding: 0;
+}
+
+.staff-login--private .staff-login__card {
+  width: min(420px, 100%);
+  padding: clamp(24px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 0 22px 50px -32px rgba(30, 42, 35, 0.55);
+}
+
+.staff-login__brand {
+  margin-bottom: 20px;
+}
+
+.staff-login--private .staff-login__back {
+  margin-bottom: 18px;
+}
+
+/* ── Cuenta de cliente ────────────────────────────────────────────────────── */
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.account-trigger:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.account-trigger--dark {
+  border-color: rgba(244, 238, 223, 0.2);
+  background: rgba(244, 238, 223, 0.08);
+  color: var(--cream);
+}
+
+.account-auth {
+  max-width: 440px;
+  padding: 26px;
+}
+
+.account-auth__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.account-auth__badge {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.account-auth__head h2 {
+  margin: 4px 0 4px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+
+.account-auth__head p {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.account-auth__body {
+  display: grid;
+  gap: 14px;
+}
+
+.account-auth__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--paper-2);
+}
+
+.account-auth__tabs button {
+  flex: 1;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.account-auth__tabs button.is-active {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.account-auth__form {
+  display: grid;
+  gap: 14px;
+}
+
+.account-auth__profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.account-auth__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #3f6b52;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.account-auth__profile div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.account-auth__profile strong {
+  font-size: 13px;
+}
+
+.account-auth__profile small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.account-auth__confirmation {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 20px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.account-auth__confirmation svg {
+  color: var(--green);
+}
+
+.account-auth__confirmation strong {
+  font-size: 14px;
+}
+
+.account-auth__confirmation p {
+  max-width: 300px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.account-auth__privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.account-auth__privacy svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.account-auth__logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.account-auth__staff {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.account-auth__staff .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .account-trigger {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+  }
+
+  .account-trigger span {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .staff-login--private .staff-login__panel {
+    padding: 0;
   }
 }
 

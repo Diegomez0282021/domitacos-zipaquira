@@ -34,7 +34,6 @@ import {
   Star,
   Timer,
   Trash2,
-  Users,
   UtensilsCrossed,
   X,
 } from "lucide-react";
@@ -45,6 +44,7 @@ import {
   RoleSwitcher,
   StatusBadge,
   TacoMark,
+  ThemeToggle,
   isModalBackInProgress,
   useToast,
 } from "../components/UI";
@@ -63,11 +63,12 @@ import {
   money,
   orderEta,
   orderLocation,
+  parseSchedule,
   statusLabelFor,
   statusProgress,
   timeAgo,
 } from "../lib";
-import { DELIVERY_FEE, STORE, TABLES, tableZone } from "../data";
+import { DELIVERY_FEE, STORE } from "../data";
 import { Cactus, PapelPicado, Pinata } from "../components/Fiesta";
 import {
   AgaveIcon,
@@ -253,6 +254,24 @@ export default function ClientApp() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // El "vuelo" del producto abre el carrito 650 ms después. Si el cliente ya
+  // abrió el carrito o pasó al checkout, ese temporizador no debe reabrirlo
+  // encima del pago.
+  const cartOpenTimer = useRef<number | null>(null);
+
+  const cancelCartOpenTimer = () => {
+    if (cartOpenTimer.current !== null) {
+      window.clearTimeout(cartOpenTimer.current);
+      cartOpenTimer.current = null;
+    }
+  };
+
+  const openCart = () => {
+    cancelCartOpenTimer();
+    setCartOpen(true);
+  };
+
+  useEffect(() => cancelCartOpenTimer, []);
 
   useEffect(() => {
     const current =
@@ -312,6 +331,7 @@ export default function ClientApp() {
       }
 
       if (event.key.toLowerCase() === "c" && !event.metaKey && !event.ctrlKey) {
+        cancelCartOpenTimer();
         setCartOpen(true);
       }
     };
@@ -386,9 +406,13 @@ export default function ClientApp() {
     notify(`${product.name} agregado al pedido`);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (anchor && !reducedMotion && flyProductToCart(product, anchor)) {
-      window.setTimeout(() => setCartOpen(true), 650);
+      cancelCartOpenTimer();
+      cartOpenTimer.current = window.setTimeout(() => {
+        cartOpenTimer.current = null;
+        setCartOpen(true);
+      }, 650);
     } else {
-      setCartOpen(true);
+      openCart();
     }
   };
 
@@ -397,7 +421,7 @@ export default function ClientApp() {
       <ClientHeader
         cartCount={cartItems}
         activeOrder={activeOrder}
-        onCart={() => setCartOpen(true)}
+        onCart={openCart}
         onTracking={openTracking}
         onMenu={() => goToSection("menu")}
         onStory={() => goToSection("story")}
@@ -537,7 +561,7 @@ export default function ClientApp() {
             goHome();
             window.setTimeout(() => goToSection("menu"), 80);
           }}
-          onOpenCart={() => setCartOpen(true)}
+          onOpenCart={openCart}
         />
       )}
 
@@ -559,18 +583,23 @@ export default function ClientApp() {
           addToCart(selectedProduct.id, quantity, notes);
           notify(`${selectedProduct.name} agregado al pedido`);
           setSelectedProduct(null);
-          setCartOpen(true);
+          openCart();
         }}
       />
 
       <CartDrawer
         open={cartOpen}
-        onClose={() => setCartOpen(false)}
+        onClose={() => {
+          cancelCartOpenTimer();
+          setCartOpen(false);
+        }}
         onCheckout={() => {
+          cancelCartOpenTimer();
           setCartOpen(false);
           setCheckoutOpen(true);
         }}
         onMenu={() => {
+          cancelCartOpenTimer();
           setCartOpen(false);
           goToSection("menu");
         }}
@@ -640,6 +669,7 @@ function ClientHeader({
               <strong>Zipaquirá</strong>
             </span>
           </span>
+          <ThemeToggle />
           <div className="header-role">
             <RoleSwitcher />
           </div>
@@ -730,11 +760,11 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
             Taquería mexicana · Zipaquirá
           </span>
           <h1>
-            Tacos con <em>alma mexicana</em>, en tu mesa o en tu casa.
+            Tacos con <em>alma mexicana</em>, directo a tu puerta.
           </h1>
           <p className="hero__lede">
-            Masa nixtamalizada, carbón y salsas de la casa. En el salón o a
-            domicilio en Zipaquirá.
+            Masa nixtamalizada, carbón y salsas de la casa. Domicilios en
+            Zipaquirá, recién hechos y bien empacados.
           </p>
           <div className="hero__actions">
             <button type="button" className="btn btn--primary btn--lg" onClick={onOrder}>
@@ -756,8 +786,8 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
             <div>
               <Clock3 size={16} />
               <span>
-                <strong>15–25 min</strong>
-                <small>Servicio en mesa</small>
+                <strong>35–45 min</strong>
+                <small>Entrega a domicilio</small>
               </span>
             </div>
             <div>
@@ -1278,7 +1308,7 @@ function CartDrawer({
   onCheckout: () => void;
   onMenu: () => void;
 }) {
-  const { state, setCartQuantity, removeCartLine, setServiceMode } = useApp();
+  const { state, setCartQuantity, removeCartLine } = useApp();
   const lines = state.cart
     .map((line) => {
       const product = state.products.find((item) => item.id === line.productId);
@@ -1286,8 +1316,8 @@ function CartDrawer({
     })
     .filter((line): line is CartLine & { product: Product } => line !== null);
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
-  const dineIn = state.customer.serviceType === "dine_in";
-  const deliveryFee = dineIn || subtotal === 0 ? 0 : DELIVERY_FEE;
+  // El panel del cliente trabaja solo con domicilios.
+  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_FEE;
 
   return (
     <Modal
@@ -1314,31 +1344,6 @@ function CartDrawer({
         </button>
       </div>
 
-      <div className="cart-service" aria-label="Elige cómo quieres tu pedido">
-        <button
-          type="button"
-          className={!dineIn ? "is-active" : ""}
-          onClick={() => setServiceMode("delivery")}
-        >
-          <Bike size={16} />
-          <span>
-            <strong>A domicilio</strong>
-            <small>35–45 min · {money(DELIVERY_FEE)}</small>
-          </span>
-        </button>
-        <button
-          type="button"
-          className={dineIn ? "is-active" : ""}
-          onClick={() => setServiceMode("dine_in")}
-        >
-          <UtensilsCrossed size={16} />
-          <span>
-            <strong>En el local</strong>
-            <small>Te servimos en tu mesa</small>
-          </span>
-        </button>
-      </div>
-
       {lines.length === 0 ? (
         <div className="cart-empty">
           <span className="cart-empty__icon">
@@ -1353,30 +1358,18 @@ function CartDrawer({
         </div>
       ) : (
         <>
-          {dineIn ? (
-            <div className="free-shipping free-shipping--table">
-              <div className="free-shipping__top">
-                <span>
-                  <UtensilsCrossed size={14} />
-                  Servicio en mesa sin costo
-                </span>
-                <small>Elige tu mesa al pagar</small>
-              </div>
+          <div className="free-shipping free-shipping--fee">
+            <div className="free-shipping__top">
+              <span>
+                <Bike size={14} />
+                Domicilio Zipaquirá
+              </span>
+              <strong>{money(DELIVERY_FEE)}</strong>
             </div>
-          ) : (
-            <div className="free-shipping free-shipping--fee">
-              <div className="free-shipping__top">
-                <span>
-                  <Bike size={14} />
-                  Domicilio Zipaquirá
-                </span>
-                <strong>{money(DELIVERY_FEE)}</strong>
-              </div>
-              <p className="free-shipping__hint">
-                Costo fijo de domicilio · Se suma al total del pedido
-              </p>
-            </div>
-          )}
+            <p className="free-shipping__hint">
+              Costo fijo de domicilio · Se suma al total del pedido
+            </p>
+          </div>
 
           <div className="cart-lines">
             {lines.map((line) => (
@@ -1469,16 +1462,15 @@ function CartDrawer({
               <strong>{money(subtotal)}</strong>
             </div>
             <div>
-              <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
-              <strong>{dineIn ? "Incluido" : money(deliveryFee)}</strong>
+              <span>Domicilio</span>
+              <strong>{money(deliveryFee)}</strong>
             </div>
             <div className="cart-summary__total">
               <span>Total</span>
               <strong>{money(subtotal + deliveryFee)}</strong>
             </div>
             <p>
-              <Clock3 size={13} />{" "}
-              {dineIn ? "Listo en 15–25 min en tu mesa" : "Llega en 35–45 min"} · Pago al recibir
+              <Clock3 size={13} /> Llega en 35–45 min · Pago al recibir
             </p>
             <button type="button" className="btn btn--primary btn--lg btn--full" onClick={onCheckout}>
               Ir a pagar
@@ -1494,50 +1486,27 @@ function CartDrawer({
   );
 }
 
-function TablePicker({
-  value,
-  occupied,
-  onChange,
-}: {
-  value?: number;
-  occupied: Array<number | undefined>;
-  onChange: (number: number) => void;
-}) {
-  const zones = ["Salón", "Terraza", "Barra"] as const;
-  return (
-    <div className="table-picker">
-      {zones.map((zone) => (
-        <div className="table-picker__zone" key={zone}>
-          <div className="table-picker__legend">
-            <strong>{zone}</strong>
-            <span>
-              {TABLES.filter((table) => table.zone === zone).length} mesas
-            </span>
-          </div>
-          <div className="table-picker__grid">
-            {TABLES.filter((table) => table.zone === zone).map((table) => {
-              const isOccupied = occupied.includes(table.number) && value !== table.number;
-              return (
-                <button
-                  key={table.number}
-                  type="button"
-                  className={`table-chip ${value === table.number ? "is-active" : ""} ${isOccupied ? "is-occupied" : ""}`}
-                  onClick={() => onChange(table.number)}
-                  aria-pressed={value === table.number}
-                >
-                  <span className="table-chip__number">{table.number}</span>
-                  <span className="table-chip__seats">
-                    <Users size={10} /> {table.seats}
-                  </span>
-                  {isOccupied && <span className="table-chip__tag">Ocupada</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function placeOrderErrorMessage(error: unknown): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : "No se pudo conectar con la base de datos.";
+  if (/enum payment_method|invalid input value for enum/i.test(message)) {
+    return "El método de pago elegido aún no está habilitado en la base de datos. Elige Efectivo o pide al equipo que active los demás métodos.";
+  }
+  if (/Se requiere una sesión|anonymous|acceso anónimo/i.test(message)) {
+    return "Tu sesión de cliente no está activa. Recarga la página e inténtalo de nuevo.";
+  }
+  if (/Producto no disponible|no tiene productos/i.test(message)) {
+    return "Uno de los productos ya no está disponible. Revisa tu pedido e inténtalo de nuevo.";
+  }
+  if (/row-level security|permission denied|42501/i.test(message)) {
+    return "La base de datos rechazó el pedido por permisos. Avisa al equipo para revisar la configuración.";
+  }
+  if (/Failed to fetch|network|fetch/i.test(message)) {
+    return "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.";
+  }
+  return `No pudimos registrar el pedido: ${message}`;
 }
 
 function CheckoutFlow({
@@ -1551,7 +1520,7 @@ function CheckoutFlow({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const { state, placeOrder, setServiceMode } = useApp();
+  const { state, storeInfo, placeOrder } = useApp();
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
@@ -1561,6 +1530,7 @@ function CheckoutFlow({
   const [scheduledTime, setScheduledTime] = useState("19:00");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(() =>
     window.matchMedia("(min-width: 761px)").matches,
@@ -1598,10 +1568,17 @@ function CheckoutFlow({
   useEffect(() => {
     if (open) {
       setStep(1);
-      setDetails({ ...state.customer, paymentNotes: "" });
+      setDetails({
+        ...state.customer,
+        serviceType: "delivery",
+        tableNumber: undefined,
+        tableZone: undefined,
+        paymentNotes: "",
+      });
       setPayment("cash");
       setErrors({});
       setLoading(false);
+      submittingRef.current = false;
       setSuccessOrder(null);
       setSummaryOpen(window.matchMedia("(min-width: 761px)").matches);
       setTipPercent(0);
@@ -1619,64 +1596,98 @@ function CheckoutFlow({
     })
     .filter((line): line is CartLine & { product: Product } => line !== null);
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
-  const dineIn = details.serviceType === "dine_in";
-  const deliveryFee = dineIn || subtotal === 0 ? 0 : DELIVERY_FEE;
+  // El cliente solo puede pedir a domicilio.
+  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_FEE;
   const tipAmount = Math.round((subtotal * tipPercent) / 100);
   const total = subtotal + deliveryFee + tipAmount;
-
-  const changeService = (serviceType: CustomerDetails["serviceType"]) => {
-    setServiceMode(serviceType);
-    setDetails((prev) => {
-      const tableNumber = prev.tableNumber ?? 7;
-      return {
-        ...prev,
-        serviceType,
-        tableNumber,
-        tableZone: tableZone(tableNumber),
-      };
-    });
-  };
 
   const validateDetails = () => {
     const next: Record<string, string> = {};
     if (details.name.trim().length < 3) next.name = "Cuéntanos a nombre de quién va el pedido.";
     if (details.phone.replace(/\D/g, "").length < 7)
-      next.phone = "Necesitamos un teléfono para avisarte.";
-    if (dineIn) {
-      if (!details.tableNumber) next.tableNumber = "Elige la mesa donde te van a servir.";
-    } else if (details.address.trim().length < 8) {
-      next.address = "Agrega una dirección completa para llegar sin problemas.";
+      next.phone = "El teléfono es obligatorio para llamarte si hay algún problema.";
+    const address = details.address.trim();
+    if (address.length < 8) {
+      next.address =
+        "Escribe la dirección completa: calle o carrera, número y barrio.";
+    } else if (!/\d/.test(address)) {
+      next.address = "Incluye el número de la dirección. Ej: Calle 4 # 6-12.";
+    } else if (
+      !/(calle|cll|carrera|cra|avenida|av\.?|diagonal|transversal|autopista|km|manzana|mz|barrio|vereda|centro)/i.test(
+        address,
+      )
+    ) {
+      next.address =
+        "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (loading || submittingRef.current) return;
+
     if (step === 1) {
       if (validateDetails()) setStep(2);
       return;
     }
+
+    if (!lines.length) {
+      notify("Tu pedido está vacío. Agrega productos antes de confirmar.", "error");
+      return;
+    }
+
+    // Se vuelve a validar antes de enviar: si el cliente editó sus datos y
+    // volvió al pago, no se crea un pedido incompleto.
+    if (!validateDetails()) {
+      setStep(1);
+      notify("Revisa los datos obligatorios para continuar.", "error");
+      return;
+    }
+
+    // Evita pedidos duplicados por doble clic o doble envío del formulario.
+    submittingRef.current = true;
     setLoading(true);
-    window.setTimeout(() => {
-      const deliveryNote =
-        !dineIn && deliveryMode === "scheduled" && scheduledTime
-          ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
-          : details.addressNotes;
-      void placeOrder({ ...details, addressNotes: deliveryNote }, payment, tipAmount)
-        .then((created) => {
-          if (created) {
-            setSuccessOrder(created);
-            notify("Pedido recibido. Confirma por WhatsApp para validarlo", "info");
-          } else {
-            notify(
-              "No pudimos crear el pedido. Revisa tu carrito e inténtalo de nuevo.",
-              "error",
-            );
-          }
-        })
-        .finally(() => setLoading(false));
-    }, 850);
+
+    const deliveryNote =
+      deliveryMode === "scheduled" && scheduledTime
+        ? `Entrega programada ${scheduledTime}${details.addressNotes ? ` · ${details.addressNotes}` : ""}`
+        : details.addressNotes;
+
+    const address = details.address.trim();
+    const addressWithCity = /zipaquir/i.test(address)
+      ? address
+      : `${address}, ${storeInfo.city}`;
+
+    try {
+      const created = await placeOrder(
+        {
+          ...details,
+          serviceType: "delivery",
+          address: addressWithCity,
+          tableNumber: undefined,
+          tableZone: undefined,
+          addressNotes: deliveryNote,
+        },
+        payment,
+        tipAmount,
+      );
+      if (created) {
+        setSuccessOrder(created);
+        notify("Pedido registrado. Confirma por WhatsApp para validarlo", "info");
+      } else {
+        notify(
+          "No pudimos registrar el pedido. Revisa tu carrito e inténtalo de nuevo.",
+          "error",
+        );
+      }
+    } catch (error) {
+      notify(placeOrderErrorMessage(error), "error");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+    }
   };
 
   return (
@@ -1696,7 +1707,7 @@ function CheckoutFlow({
             <>
               <span className={step === 1 ? "is-current" : "is-done"}>
                 <i>{step > 1 ? <Check size={11} /> : "1"}</i>
-                {dineIn ? "Mesa" : "Entrega"}
+                Entrega
               </span>
               <span className="checkout-steps__line" />
               <span className={step === 2 ? "is-current" : ""}>
@@ -1722,52 +1733,23 @@ function CheckoutFlow({
       {successOrder ? (
         <OrderSuccess order={successOrder} onTrack={onTrack} onHome={onHome} />
       ) : (
-        <form className="checkout-body" onSubmit={handleSubmit}>
+        <form className="checkout-body" onSubmit={handleSubmit} aria-busy={loading}>
           <div className="checkout-main">
             <button type="button" className="back-link" onClick={step === 1 ? onClose : () => setStep(1)}>
               <ArrowLeft size={15} />
-              {step === 1 ? "Volver al menú" : dineIn ? "Datos de la mesa" : "Datos de entrega"}
+              {step === 1 ? "Volver al menú" : "Datos de entrega"}
             </button>
 
             {step === 1 ? (
               <div className="checkout-section">
                 <span className="eyebrow eyebrow--small">Paso 1 de 2</span>
-                <h1>{dineIn ? "¿En qué mesa te atendemos?" : "¿A dónde llevamos el antojo?"}</h1>
+                <h1>¿A dónde llevamos el antojo?</h1>
                 <p className="checkout-section__lede">
-                  {dineIn
-                    ? "Dinos tu mesa y a nombre de quién va el pedido. Nuestro equipo te lo lleva recién hecho al salón, la terraza o la barra."
-                    : "Usaremos estos datos para coordinar tu entrega. Tú decides si quieres recibir el pedido en la puerta o en portería."}
+                  Usaremos estos datos para coordinar tu entrega a domicilio. Tú decides
+                  si quieres recibir el pedido en la puerta o en portería.
                 </p>
 
-                <div className="service-choice" role="group" aria-label="Tipo de servicio">
-                  <button
-                    type="button"
-                    className={`service-choice__card ${!dineIn ? "is-active" : ""}`}
-                    onClick={() => changeService("delivery")}
-                  >
-                    <span className="service-choice__icon"><Bike size={21} /></span>
-                    <span>
-                      <strong>A domicilio</strong>
-                      <small>35–45 min · {money(DELIVERY_FEE)}</small>
-                    </span>
-                    <span className="radio-mark"><i /></span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`service-choice__card ${dineIn ? "is-active" : ""}`}
-                    onClick={() => changeService("dine_in")}
-                  >
-                    <span className="service-choice__icon service-choice__icon--table"><UtensilsCrossed size={21} /></span>
-                    <span>
-                      <strong>En el local</strong>
-                      <small>Servicio a la mesa · 15–25 min</small>
-                    </span>
-                    <span className="radio-mark"><i /></span>
-                  </button>
-                </div>
-
-                {!dineIn && (
-                  <div className="delivery-window">
+                <div className="delivery-window">
                     <div className="delivery-window__copy">
                       <span>¿Cuándo lo quieres?</span>
                       <small>Elige lo antes posible o programa tu entrega.</small>
@@ -1801,8 +1783,7 @@ function CheckoutFlow({
                         />
                       </label>
                     )}
-                  </div>
-                )}
+                </div>
 
                 <div className="form-grid">
                   <label className={`form-field ${errors.name ? "has-error" : ""}`}>
@@ -1818,7 +1799,9 @@ function CheckoutFlow({
                     {errors.name && <small>{errors.name}</small>}
                   </label>
                   <label className={`form-field ${errors.phone ? "has-error" : ""}`}>
-                    <span>Teléfono</span>
+                    <span>
+                      Teléfono <em>Obligatorio</em>
+                    </span>
                     <input
                       value={details.phone}
                       onChange={(event) =>
@@ -1827,98 +1810,79 @@ function CheckoutFlow({
                       placeholder="Ej. 312 456 7890"
                       inputMode="tel"
                       autoComplete="tel"
+                      required
                     />
-                    {errors.phone && <small>{errors.phone}</small>}
+                    {errors.phone ? (
+                      <small>{errors.phone}</small>
+                    ) : (
+                      <small className="field-hint">
+                        Lo usamos para llamarte si hay algún problema con la entrega.
+                      </small>
+                    )}
                   </label>
 
-                  {dineIn ? (
-                    <div className="form-field form-field--wide">
-                      <span>Elige tu mesa</span>
-                      <TablePicker
-                        value={details.tableNumber}
-                        occupied={state.orders
-                          .filter((order) => order.serviceType === "dine_in" && order.status !== "delivered")
-                          .map((order) => order.tableNumber)}
-                        onChange={(number) =>
-                          setDetails((prev) => ({
-                            ...prev,
-                            tableNumber: number,
-                            tableZone: tableZone(number),
-                          }))
+                  <label className={`form-field form-field--wide ${errors.address ? "has-error" : ""}`}>
+                    <span>Dirección de entrega</span>
+                    <div className="input-with-icon">
+                      <MapPin size={16} />
+                      <input
+                        value={details.address}
+                        onChange={(event) =>
+                          setDetails((prev) => ({ ...prev, address: event.target.value }))
                         }
+                        placeholder="Ej. Calle 4 # 6-12, Centro"
+                        autoComplete="street-address"
+                        list="direcciones-zipa"
+                        required
                       />
-                      {errors.tableNumber && <small className="field-error">{errors.tableNumber}</small>}
                     </div>
-                  ) : (
-                    <>
-                      <label className={`form-field form-field--wide ${errors.address ? "has-error" : ""}`}>
-                        <span>Dirección de entrega</span>
-                        <div className="input-with-icon">
-                          <MapPin size={16} />
-                          <input
-                            value={details.address}
-                            onChange={(event) =>
-                              setDetails((prev) => ({ ...prev, address: event.target.value }))
-                            }
-                            placeholder="Calle, número, apartamento"
-                            autoComplete="street-address"
-                            list="direcciones-zipa"
-                          />
-                        </div>
-                        {errors.address && <small>{errors.address}</small>}
-                      </label>
-                      <datalist id="direcciones-zipa">
-                        <option value="Calle 4 # 6-12, Centro" />
-                        <option value="Carrera 9 # 12-40, La Pradera" />
-                        <option value="Calle 15 # 8-21, Barrio El Prado" />
-                        <option value="Carrera 6 # 4-33, Terraza" />
-                      </datalist>
-                      <label className="form-field form-field--wide">
-                        <span>
-                          Indicaciones para el domiciliario <em>Opcional</em>
-                        </span>
-                        <textarea
-                          value={details.addressNotes}
-                          onChange={(event) =>
-                            setDetails((prev) => ({ ...prev, addressNotes: event.target.value }))
-                          }
-                          placeholder="Torre, apartamento, punto de referencia..."
-                          rows={3}
-                        />
-                      </label>
-                    </>
-                  )}
+                    {errors.address ? (
+                      <small>{errors.address}</small>
+                    ) : (
+                      <small className="field-hint">
+                        Escribe calle o carrera, número y barrio. Así Maps y Waze
+                        llegarán a la dirección correcta.
+                      </small>
+                    )}
+                  </label>
+                  <datalist id="direcciones-zipa">
+                    <option value="Calle 4 # 6-12, Centro" />
+                    <option value="Carrera 9 # 12-40, La Pradera" />
+                    <option value="Calle 15 # 8-21, Barrio El Prado" />
+                    <option value="Carrera 6 # 4-33, Terraza" />
+                  </datalist>
+                  <label className="form-field form-field--wide">
+                    <span>
+                      Indicaciones para el domiciliario <em>Opcional</em>
+                    </span>
+                    <textarea
+                      value={details.addressNotes}
+                      onChange={(event) =>
+                        setDetails((prev) => ({ ...prev, addressNotes: event.target.value }))
+                      }
+                      placeholder="Torre, apartamento, punto de referencia..."
+                      rows={3}
+                    />
+                  </label>
                 </div>
 
-                {dineIn ? (
-                  <div className="delivery-note delivery-note--table">
-                    <span className="delivery-note__icon">
-                      <UtensilsCrossed size={19} />
-                    </span>
-                    <span>
-                      <strong>Te servimos en la mesa {details.tableNumber ?? 7} · {tableZone(details.tableNumber ?? 7)}</strong>
-                      <small>Sin costo de domicilio. El taquero verá tu número de mesa en cocina.</small>
-                    </span>
-                  </div>
-                ) : (
-                  <div className="delivery-note">
-                    <span className="delivery-note__icon">
-                      <Bike size={19} />
-                    </span>
-                    <span>
-                      <strong>
-                        {deliveryMode === "scheduled"
-                          ? `Entrega programada para ${scheduledTime}`
-                          : "Entrega estimada: 35–45 min"}
-                      </strong>
-                      <small>
-                        {deliveryMode === "scheduled"
-                          ? "Coordinaremos tu pedido para esa franja."
-                          : `Domicilio ${money(DELIVERY_FEE)} · Preparamos todo al momento.`}
-                      </small>
-                    </span>
-                  </div>
-                )}
+                <div className="delivery-note">
+                  <span className="delivery-note__icon">
+                    <Bike size={19} />
+                  </span>
+                  <span>
+                    <strong>
+                      {deliveryMode === "scheduled"
+                        ? `Entrega programada para ${scheduledTime}`
+                        : "Entrega estimada: 35–45 min"}
+                    </strong>
+                    <small>
+                      {deliveryMode === "scheduled"
+                        ? "Coordinaremos tu pedido para esa franja."
+                        : `Domicilio ${money(DELIVERY_FEE)} · Preparamos todo al momento.`}
+                    </small>
+                  </span>
+                </div>
 
                 <button type="submit" className="btn btn--primary btn--lg btn--full checkout-continue">
                   Continuar al pago
@@ -2024,16 +1988,11 @@ function CheckoutFlow({
 
                 <div className="checkout-address-review">
                   <div>
-                    {dineIn ? <UtensilsCrossed size={16} /> : <MapPin size={16} />}
+                    <MapPin size={16} />
                     <span>
-                      <strong>
-                        {dineIn
-                          ? `Mesa ${details.tableNumber ?? 7} · ${tableZone(details.tableNumber ?? 7)}`
-                          : details.address}
-                      </strong>
+                      <strong>{details.address}</strong>
                       <small>
                         {details.name} · {details.phone}
-                        {dineIn ? " · Servicio en mesa" : ""}
                       </small>
                     </span>
                   </div>
@@ -2118,8 +2077,8 @@ function CheckoutFlow({
                 <span>{money(subtotal)}</span>
               </div>
               <div>
-                <span>{dineIn ? "Servicio en mesa" : "Domicilio"}</span>
-                <span>{dineIn ? "Incluido" : money(deliveryFee)}</span>
+                <span>Domicilio</span>
+                <span>{money(deliveryFee)}</span>
               </div>
               {tipAmount > 0 && (
                 <div>
@@ -2134,20 +2093,16 @@ function CheckoutFlow({
                 </strong>
               </div>
             </div>
-            <div className={`checkout-summary__eta ${dineIn ? "checkout-summary__eta--table" : ""}`}>
-              {dineIn ? <UtensilsCrossed size={16} /> : <Clock3 size={16} />}
+            <div className="checkout-summary__eta">
+              <Clock3 size={16} />
               <span>
-                <small>{dineIn ? "Te servimos en" : "Llegada estimada"}</small>
-                <strong>
-                  {dineIn
-                    ? `Mesa ${details.tableNumber ?? 7} · ${tableZone(details.tableNumber ?? 7)}`
-                    : "35–45 minutos"}
-                </strong>
+                <small>Llegada estimada</small>
+                <strong>35–45 minutos</strong>
               </span>
             </div>
             <div className="checkout-summary__help">
               <Phone size={14} />
-              ¿Dudas? Escríbenos al 310 555 2214
+              ¿Dudas? Escríbenos al {storeInfo.phone}
             </div>
             </div>
           </aside>
@@ -2728,6 +2683,7 @@ function TrackingStatusCard({
 }
 
 function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: () => void }) {
+  const { storeInfo } = useApp();
   return (
     <footer className="client-footer">
       <div className="client-footer__inner">
@@ -2735,7 +2691,7 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
           <Brand tone="dark" />
           <p>
             Taquería de barrio en Zipaquirá. Tacos artesanales, masa nixtamalizada y
-            fuego de verdad; servidos en mesa o entregados en tu puerta.
+            fuego de verdad; entregados directo en tu puerta.
           </p>
           <span className="client-footer__seal">
             <i />
@@ -2761,13 +2717,18 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         </div>
         <div className="client-footer__col">
           <span>Horario</span>
-          <p>Lunes a jueves<br />12:00 p.m. – 10:00 p.m.</p>
-          <p>Viernes a domingo<br />12:00 p.m. – 12:00 a.m.</p>
+          {parseSchedule(storeInfo.hours).map((row) => (
+            <p key={`${row.days}-${row.hours}`}>
+              {row.days}
+              <br />
+              {row.hours}
+            </p>
+          ))}
         </div>
         <div className="client-footer__col">
           <span>Encuéntranos</span>
-          <p>Calle 4 # 6-12, Centro<br />Zipaquirá, Cundinamarca</p>
-          <a href="tel:3105552214">310 555 2214</a>
+          <p>{storeInfo.address}<br />{storeInfo.city}</p>
+          <a href={`tel:${storeInfo.phone.replace(/\D/g, "")}`}>{storeInfo.phone}</a>
           <a href="mailto:hola@domitacos.co">hola@domitacos.co</a>
         </div>
       </div>

@@ -1,5 +1,33 @@
 import type { Order, OrderStatus, PaymentMethod, Role, ServiceType } from "./types";
 
+export interface ScheduleEntry {
+  days: string;
+  hours: string;
+}
+
+/** Lee el horario guardado (una o varias franjas) sin romper datos antiguos. */
+export function parseSchedule(value: string): ScheduleEntry[] {
+  const text = value?.trim();
+  if (!text) return [{ days: "Lunes a domingo", hours: "" }];
+  const rows = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [days, hours] = line.split("||").map((part) => part.trim());
+      if (hours) return { days: days || "Lunes a domingo", hours };
+      return { days: "Lunes a domingo", hours: days };
+    });
+  return rows.length ? rows : [{ days: "Lunes a domingo", hours: text }];
+}
+
+/** Una sola línea para lugares compactos (sidebar, PDF). */
+export function formatSchedule(value: string): string {
+  return parseSchedule(value)
+    .map((row) => (row.days ? `${row.days}: ${row.hours}` : row.hours))
+    .join(" · ");
+}
+
 export const money = (value: number) =>
   `$${Math.round(value).toLocaleString("es-CO")}`;
 
@@ -47,7 +75,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  client: "Mesa, domicilio y seguimiento",
+  client: "Domicilios y seguimiento",
   admin: "Ventas, menú y operación",
   kitchen: "Cocina y preparación",
   mesero: "Toma comandas y sirve mesas",

@@ -12,6 +12,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261204000200_rls.sql` | Seguridad por fila (quién ve y edita qué) + permisos. |
 | `supabase/migrations/20261205000100_ordering_and_reviews.sql` | Propina, confirmación por WhatsApp, imágenes en ítems, reseñas, RPCs de pedidos/cobros y Realtime. |
 | `supabase/migrations/20261209000100_staff_status_realtime.sql` | Permisos admin para agregar/actualizar personal y Realtime del roster. |
+| `supabase/migrations/20261211000100_payment_methods.sql` | Habilita Nequi, Daviplata, Bancolombia y Llaves en el enum de pago del checkout. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -77,10 +78,11 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261204000200_rls.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000100_ordering_and_reviews.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000100_staff_status_realtime.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261211000100_payment_methods.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
-O, si prefieres no usar `psql`, pega el contenido de los cuatro archivos en
+O, si prefieres no usar `psql`, pega el contenido de los cinco archivos en
 **SQL Editor** del dashboard, en ese orden.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.

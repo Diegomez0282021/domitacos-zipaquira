@@ -3,6 +3,7 @@ import { AppProvider, useApp } from "./store";
 import { DbErrorListener, ToastProvider } from "./components/UI";
 import { FiestaStripe } from "./components/Fiesta";
 import InstallApp from "./components/InstallApp";
+import PasswordRecovery from "./components/PasswordRecovery";
 import ClientApp from "./views/ClientApp";
 import AdminApp from "./views/AdminApp";
 import KitchenApp from "./views/KitchenApp";
@@ -22,7 +23,7 @@ function LoadingScreen() {
 }
 
 function RoleRouter() {
-  const { state, ready, staffSession } = useApp();
+  const { state, ready, staffSession, authOpen, closeAuth } = useApp();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -38,25 +39,40 @@ function RoleRouter() {
     return <LoadingScreen />;
   }
 
-  // En producción el personal debe iniciar sesión antes de ver datos sensibles.
+  // En producción, cualquier cuenta (cliente o equipo) usa la misma pantalla.
   if (dataMode === "supabase" && state.role !== "client" && !staffSession) {
     return <StaffLogin />;
   }
 
+  let screen;
   switch (state.role) {
     case "admin":
-      return <AdminApp />;
+      screen = <AdminApp />;
+      break;
     case "kitchen":
-      return <KitchenApp />;
+      screen = <KitchenApp />;
+      break;
     case "mesero":
-      return <MeseroApp />;
+      screen = <MeseroApp />;
+      break;
     case "delivery":
-      return <DeliveryApp />;
+      screen = <DeliveryApp />;
+      break;
     case "superadmin":
-      return <SuperAdminApp />;
+      screen = <SuperAdminApp />;
+      break;
     default:
-      return <ClientApp />;
+      screen = <ClientApp />;
   }
+
+  return (
+    <>
+      {screen}
+      {authOpen && state.role === "client" && !staffSession && (
+        <StaffLogin overlay onClose={closeAuth} />
+      )}
+    </>
+  );
 }
 
 export default function App() {
@@ -66,6 +82,7 @@ export default function App() {
         <DbErrorListener />
         <FiestaStripe />
         <RoleRouter />
+        <PasswordRecovery />
         <InstallApp />
       </ToastProvider>
     </AppProvider>

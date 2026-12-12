@@ -12,6 +12,7 @@ import {
   createInitialState,
   DELIVERY_FEE,
   seedReviews,
+  STORE,
   tableZone,
 } from "./data";
 import type {
@@ -25,6 +26,7 @@ import type {
   Role,
   ServiceType,
   StaffMember,
+  StoreInfo,
   TableOrderInput,
   Theme,
 } from "./types";
@@ -34,10 +36,12 @@ import {
   confirmWhatsappRemote,
   deleteProductRemote,
   ensureClientSession,
+  fetchBusinessSettings,
   fetchOrders,
   fetchProducts,
   fetchReviews,
   fetchStaff,
+  getCustomerSession,
   getStaffSession,
   insertReviewRemote,
   insertStaffRemote,
@@ -47,33 +51,83 @@ import {
   placeTableOrderRemote,
   releaseTableRemote,
   reopenTableRemote,
+  requestPasswordResetRemote,
   roleCanAccess,
   setProductAvailabilityRemote,
   setStaffStatusRemote,
+  signInCustomerRemote,
   signInStaff,
+  signInUnifiedRemote,
   signOutStaff,
+  signUpCustomerRemote,
+  updateBusinessSettingsRemote,
   updateOrderStatusRemote,
+  updatePasswordRemote,
   upsertProductRemote,
+  type CustomerSession,
   type StaffSession,
 } from "./db/api";
 
 const STORAGE_KEY = "domitacos-demo-v2";
 const UI_STORAGE_KEY = "domitacos-ui-v1";
+const STORE_INFO_KEY = "domitacos-store-v1";
 const DB_ERROR_EVENT = "domitacos:db-error";
+
+function loadStoreInfo(): StoreInfo {
+  try {
+    const saved = window.localStorage.getItem(STORE_INFO_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<StoreInfo>;
+      return {
+        name: parsed.name?.trim() || STORE.name,
+        address: parsed.address?.trim() || STORE.address,
+        city: parsed.city?.trim() || STORE.city,
+        phone: parsed.phone?.trim() || STORE.phone,
+        hours: parsed.hours?.trim() || STORE.hours,
+      };
+    }
+  } catch {
+    // Si falla la lectura, se usa la configuración por defecto.
+  }
+  return { ...STORE };
+}
 
 interface SignInResult {
   ok: boolean;
   error?: string;
 }
 
+interface CustomerAuthResult extends SignInResult {
+  needsConfirmation?: boolean;
+}
+
 interface AppContextValue {
   state: AppState;
   /** false mientras se cargan los datos de Supabase. */
   ready: boolean;
+  storeInfo: StoreInfo;
+  updateStoreInfo: (info: StoreInfo) => Promise<void>;
   staffSession: StaffSession | null;
+  customerSession: CustomerSession | null;
   authBusy: boolean;
+  authOpen: boolean;
+  openAuth: () => void;
+  closeAuth: () => void;
+  authenticate: (email: string, password: string) => Promise<SignInResult>;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
+  signInCustomer: (
+    email: string,
+    password: string,
+  ) => Promise<CustomerAuthResult>;
+  signUpCustomer: (
+    fullName: string,
+    email: string,
+    password: string,
+  ) => Promise<CustomerAuthResult>;
+  signOutCustomer: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<SignInResult>;
+  updatePassword: (password: string) => Promise<SignInResult>;
   productById: (id: string) => Product | undefined;
   activeOrder: Order | undefined;
   cartItems: number;
@@ -249,6 +303,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [ready, setReady] = useState(dataMode === "local");
   const [staffSession, setStaffSession] = useState<StaffSession | null>(null);
+  const [customerSession, setCustomerSession] = useState<CustomerSession | null>(
+    null,
+  );
+  const [storeInfo, setStoreInfo] = useState<StoreInfo>(loadStoreInfo);
+  const [authOpen, setAuthOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const hydrated = useRef(false);
 
@@ -333,15 +392,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const session = await getStaffSession();
-        if (session) setStaffSession(session);
+        if (session) {
+          setStaffSession(session);
+          // La credencial define el panel: al recargar, el personal vuelve a su
+          // vista asignada en lugar de quedar en la tienda.
+          setState((prev) => ({ ...prev, role: session.role }));
+        }
         else {
-          // Si el acceso anónimo está desactivado, el menú público debe verse
-          // igual: solo fallará la creación de pedidos, con un aviso claro.
-          try {
-            await ensureClientSession();
-          } catch (error) {
-            reportDbError(error);
+          // Un cliente con cuenta inicia sesión persistente; si no, se usa la
+          // sesión anónima para que la tienda siga funcionando.
+          const customer = await getCustomerSession().catch(() => null);
+          if (customer) setCustomerSession(customer);
+          else {
+            // Si el acceso anónimo está desactivado, el menú público debe verse
+            // igual: solo fallará la creación de pedidos, con un aviso claro.
+            try {
+              await ensureClientSession();
+            } catch (error) {
+              reportDbError(error);
+            }
           }
+        }
+
+        const settings = await fetchBusinessSettings().catch(() => null);
+        if (settings) {
+          setStoreInfo((prev) => ({
+            ...prev,
+            name: settings.name || prev.name,
+            address: settings.address || prev.address,
+            phone: settings.phone || prev.phone,
+            hours: settings.hours || prev.hours,
+          }));
         }
 
         const [products, reviews, orders, staff] = await Promise.all([
@@ -431,6 +512,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAuthBusy(true);
     try {
       const session = await signInStaff(email, password);
+      setCustomerSession(null);
       setStaffSession(session);
       setState((prev) => ({ ...prev, role: session.role }));
       const [staff, orders, products, reviews] = await Promise.all([
@@ -454,6 +536,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await signOutStaff();
       setStaffSession(null);
+      setCustomerSession(null);
       setState((prev) => ({ ...prev, role: "client", staff: [] }));
       await ensureClientSession();
       const [orders, reviews] = await Promise.all([fetchOrders(), fetchReviews()]);
@@ -464,6 +547,228 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthBusy(false);
     }
   }, []);
+
+  const applyCustomerSession = useCallback(
+    async (session: CustomerSession) => {
+      setCustomerSession(session);
+      setStaffSession(null);
+      setAuthOpen(false);
+      try {
+        const [orders, products, reviews] = await Promise.all([
+          fetchOrders(),
+          fetchProducts(),
+          fetchReviews(),
+        ]);
+        const active =
+          orders.find((order) => order.status !== "delivered") ?? orders[0];
+        setState((prev) => ({
+          ...prev,
+          role: "client",
+          orders,
+          products,
+          reviews,
+          activeOrderId: active?.id ?? null,
+        }));
+      } catch (error) {
+        reportDbError(error);
+        setState((prev) => ({ ...prev, role: "client" }));
+      }
+    },
+    [],
+  );
+
+  const updateStoreInfo = useCallback(async (info: StoreInfo) => {
+    if (dataMode === "supabase") {
+      await updateBusinessSettingsRemote({
+        name: info.name,
+        address: info.address,
+        phone: info.phone,
+        hours: info.hours,
+      });
+    } else {
+      try {
+        window.localStorage.setItem(STORE_INFO_KEY, JSON.stringify(info));
+      } catch {
+        // La preferencia es una comodidad; no bloquea el cambio en pantalla.
+      }
+    }
+    setStoreInfo(info);
+  }, []);
+
+  const openAuth = useCallback(() => {
+    if (dataMode === "supabase") setAuthOpen(true);
+  }, []);
+
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
+
+  const authenticate = useCallback(
+    async (email: string, password: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "El acceso con cuenta requiere Supabase conectado.",
+        };
+      }
+      try {
+        const result = await signInUnifiedRemote(email, password);
+        if (result.kind === "staff") {
+          setCustomerSession(null);
+          setStaffSession(result.staff);
+          setAuthOpen(false);
+          setState((prev) => ({ ...prev, role: result.staff.role }));
+          try {
+            const [staff, orders, products, reviews] = await Promise.all([
+              fetchStaff(),
+              fetchOrders(),
+              fetchProducts(),
+              fetchReviews(),
+            ]);
+            setState((prev) => ({
+              ...prev,
+              staff,
+              orders,
+              products,
+              reviews,
+            }));
+          } catch (error) {
+            reportDbError(error);
+          }
+        } else {
+          setAuthOpen(false);
+          await applyCustomerSession(result.customer);
+        }
+        return { ok: true };
+      } catch (error) {
+        try {
+          await ensureClientSession();
+        } catch {
+          // La tienda sigue mostrando el error de conexión si aplica.
+        }
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [applyCustomerSession],
+  );
+
+  const signInCustomer = useCallback(
+    async (email: string, password: string): Promise<CustomerAuthResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "Las cuentas de cliente están disponibles con Supabase conectado.",
+        };
+      }
+      try {
+        const session = await signInCustomerRemote(email, password);
+        await applyCustomerSession(session);
+        return { ok: true };
+      } catch (error) {
+        // Si el intento falló, la tienda debe seguir navegable como invitado.
+        try {
+          await ensureClientSession();
+        } catch {
+          // El aviso de conexión ya se muestra desde el store.
+        }
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [applyCustomerSession],
+  );
+
+  const signUpCustomer = useCallback(
+    async (
+      fullName: string,
+      email: string,
+      password: string,
+    ): Promise<CustomerAuthResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "Las cuentas de cliente están disponibles con Supabase conectado.",
+        };
+      }
+      try {
+        const result = await signUpCustomerRemote(fullName, email, password);
+        if (result.session) {
+          await applyCustomerSession(result.session);
+          return { ok: true };
+        }
+        // Si Supabase exige confirmar el correo, la tienda sigue disponible con
+        // la sesión anónima mientras el cliente confirma.
+        try {
+          await ensureClientSession();
+        } catch {
+          // El aviso ya se muestra al cargar la app; no bloquea el registro.
+        }
+        return { ok: true, needsConfirmation: true };
+      } catch (error) {
+        try {
+          await ensureClientSession();
+        } catch {
+          // La tienda sigue mostrando el error de conexión si aplica.
+        }
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [applyCustomerSession],
+  );
+
+  const signOutCustomer = useCallback(async () => {
+    if (dataMode !== "supabase") return;
+    try {
+      await signOutStaff();
+      setCustomerSession(null);
+      setStaffSession(null);
+      setState((prev) => ({
+        ...prev,
+        role: "client",
+        activeOrderId: null,
+        orders: [],
+        cart: [],
+      }));
+      await ensureClientSession();
+      const [orders, reviews] = await Promise.all([fetchOrders(), fetchReviews()]);
+      setState((prev) => ({ ...prev, orders, reviews }));
+    } catch (error) {
+      reportDbError(error);
+    }
+  }, []);
+
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "La recuperación por correo requiere Supabase conectado.",
+        };
+      }
+      try {
+        await requestPasswordResetRemote(email);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [],
+  );
+
+  const updatePassword = useCallback(
+    async (password: string): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "El cambio de contraseña requiere Supabase conectado.",
+        };
+      }
+      try {
+        await updatePasswordRemote(password);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [],
+  );
 
   const setRole = useCallback(
     (role: Role) => {
@@ -594,8 +899,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }));
           return order;
         } catch (error) {
-          reportDbError(error);
-          return null;
+          // El checkout necesita conocer el motivo real para no mostrar una
+          // confirmación falsa ni un aviso genérico.
+          throw error instanceof Error ? error : new Error(messageFrom(error));
         }
       }
 
@@ -1137,10 +1443,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       ready,
+      storeInfo,
+      updateStoreInfo,
       staffSession,
+      customerSession,
       authBusy,
+      authOpen,
+      openAuth,
+      closeAuth,
+      authenticate,
       signIn,
       signOut,
+      signInCustomer,
+      signUpCustomer,
+      signOutCustomer,
+      requestPasswordReset,
+      updatePassword,
       productById,
       activeOrder,
       cartItems: cartCount(state.cart),
@@ -1172,10 +1490,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       state,
       ready,
+      storeInfo,
+      updateStoreInfo,
       staffSession,
+      customerSession,
       authBusy,
+      authOpen,
+      openAuth,
+      closeAuth,
+      authenticate,
       signIn,
       signOut,
+      signInCustomer,
+      signUpCustomer,
+      signOutCustomer,
+      requestPasswordReset,
+      updatePassword,
       productById,
       activeOrder,
       setRole,

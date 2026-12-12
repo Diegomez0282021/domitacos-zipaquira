@@ -24,6 +24,7 @@ import {
   RotateCcw,
   ShoppingBag,
   Sun,
+  UserRound,
   X,
   XCircle,
 } from "lucide-react";
@@ -245,7 +246,16 @@ export function RoleSwitcher({
   tone?: "light" | "dark";
   align?: "left" | "right";
 }) {
-  const { state, setRole, setTheme, resetDemo, staffSession, signOut } = useApp();
+  const {
+    state,
+    setRole,
+    setTheme,
+    resetDemo,
+    staffSession,
+    customerSession,
+    openAuth,
+    signOut,
+  } = useApp();
   const { notify } = useToast();
   const [open, setOpen] = useState(false);
 
@@ -262,6 +272,28 @@ export function RoleSwitcher({
     setRole(role);
     setOpen(false);
   };
+
+  // Producción: el público nunca ve la lista de roles ni un acceso separado
+  // para el equipo. Todos usan la misma pantalla "Mi cuenta".
+  if (dataMode === "supabase" && !staffSession) {
+    const firstName = customerSession?.fullName.trim().split(/\s+/)[0];
+    return (
+      <button
+        type="button"
+        className={`account-trigger account-trigger--${tone}`}
+        onClick={openAuth}
+        aria-haspopup="dialog"
+      >
+        <UserRound size={16} aria-hidden="true" />
+        <span>{firstName ?? "Mi cuenta"}</span>
+      </button>
+    );
+  }
+
+  const visibleRoles =
+    dataMode === "supabase" && staffSession
+      ? roles.filter((role) => roleCanAccess(role, staffSession.role))
+      : roles;
 
   return (
     <div className={`role-switch role-switch--${tone}`} data-role={state.role}>
@@ -292,13 +324,11 @@ export function RoleSwitcher({
             <div className="role-menu" role="menu">
               <div className="role-menu__head">
                 <span className="role-menu__eyebrow">
-                  {dataMode === "supabase" ? "Acceso del equipo" : "Experiencia demo"}
+                  {dataMode === "supabase" ? "Sesión del equipo" : "Experiencia demo"}
                 </span>
                 <p>
-                  {dataMode === "supabase"
-                    ? staffSession
-                      ? `Sesión activa: ${staffSession.email}. Puedes entrar a las vistas de tu equipo.`
-                      : "Elige un rol del equipo para iniciar sesión. La tienda sigue abierta para clientes."
+                  {dataMode === "supabase" && staffSession
+                    ? `Sesión activa: ${staffSession.email}. Solo se muestran las vistas habilitadas para tu cuenta.`
                     : "Cambia de rol y elige el tema de la interfaz. Todo se guarda en este navegador."}
                 </p>
               </div>
@@ -327,21 +357,13 @@ export function RoleSwitcher({
                 </div>
               </div>
               <div className="role-menu__options">
-                {roles.map((role) => {
-                  const locked =
-                    dataMode === "supabase" &&
-                    staffSession !== null &&
-                    role !== "client" &&
-                    !roleCanAccess(role, staffSession.role);
-                  return (
+                {visibleRoles.map((role) => (
                   <button
                     key={role}
                     type="button"
                     role="menuitemradio"
                     aria-checked={state.role === role}
                     className={`role-option ${state.role === role ? "is-active" : ""}`}
-                    disabled={locked}
-                    title={locked ? "Tu cuenta no tiene acceso a esta vista" : undefined}
                     onClick={() => choose(role)}
                   >
                     <span className="role-option__icon">{roleIcons[role]}</span>
@@ -355,27 +377,22 @@ export function RoleSwitcher({
                       </span>
                     ) : null}
                   </button>
-                  );
-                })}
+                ))}
               </div>
               <div className="role-menu__foot">
                 {dataMode === "supabase" ? (
-                  staffSession ? (
-                    <button
-                      type="button"
-                      className="role-menu__reset"
-                      onClick={() => {
-                        void signOut();
-                        setOpen(false);
-                        notify("Sesión cerrada", "info");
-                      }}
-                    >
-                      <LogOut size={13} />
-                      Cerrar sesión
-                    </button>
-                  ) : (
-                    <span>Ingreso con cuenta de Supabase</span>
-                  )
+                  <button
+                    type="button"
+                    className="role-menu__reset"
+                    onClick={() => {
+                      void signOut();
+                      setOpen(false);
+                      notify("Sesión cerrada", "info");
+                    }}
+                  >
+                    <LogOut size={13} />
+                    Cerrar sesión
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -397,6 +414,32 @@ export function RoleSwitcher({
           document.body,
         )}
     </div>
+  );
+}
+
+/**
+ * Control visible de tema. Reutiliza el mismo estado y la misma función
+ * `setTheme` del contexto: no crea un sistema de temas paralelo.
+ */
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const { state, setTheme } = useApp();
+  const isDark = state.theme === "dark";
+  const nextTheme = isDark ? "light" : "dark";
+
+  return (
+    <button
+      type="button"
+      className={`theme-toggle ${isDark ? "is-dark" : ""} ${className}`.trim()}
+      onClick={() => setTheme(nextTheme)}
+      aria-label={`Cambiar a tema ${nextTheme === "dark" ? "oscuro" : "claro"}`}
+      aria-pressed={isDark}
+      title={`Cambiar a tema ${nextTheme === "dark" ? "oscuro" : "claro"}`}
+    >
+      {isDark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+      <span className="theme-toggle__label">
+        {isDark ? "Modo claro" : "Modo oscuro"}
+      </span>
+    </button>
   );
 }
 

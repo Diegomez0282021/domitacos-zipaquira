@@ -30,11 +30,32 @@ const columns: Array<{
 ];
 
 export default function KitchenApp() {
-  const { state, updateOrderStatus } = useApp();
+  const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
   const { notify } = useToast();
   const [now, setNow] = useState(Date.now());
   const [mobileColumn, setMobileColumn] = useState<KitchenColumn>("pending");
   const [soundOn, setSoundOn] = useState(true);
+
+  const chef = useMemo(() => {
+    if (!staffSession) {
+      return state.staff.find(
+        (member) => member.role === "Taquero" || member.role === "Cocina",
+      );
+    }
+    return (
+      state.staff.find((member) => member.profileId === staffSession.id) ??
+      state.staff.find(
+        (member) =>
+          (member.role === "Taquero" || member.role === "Cocina") &&
+          member.name.trim().toLowerCase() ===
+            staffSession.fullName.trim().toLowerCase(),
+      ) ??
+      state.staff.find(
+        (member) => member.role === "Taquero" || member.role === "Cocina",
+      )
+    );
+  }, [staffSession, state.staff]);
+  const chefName = chef?.name ?? staffSession?.fullName ?? "Cocina DomiTacos";
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -104,10 +125,10 @@ export default function KitchenApp() {
           </button>
           <RoleSwitcher />
           <div className="kitchen-user">
-            <Avatar name="Beto Domínguez" size="sm" tone="green" />
+            <Avatar name={chefName} size="sm" tone="green" />
             <span>
-              <strong>Beto</strong>
-              <small>Taquero</small>
+              <strong>{chefName.split(" ")[0]}</strong>
+              <small>{chef?.role ?? "Taquero"}</small>
             </span>
           </div>
         </div>
@@ -124,9 +145,25 @@ export default function KitchenApp() {
             <p>Comandas en orden de llegada. Marca cada una al terminar.</p>
           </div>
           <div className="kitchen-head__actions">
-            <button type="button" className="kitchen-tool" onClick={() => notify("Turno de cocina enviado a impresión", "info")}>
+            <button
+              type="button"
+              className="kitchen-tool"
+              onClick={() => {
+                const sorted = [...kitchenOrders].sort(
+                  (a, b) => a.createdAt - b.createdAt,
+                );
+                void import("../lib/pdf")
+                  .then(({ downloadKitchenTurnPdf }) => {
+                    downloadKitchenTurnPdf(sorted, storeInfo);
+                    notify("PDF del turno generado. Imprímelo cuando quieras.", "info");
+                  })
+                  .catch(() => {
+                    notify("No se pudo generar el PDF del turno.", "error");
+                  });
+              }}
+            >
               <Printer size={16} />
-              Imprimir turno
+              Generar PDF del turno
             </button>
           </div>
         </div>
@@ -187,7 +224,19 @@ export default function KitchenApp() {
                       now={now}
                       onAdvance={() => advance(order)}
                       onBack={() => moveBack(order)}
-                      onPrint={() => notify(`Comanda ${order.code} enviada a impresión`, "info")}
+                      onPrint={() => {
+                        void import("../lib/pdf")
+                          .then(({ downloadKitchenOrderPdf }) => {
+                            downloadKitchenOrderPdf(order, storeInfo);
+                            notify(
+                              `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
+                              "info",
+                            );
+                          })
+                          .catch(() => {
+                            notify("No se pudo generar el PDF de la comanda.", "error");
+                          });
+                      }}
                     />
                   ))}
               </div>
@@ -198,7 +247,7 @@ export default function KitchenApp() {
 
       <footer className="kitchen-footer">
         <span>
-          <span className="live-dot" /> Turno activo · Beto Domínguez
+          <span className="live-dot" /> Turno activo · {chefName}
         </span>
         <span>DomiTacos · Cocina display v2.0</span>
         <span className="kitchen-footer__hint">
@@ -300,8 +349,8 @@ function KitchenCard({
           <button
             type="button"
             onClick={onPrint}
-            aria-label={`Imprimir ${order.code}`}
-            title="Imprimir comanda"
+            aria-label={`Generar PDF de ${order.code}`}
+            title="Generar PDF de la comanda"
           >
             <Printer size={14} />
           </button>

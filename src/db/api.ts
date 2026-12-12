@@ -93,6 +93,41 @@ export async function fetchTables(force = false): Promise<Map<number, TableZone>
   return zones;
 }
 
+export async function fetchBusinessSettings(): Promise<{
+  name: string;
+  address: string;
+  phone: string;
+  hours: string;
+} | null> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("business_settings")
+    .select("name,address,phone,hours")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) fail(error);
+  return data as {
+    name: string;
+    address: string;
+    phone: string;
+    hours: string;
+  } | null;
+}
+
+export async function updateBusinessSettingsRemote(input: {
+  name: string;
+  address: string;
+  phone: string;
+  hours: string;
+}): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("business_settings")
+    .update(input)
+    .eq("id", 1);
+  if (error) fail(error);
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
@@ -126,6 +161,21 @@ export async function fetchStaff(): Promise<StaffMember[]> {
     .order("created_at", { ascending: true });
   if (error) fail(error);
   return ((data ?? []) as StaffRow[]).map(staffFromRow);
+}
+
+/**
+ * Clientes con perfil registrado. Solo el personal autenticado puede leer
+ * `profiles` (RLS), por eso se usa en el panel de superadministración y no en
+ * la tienda pública.
+ */
+export async function fetchRegisteredClientsCount(): Promise<number> {
+  const supabase = requireSupabase();
+  const { count, error } = await supabase
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "client");
+  if (error) fail(error);
+  return count ?? 0;
 }
 
 export async function fetchReviews(): Promise<Review[]> {
@@ -185,7 +235,165 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 const AUTH_ERRORS: Record<string, string> = {
   "Invalid login credentials": "Correo o contraseña incorrectos.",
   "Email not confirmed": "Confirma tu correo antes de ingresar.",
+  "User already registered": "Ese correo ya tiene una cuenta. Inicia sesión.",
+  "Password should be at least 6 characters":
+    "La contraseña debe tener al menos 6 caracteres.",
+  "For security purposes, you can only request this after 60 seconds":
+    "Espera un minuto antes de volver a intentarlo.",
+  "Email rate limit exceeded":
+    "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.",
+  "Unable to validate email address: invalid format":
+    "El correo no tiene un formato válido.",
 };
+
+function authMessage(message: string): string {
+  if (
+    /rate limit|too many|over_email_send_rate_limit|email rate limit/i.test(
+      message,
+    )
+  ) {
+    return "Se alcanzó el límite de envío de correos. Espera unos minutos y vuelve a intentarlo. Si el problema continúa, contacta a soporte.";
+  }
+  const exact = AUTH_ERRORS[message];
+  if (exact) return exact;
+  const lower = message.toLowerCase();
+  const key = Object.keys(AUTH_ERRORS).find((item) =>
+    lower.includes(item.toLowerCase()),
+  );
+  return key ? AUTH_ERRORS[key] : message;
+}
+
+export interface CustomerSession {
+  id: string;
+  email: string;
+  fullName: string;
+}
+
+/** Sesión real de un cliente (no anónima, no personal). */
+export async function getCustomerSession(): Promise<CustomerSession | null> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) fail(error);
+  const user = data.session?.user;
+  if (!user || user.is_anonymous) return null;
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("full_name, role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) fail(profileError);
+
+  const row = profile as { full_name: string | null; role: Role } | null;
+  if (!row || row.role !== "client") return null;
+
+  return {
+    id: user.id,
+    email: user.email ?? "",
+    fullName: row.full_name || user.email || "Cliente DomiTacos",
+  };
+}
+
+export interface CustomerSignUpResult {
+  session: CustomerSession | null;
+  needsConfirmation: boolean;
+}
+
+export async function signUpCustomerRemote(
+  fullName: string,
+  email: string,
+  password: string,
+): Promise<CustomerSignUpResult> {
+  const supabase = requireSupabase();
+
+  // Si veníamos de una sesión anónima, la cerramos para no mezclar identidades.
+  const { data: current } = await supabase.auth.getSession();
+  if (current.session?.user.is_anonymous) {
+    await supabase.auth.signOut();
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        full_name: fullName.trim(),
+        account_type: "client",
+      },
+    },
+  });
+  if (error) throw new Error(authMessage(error.message));
+
+  if (!data.session) {
+    return { session: null, needsConfirmation: true };
+  }
+
+  const session = await getCustomerSession();
+  if (!session) {
+    throw new Error(
+      "La cuenta se creó, pero el perfil de cliente aún no está disponible. Intenta iniciar sesión.",
+    );
+  }
+  return { session, needsConfirmation: false };
+}
+
+export type UnifiedSignInResult =
+  | { kind: "staff"; staff: StaffSession }
+  | { kind: "customer"; customer: CustomerSession };
+
+/**
+ * Un solo formulario para clientes y equipo. El perfil de la cuenta decide a
+ * qué panel entrar; el usuario nunca ve una lista de roles.
+ */
+export async function signInUnifiedRemote(
+  email: string,
+  password: string,
+): Promise<UnifiedSignInResult> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(authMessage(error.message));
+  if (!data.user) throw new Error("No pudimos iniciar la sesión.");
+
+  const staff = await getStaffSession();
+  if (staff) return { kind: "staff", staff };
+
+  const customer = await getCustomerSession();
+  if (customer) return { kind: "customer", customer };
+
+  await supabase.auth.signOut();
+  throw new Error(
+    "Esta cuenta no tiene acceso. Contacta al responsable de tu área.",
+  );
+}
+
+export async function signInCustomerRemote(
+  email: string,
+  password: string,
+): Promise<CustomerSession> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw new Error(authMessage(error.message));
+
+  const user = data.user;
+  if (user?.is_anonymous) {
+    throw new Error("No pudimos iniciar la sesión de cliente.");
+  }
+
+  const session = await getCustomerSession();
+  if (!session) {
+    await supabase.auth.signOut();
+    throw new Error(
+      "Esta cuenta no es de cliente. Usa el acceso del equipo si eres parte del personal.",
+    );
+  }
+  return session;
+}
 
 export async function signInStaff(
   email: string,
@@ -197,14 +405,14 @@ export async function signInStaff(
     password,
   });
   if (error) {
-    throw new Error(AUTH_ERRORS[error.message] ?? error.message);
+    throw new Error(authMessage(error.message));
   }
 
   const session = await getStaffSession();
   if (!session) {
     await supabase.auth.signOut();
     throw new Error(
-      "Esta cuenta no tiene acceso al panel. Pide a un administrador que te asigne un rol.",
+      "Esta cuenta no tiene acceso al panel. Contacta al responsable de tu área.",
     );
   }
   return session;
@@ -214,6 +422,27 @@ export async function signOutStaff(): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.signOut();
   if (error) fail(error);
+}
+
+/**
+ * Solicita el correo de recuperación de Supabase Auth.
+ *
+ * EmailJS no puede restablecer contraseñas de forma segura: el enlace debe
+ * generarlo el servidor de autenticación. Supabase envía ese correo usando el
+ * SMTP configurado en el proyecto.
+ */
+export async function requestPasswordResetRemote(email: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/`,
+  });
+  if (error) throw new Error(authMessage(error.message));
+}
+
+export async function updatePasswordRemote(password: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new Error(authMessage(error.message));
 }
 
 // ── Pedidos ─────────────────────────────────────────────────────────────────

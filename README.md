@@ -5,7 +5,7 @@ Funciona sin base de datos: todo el estado se guarda en `localStorage`.
 
 ## Demo
 
-- Cliente: menú, carrito, pedido en mesa o domicilio, seguimiento.
+- Cliente: menú, carrito, pedido a domicilio y seguimiento.
 - Administrador: resumen, pedidos, mesas y cobros, menú, equipo, reportes y exportación CSV.
 - Taquero: cocina en vivo con dos estados, pendiente y listo. Cada comanda muestra la mesa.
 - Mesero: toma comandas, sirve, cobra mesas y libera la mesa. No muestra ventas del día.

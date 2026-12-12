@@ -140,6 +140,14 @@ export interface StaffMember {
   rating?: number;
 }
 
+export interface StoreInfo {
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  hours: string;
+}
+
 export interface AppState {
   products: Product[];
   orders: Order[];

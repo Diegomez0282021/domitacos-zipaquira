@@ -1447,6 +1447,24 @@
   background: var(--green);
 }
 
+.order-status-auto {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.order-status-auto svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
 .drawer-section {
   margin-top: 18px;
 }

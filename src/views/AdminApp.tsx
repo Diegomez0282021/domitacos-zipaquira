@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Flame,
   ImagePlus,
+  Info,
   LayoutDashboard,
   Leaf,
   MapPin,
@@ -63,10 +64,12 @@ import {
   compactMoney,
   downloadFile,
   formatClock,
+  formatSchedule,
   initials,
   money,
   orderEta,
   orderItemsCount,
+  parseSchedule,
   orderLocation,
   PAYMENT_LABELS,
   PAYMENT_METHODS,
@@ -76,7 +79,7 @@ import {
   toCsv,
   timeAgo,
 } from "../lib";
-import { STORE, TABLES } from "../data";
+import { TABLES } from "../data";
 
 const navItems: Array<{
   id: AdminView;
@@ -94,18 +97,128 @@ const navItems: Array<{
 
 const categories: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
 
-const statusOrder: OrderStatus[] = [
-  "pending",
+type AdminStatusKey = "preparing" | "ready" | "on_the_way" | "delivered";
+
+const adminStatusOrder: AdminStatusKey[] = [
+  "preparing",
   "ready",
-  "picked_up",
   "on_the_way",
   "delivered",
 ];
 
-const orderStatusOptions = (order: Order): OrderStatus[] =>
-  order.serviceType === "dine_in"
-    ? ["pending", "preparing", "ready", "picked_up", "delivered"]
-    : ["pending", "preparing", "ready", "picked_up", "on_the_way", "delivered"];
+/**
+ * El admin no cambia estados a mano: los movimientos de cocina, mesero y
+ * domiciliario son los que actualizan el pedido. Aquí se agrupan para mostrar
+ * solo cuatro estados operativos.
+ */
+function adminStatusKey(order: Order): AdminStatusKey {
+  if (order.status === "delivered") return "delivered";
+  if (order.status === "ready") return "ready";
+  if (order.status === "picked_up" || order.status === "on_the_way") {
+    return "on_the_way";
+  }
+  return "preparing";
+}
+
+function adminStatusLabel(order: Order): string {
+  const key = adminStatusKey(order);
+  if (key === "delivered") {
+    return order.serviceType === "dine_in" ? "Servido" : "Entregado";
+  }
+  if (key === "ready") return "Preparado";
+  if (key === "on_the_way") return "En camino";
+  return "En preparación";
+}
+
+function adminStatusStep(order: Order): number {
+  return { preparing: 0, ready: 1, on_the_way: 2, delivered: 3 }[
+    adminStatusKey(order)
+  ];
+}
+
+function startOfDay(date = new Date()): number {
+  const value = new Date(date);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+function startOfWeek(date = new Date()): number {
+  const value = new Date(date);
+  const offset = (value.getDay() + 6) % 7;
+  value.setDate(value.getDate() - offset);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+function startOfMonth(date = new Date()): number {
+  const value = new Date(date);
+  value.setDate(1);
+  value.setHours(0, 0, 0, 0);
+  return value.getTime();
+}
+
+function sumOrderTotals(orders: Order[]): number {
+  return orders.reduce((sum, order) => sum + order.total, 0);
+}
+
+function buildSalesChart(orders: Order[], period: "today" | "week" | "month") {
+  const paid = orders.filter((order) => Boolean(order.paidAt));
+  const now = new Date();
+
+  if (period === "today") {
+    const labels: string[] = [];
+    const values = Array.from({ length: 12 }, () => 0);
+    const dayStart = startOfDay(now);
+    for (let index = 0; index < 12; index += 1) {
+      const hour = 9 + index;
+      labels.push(`${hour > 12 ? hour - 12 : hour}${hour >= 12 ? "pm" : "am"}`);
+    }
+    for (const order of paid) {
+      if (!order.paidAt || order.paidAt < dayStart) continue;
+      const hour = new Date(order.paidAt).getHours();
+      const bucket = Math.max(0, Math.min(11, hour - 9));
+      values[bucket] += order.total;
+    }
+    return { labels, values, total: values.reduce((a, b) => a + b, 0) };
+  }
+
+  if (period === "week") {
+    const labels = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+    const values = Array.from({ length: 7 }, () => 0);
+    const weekStart = startOfWeek(now);
+    for (const order of paid) {
+      if (!order.paidAt || order.paidAt < weekStart) continue;
+      const index = Math.min(
+        6,
+        Math.floor((startOfDay(new Date(order.paidAt)) - weekStart) / 86_400_000),
+      );
+      values[index] += order.total;
+    }
+    return { labels, values, total: values.reduce((a, b) => a + b, 0) };
+  }
+
+  const labels: string[] = [];
+  const values = Array.from({ length: 12 }, () => 0);
+  const rangeDays = 3;
+  const start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 35));
+  for (let index = 0; index < 12; index += 1) {
+    const date = new Date(start + index * rangeDays * 86_400_000);
+    labels.push(
+      new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(
+        date,
+      ),
+    );
+  }
+  for (const order of paid) {
+    if (!order.paidAt || order.paidAt < start) continue;
+    const index = Math.min(
+      11,
+      Math.floor((startOfDay(new Date(order.paidAt)) - start) / (rangeDays * 86_400_000)),
+    );
+    values[index] += order.total;
+  }
+  return { labels, values, total: values.reduce((a, b) => a + b, 0) };
+}
 
 function greeting() {
   const hour = new Date().getHours();
@@ -126,6 +239,9 @@ function todayLabel() {
 export default function AdminApp() {
   const {
     state,
+    storeInfo,
+    updateStoreInfo,
+    staffSession,
     productById,
     toggleProductAvailability,
     deleteProduct,
@@ -133,7 +249,6 @@ export default function AdminApp() {
     trackOrder,
     addStaffMember,
     toggleStaffStatus,
-    updateOrderStatus,
     payTable,
     payOrder,
     confirmOrderWhatsApp,
@@ -155,14 +270,58 @@ export default function AdminApp() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
   const completedOrders = state.orders.filter((order) => order.status === "delivered");
-  const sales = state.orders.reduce((sum, order) => sum + order.total, 0);
-  const avgTicket = state.orders.length ? Math.round(sales / state.orders.length) : 0;
+  const paidOrders = state.orders.filter((order) => Boolean(order.paidAt));
+  const sales = sumOrderTotals(paidOrders);
+  const pendingTotal = sumOrderTotals(
+    state.orders.filter((order) => !order.paidAt),
+  );
+  const salesToday = sumOrderTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfDay()),
+  );
+  const salesWeek = sumOrderTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfWeek()),
+  );
+  const salesMonth = sumOrderTotals(
+    paidOrders.filter((order) => (order.paidAt ?? 0) >= startOfMonth()),
+  );
+  const paidTodayCount = paidOrders.filter(
+    (order) => (order.paidAt ?? 0) >= startOfDay(),
+  ).length;
+  const avgTicket = paidOrders.length ? Math.round(sales / paidOrders.length) : 0;
+  const deliveredWithTime = completedOrders.filter(
+    (order) =>
+      order.updatedAt > order.createdAt && order.createdAt >= startOfDay(),
+  );
+  const averageMinutes = deliveredWithTime.length
+    ? Math.round(
+        deliveredWithTime.reduce(
+          (sum, order) => sum + (order.updatedAt - order.createdAt) / 60_000,
+          0,
+        ) / deliveredWithTime.length,
+      )
+    : 0;
   const dineInCount = state.orders.filter((order) => order.serviceType === "dine_in").length;
   const deliveryCount = state.orders.length - dineInCount;
+  const kitchenLoad = Math.min(
+    100,
+    Math.round(
+      (state.orders.filter(
+        (order) => order.status === "pending" || order.status === "ready",
+      ).length /
+        20) *
+        100,
+    ),
+  );
+  const adminStaff =
+    state.staff.find((member) => member.profileId === staffSession?.id) ??
+    state.staff.find((member) => member.role === "Administradora");
+  const adminName =
+    adminStaff?.name ?? staffSession?.fullName ?? "Administración DomiTacos";
 
   const openEditor = (product?: Product) => {
     setEditingProduct(product ?? null);
@@ -191,15 +350,6 @@ export default function AdminApp() {
     if (await reopenTable(tableNumber)) {
       notify(`Cuenta de la mesa ${tableNumber} reabierta`, "info");
     }
-  };
-
-  const handleOrderStatus = (order: Order, status: OrderStatus) => {
-    if (order.status === status) {
-      notify(`${order.code} ya está en estado ${statusLabelFor(order, status)}`, "info");
-      return;
-    }
-    void updateOrderStatus(order.id, status);
-    notify(`${order.code} actualizado a ${statusLabelFor(order, status)}`);
   };
 
   const handlePayOrder = async (order: Order, method: PaymentMethod) => {
@@ -238,7 +388,7 @@ export default function AdminApp() {
         order.customerName,
         order.phone,
         orderLocation(order),
-        statusLabelFor(order),
+        adminStatusLabel(order),
         orderItemsCount(order),
         order.subtotal,
         order.deliveryFee,
@@ -246,15 +396,22 @@ export default function AdminApp() {
         PAYMENT_LABELS[order.paymentMethod],
       ]),
     ];
-    downloadFile(`domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(rows));
-    notify("Reporte de pedidos descargado en CSV");
+    try {
+      downloadFile(
+        `domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`,
+        toCsv(rows),
+      );
+      notify("Reporte de pedidos descargado en CSV");
+    } catch {
+      notify("No se pudo generar el reporte. Inténtalo de nuevo.", "error");
+    }
   };
 
   const headers: Record<AdminView, { eyebrow: string; title: string; subtitle: string }> = {
     overview: {
       eyebrow: `${todayLabel()} · Zipaquirá`,
-      title: `${greeting()}, Valentina`,
-      subtitle: `Esto es lo que está pasando hoy en ${STORE.name}.`,
+      title: `${greeting()}, ${adminName.split(" ")[0]}`,
+      subtitle: `Esto es lo que está pasando hoy en ${storeInfo.name}.`,
     },
     orders: {
       eyebrow: "Operación en vivo",
@@ -336,19 +493,19 @@ export default function AdminApp() {
           <div className="sidebar-status__head">
             <span className="live-dot" />
             <strong>Local abierto</strong>
-            <span>12:00 – 22:00</span>
+            <span>{formatSchedule(storeInfo.hours)}</span>
           </div>
           <div className="sidebar-status__meter">
-            <span style={{ width: "68%" }} />
+            <span style={{ width: `${kitchenLoad}%` }} />
           </div>
-          <small>68% de capacidad en cocina</small>
+          <small>{kitchenLoad}% de capacidad en cocina</small>
         </div>
 
         <div className="sidebar-user">
-          <Avatar name="Valentina Ruiz" />
+          <Avatar name={adminName} />
           <span>
-            <strong>Valentina Ruiz</strong>
-            <small>Administradora</small>
+            <strong>{adminName}</strong>
+            <small>Administración</small>
           </span>
           <MoreHorizontal size={17} />
         </div>
@@ -380,12 +537,12 @@ export default function AdminApp() {
               type="button"
               className="icon-button icon-button--soft admin-bell"
               aria-label="Notificaciones"
-              onClick={() => notify("2 pedidos nuevos por revisar", "info")}
+              onClick={() => notify(`${activeOrders.length} pedidos activos`, "info")}
             >
               <Bell size={18} />
               <i />
             </button>
-            <Avatar name="Valentina Ruiz" size="sm" />
+            <Avatar name={adminName} size="sm" />
           </div>
         </header>
 
@@ -430,9 +587,14 @@ export default function AdminApp() {
 
           {view === "overview" && (
             <Overview
-              sales={sales}
+              salesToday={salesToday}
+              salesWeek={salesWeek}
+              salesMonth={salesMonth}
+              pendingTotal={pendingTotal}
               ordersCount={state.orders.length}
+              paidTodayCount={paidTodayCount}
               avgTicket={avgTicket}
+              averageMinutes={averageMinutes}
               activeOrders={activeOrders}
               completedOrders={completedOrders}
               onOrder={(order) => setSelectedOrderId(order.id)}
@@ -503,7 +665,6 @@ export default function AdminApp() {
         order={selectedOrder}
         onClose={() => setSelectedOrderId(null)}
         productImage={(id) => productById(id)?.image ?? ""}
-        onStatusChange={handleOrderStatus}
         onPay={handlePayOrder}
         onWhatsAppConfirm={confirmOrderWhatsApp}
         onTrack={(order) => {
@@ -525,7 +686,7 @@ export default function AdminApp() {
           </span>
           <div>
             <span className="eyebrow eyebrow--small">Sucursal activa</span>
-            <h2>{STORE.name}</h2>
+            <h2>{storeInfo.name}</h2>
           </div>
         </div>
         <div className="store-modal__rows">
@@ -533,22 +694,26 @@ export default function AdminApp() {
             <MapPin size={16} />
             <span>
               <small>Dirección</small>
-              <strong>{STORE.address}</strong>
-              <em>{STORE.city}</em>
+              <strong>{storeInfo.address}</strong>
+              <em>{storeInfo.city}</em>
             </span>
           </div>
           <div>
             <Phone size={16} />
             <span>
               <small>Teléfono</small>
-              <strong>{STORE.phone}</strong>
+              <strong>{storeInfo.phone}</strong>
             </span>
           </div>
           <div>
             <Clock3 size={16} />
             <span>
               <small>Horario</small>
-              <strong>Lunes a domingo · {STORE.hours}</strong>
+              {parseSchedule(storeInfo.hours).map((row) => (
+                <strong key={`${row.days}-${row.hours}`}>
+                  {row.days}: {row.hours}
+                </strong>
+              ))}
             </span>
           </div>
           <div>
@@ -563,10 +728,21 @@ export default function AdminApp() {
           <button type="button" className="btn btn--ghost" onClick={() => setStoreOpen(false)}>
             Cerrar
           </button>
+          <button
+            type="button"
+            className="btn btn--outline"
+            onClick={() => {
+              setStoreOpen(false);
+              setSettingsOpen(true);
+            }}
+          >
+            <Pencil size={15} />
+            Editar datos
+          </button>
           <a
             className="btn btn--primary"
             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${STORE.address}, ${STORE.city}`,
+              `${storeInfo.address}, ${storeInfo.city}`,
             )}`}
             target="_blank"
             rel="noreferrer"
@@ -576,6 +752,21 @@ export default function AdminApp() {
           </a>
         </div>
       </Modal>
+
+      <StoreSettingsModal
+        open={settingsOpen}
+        info={storeInfo}
+        onClose={() => setSettingsOpen(false)}
+        onSave={async (info) => {
+          try {
+            await updateStoreInfo(info);
+            notify("Datos del local actualizados");
+            setSettingsOpen(false);
+          } catch {
+            notify("No se pudieron guardar los datos del local", "error");
+          }
+        }}
+      />
 
       <StaffModal
         open={teamModalOpen}
@@ -763,7 +954,8 @@ function ReportsView({
     return [...map.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 6);
   }, [orders]);
 
-  const averageTicket = orders.length ? Math.round(sales / orders.length) : 0;
+  const paidCount = orders.filter((order) => Boolean(order.paidAt)).length;
+  const averageTicket = paidCount ? Math.round(sales / paidCount) : 0;
   const maxQuantity = Math.max(1, ...topProducts.map((product) => product.quantity));
   const dineInShare = orders.length ? Math.round((dineInCount / orders.length) * 100) : 0;
 
@@ -780,7 +972,7 @@ function ReportsView({
       <div className="report-kpis">
         <article className="report-kpi report-kpi--red">
           <span className="report-kpi__icon"><Wallet size={19} /></span>
-          <small>Ventas registradas</small>
+          <small>Ventas cobradas</small>
           <strong>{money(sales)}</strong>
           <span className="report-kpi__hint">Todos los pedidos del prototipo</span>
         </article>
@@ -906,6 +1098,204 @@ function InfoIcon() {
   );
 }
 
+function StoreSettingsModal({
+  open,
+  info,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  info: { name: string; address: string; city: string; phone: string; hours: string };
+  onClose: () => void;
+  onSave: (info: {
+    name: string;
+    address: string;
+    city: string;
+    phone: string;
+    hours: string;
+  }) => Promise<void>;
+}) {
+  const [name, setName] = useState(info.name);
+  const [address, setAddress] = useState(info.address);
+  const [phone, setPhone] = useState(info.phone);
+  const [schedules, setSchedules] = useState(() => parseSchedule(info.hours));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(info.name);
+    setAddress(info.address);
+    setPhone(info.phone);
+    setSchedules(parseSchedule(info.hours));
+  }, [open, info]);
+
+  const updateSchedule = (
+    index: number,
+    patch: Partial<{ days: string; hours: string }>,
+  ) => {
+    setSchedules((current) =>
+      current.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...patch } : row,
+      ),
+    );
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const cleanSchedules = schedules
+      .map((row) => ({ days: row.days.trim(), hours: row.hours.trim() }))
+      .filter((row) => row.hours.length > 0);
+    if (
+      name.trim().length < 2 ||
+      address.trim().length < 5 ||
+      cleanSchedules.length === 0
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        address: address.trim(),
+        city: info.city,
+        phone: phone.trim(),
+        hours: cleanSchedules
+          .map((row) => `${row.days || "Lunes a domingo"}||${row.hours}`)
+          .join("\n"),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} className="staff-modal" label="Editar datos del local">
+      <form onSubmit={submit}>
+        <div className="staff-modal__head">
+          <span className="confirm-modal__icon">
+            <Store size={22} />
+          </span>
+          <h2>Datos del local</h2>
+          <p>
+            Nombre, dirección y horario que se muestran en la app y en los
+            comprobantes.
+          </p>
+        </div>
+        <label className="form-field">
+          <span>Nombre del local</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="DomiTacos Zipaquirá"
+            required
+            minLength={2}
+          />
+        </label>
+        <label className="form-field">
+          <span>Dirección</span>
+          <input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="Calle 4 # 6-12, Centro"
+            required
+            minLength={5}
+          />
+        </label>
+        <div className="form-row">
+          <label className="form-field">
+            <span>Teléfono</span>
+            <input
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="310 555 2214"
+              inputMode="tel"
+            />
+          </label>
+        </div>
+
+        <div className="store-schedule">
+          <div className="store-schedule__head">
+            <span>Horarios de atención</span>
+            <button
+              type="button"
+              className="store-schedule__add"
+              onClick={() =>
+                setSchedules((current) => [
+                  ...current,
+                  { days: "", hours: "" },
+                ])
+              }
+            >
+              <Plus size={13} /> Agregar franja
+            </button>
+          </div>
+          {schedules.map((row, index) => (
+            <div className="store-schedule__row" key={index}>
+              <label className="form-field">
+                <span>Días</span>
+                <input
+                  value={row.days}
+                  onChange={(event) =>
+                    updateSchedule(index, { days: event.target.value })
+                  }
+                  placeholder="Ej. Lunes a jueves"
+                />
+              </label>
+              <label className="form-field">
+                <span>Horario</span>
+                <input
+                  value={row.hours}
+                  onChange={(event) =>
+                    updateSchedule(index, { hours: event.target.value })
+                  }
+                  placeholder="Ej. 12:00 p.m. – 10:00 p.m."
+                  required={index === 0}
+                />
+              </label>
+              <button
+                type="button"
+                className="icon-button icon-button--soft store-schedule__remove"
+                aria-label="Quitar franja"
+                onClick={() =>
+                  setSchedules((current) =>
+                    current.length > 1
+                      ? current.filter((_, rowIndex) => rowIndex !== index)
+                      : current,
+                  )
+                }
+                disabled={schedules.length === 1}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+          <small className="store-schedule__hint">
+            Puedes agregar varias franjas: por ejemplo, lunes a jueves y viernes
+            a domingo con horarios diferentes.
+          </small>
+        </div>
+        <div className="staff-modal__actions">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={
+              saving ||
+              name.trim().length < 2 ||
+              address.trim().length < 5 ||
+              !schedules.some((row) => row.hours.trim().length > 0)
+            }
+          >
+            {saving ? "Guardando…" : "Guardar cambios"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function StaffModal({
   open,
   onClose,
@@ -952,7 +1342,11 @@ function StaffModal({
             <Users size={22} />
           </span>
           <h2>Agregar al equipo</h2>
-          <p>Registra a la persona y su turno para tener el local bajo control.</p>
+          <p>
+            Registra a la persona y su turno. Esta ficha organiza el equipo, pero
+            no crea credenciales de acceso: la cuenta se crea en Supabase y allí
+            se le asigna su rol.
+          </p>
         </div>
         <label className="form-field">
           <span>Nombre completo</span>
@@ -1167,7 +1561,11 @@ function TableBillCard({
               <strong>{order.customerName}</strong>
               <small>{orderItemsCount(order)} ítems · {formatClock(order.createdAt)}</small>
             </span>
-            <StatusBadge status={order.status} serviceType="dine_in" />
+            <StatusBadge
+              status={order.status}
+              serviceType="dine_in"
+              label={adminStatusLabel(order)}
+            />
             <span className="pay-order__total">{money(order.total)}</span>
             <span className={`pay-order__paid ${order.paidAt ? "is-paid" : ""}`}>
               {order.paidAt ? <Check size={12} /> : <Wallet size={12} />}
@@ -1220,18 +1618,28 @@ function TableBillCard({
 }
 
 function Overview({
-  sales,
+  salesToday,
+  salesWeek,
+  salesMonth,
+  pendingTotal,
   ordersCount,
+  paidTodayCount,
   avgTicket,
+  averageMinutes,
   activeOrders,
   completedOrders,
   onOrder,
   onShowOrders,
   onShowProducts,
 }: {
-  sales: number;
+  salesToday: number;
+  salesWeek: number;
+  salesMonth: number;
+  pendingTotal: number;
   ordersCount: number;
+  paidTodayCount: number;
   avgTicket: number;
+  averageMinutes: number;
   activeOrders: Order[];
   completedOrders: Order[];
   onOrder: (order: Order) => void;
@@ -1242,68 +1650,70 @@ function Overview({
   const [period, setPeriod] = useState<"today" | "week" | "month">("today");
   const popular = useMemo(() => {
     const map = new Map<string, { quantity: number; revenue: number; name: string; image: string }>();
-    state.orders.forEach((order) => {
-      order.items.forEach((item) => {
-        const current = map.get(item.productId) ?? {
-          quantity: 0,
-          revenue: 0,
-          name: item.name,
-          image: item.image,
-        };
-        current.quantity += item.quantity;
-        current.revenue += item.price * item.quantity;
-        map.set(item.productId, current);
+    state.orders
+      .filter((order) => order.createdAt >= startOfDay())
+      .forEach((order) => {
+        order.items.forEach((item) => {
+          const current = map.get(item.productId) ?? {
+            quantity: 0,
+            revenue: 0,
+            name: item.name,
+            image: item.image,
+          };
+          current.quantity += item.quantity;
+          current.revenue += item.price * item.quantity;
+          map.set(item.productId, current);
+        });
       });
-    });
     return Array.from(map.values()).sort((a, b) => b.quantity - a.quantity).slice(0, 5);
   }, [state.orders]);
 
-  const statusCounts = statusOrder.map((status) => ({
-    status,
-    count: state.orders.filter((order) => order.status === status).length,
-  }));
+  const statusCounts = adminStatusOrder
+    .filter((status) => status !== "delivered")
+    .map((status) => ({
+      status,
+      count: state.orders.filter((order) => adminStatusKey(order) === status).length,
+    }));
+
+  const chart = useMemo(
+    () => buildSalesChart(state.orders, period),
+    [state.orders, period],
+  );
+  const periodSales =
+    period === "today" ? salesToday : period === "week" ? salesWeek : salesMonth;
+  const kitchenStaff = state.staff.find(
+    (member) => member.role === "Taquero" || member.role === "Cocina",
+  );
 
   return (
     <div className="admin-overview">
       <div className="kpi-grid">
         <KpiCard
           label="Ventas de hoy"
-          value={money(sales)}
-          trend="+18,2%"
-          positive
-          caption="vs. ayer"
+          value={money(salesToday)}
+          caption={`${paidTodayCount} ${paidTodayCount === 1 ? "cobro registrado" : "cobros registrados"} hoy`}
           icon={<Wallet size={19} />}
-          data={[22, 26, 21, 33, 30, 38, 35, 46, 42, 55, 51, 63]}
           tone="red"
         />
         <KpiCard
           label="Pedidos"
           value={String(ordersCount)}
-          trend="+9,4%"
-          positive
-          caption="vs. ayer"
+          caption="Histórico cargado"
           icon={<ShoppingBag size={19} />}
-          data={[4, 7, 5, 8, 6, 9, 7, 11, 9, 12, 10, 14]}
           tone="orange"
         />
         <KpiCard
           label="Ticket promedio"
           value={money(avgTicket)}
-          trend="+5,1%"
-          positive
-          caption="vs. ayer"
+          caption="Sobre pedidos cobrados"
           icon={<CircleDollarSign size={19} />}
-          data={[30, 31, 32, 34, 33, 36, 35, 37, 39, 38, 41, 42]}
           tone="green"
         />
         <KpiCard
           label="Tiempo promedio"
-          value="34 min"
-          trend="−8,2%"
-          positive
-          caption="más rápido"
+          value={averageMinutes > 0 ? `${averageMinutes} min` : "Sin datos"}
+          caption="Pedidos completados hoy"
           icon={<Timer size={19} />}
-          data={[42, 41, 43, 39, 40, 37, 38, 35, 36, 34, 35, 33]}
           tone="blue"
         />
       </div>
@@ -1330,22 +1740,21 @@ function Overview({
           </div>
           <div className="chart-summary">
             <div>
-              <strong>{money(sales)}</strong>
-              <span className="trend trend--positive">
-                <TrendingUp size={14} /> +18,2%
+              <strong>{money(chart.total)}</strong>
+              <span className="trend">
+                <Clock3 size={14} /> {periodSales > 0 ? "Cobrado en el período" : "Sin cobros"}
               </span>
             </div>
             <span>
-              <i className="legend-dot legend-dot--primary" /> Período actual
-              <i className="legend-dot legend-dot--muted" /> Período anterior
+              <i className="legend-dot legend-dot--primary" /> Pagos registrados
             </span>
           </div>
-          <SalesChart period={period} />
+          <SalesChart chart={chart} period={period} />
           <div className="chart-footer">
             <span>
-              <Clock3 size={13} /> Actualizado hace 2 min
+              <Clock3 size={13} /> Actualizado {formatClock(Date.now())}
             </span>
-            <span>Meta diaria: <strong>82%</strong></span>
+            <span>Por cobrar: <strong>{money(pendingTotal)}</strong></span>
           </div>
         </section>
 
@@ -1424,7 +1833,7 @@ function Overview({
                 </span>
                 <span>{formatClock(order.createdAt)}</span>
                 <span className="recent-row__total">{money(order.total)}</span>
-                <StatusBadge status={order.status} />
+                <StatusBadge status={order.status} label={adminStatusLabel(order)} />
                 <ChevronRight size={15} />
               </button>
             ))}
@@ -1442,21 +1851,17 @@ function Overview({
             </span>
           </div>
           <div className="live-stats">
-            {statusCounts
-              .filter((item) => item.status !== "delivered")
-              .map((item) => (
-                <button type="button" key={item.status} onClick={onShowOrders}>
-                  <span className={`live-stat__dot live-stat__dot--${item.status}`} />
-                  <strong>{item.count}</strong>
-                  <small>
-                    {item.status === "pending" && "Pendientes"}
-                    {item.status === "preparing" && "En cocina"}
-                    {item.status === "ready" && "Listos"}
-                    {item.status === "picked_up" && "Recogidos"}
-                    {item.status === "on_the_way" && "En camino"}
-                  </small>
-                </button>
-              ))}
+            {statusCounts.map((item) => (
+              <button type="button" key={item.status} onClick={onShowOrders}>
+                <span className={`live-stat__dot live-stat__dot--${item.status}`} />
+                <strong>{item.count}</strong>
+                <small>
+                  {item.status === "preparing" && "En preparación"}
+                  {item.status === "ready" && "Preparados"}
+                  {item.status === "on_the_way" && "En camino"}
+                </small>
+              </button>
+            ))}
           </div>
           <div className="live-progress">
             <div>
@@ -1475,11 +1880,15 @@ function Overview({
             </span>
             <div>
               <small>Taquero en turno</small>
-              <strong>Beto Domínguez</strong>
+              <strong>{kitchenStaff?.name ?? "Sin taquero en turno"}</strong>
             </div>
-            <span className="live-kitchen__status">
+            <span className={`live-kitchen__status ${kitchenStaff?.status === "active" ? "" : "is-off"}`}>
               <span className="live-dot" />
-              Activo
+              {kitchenStaff?.status === "active"
+                ? "Activo"
+                : kitchenStaff?.status === "break"
+                  ? "En descanso"
+                  : "Fuera de turno"}
             </span>
           </div>
           <div className="live-actions">
@@ -1506,26 +1915,30 @@ function KpiCard({
 }: {
   label: string;
   value: string;
-  trend: string;
-  positive: boolean;
+  trend?: string;
+  positive?: boolean;
   caption: string;
   icon: ReactNode;
-  data: number[];
+  data?: number[];
   tone: "red" | "orange" | "green" | "blue";
 }) {
   return (
     <div className={`kpi-card kpi-card--${tone}`}>
       <div className="kpi-card__head">
         <span className="kpi-card__icon">{icon}</span>
-        <span className={`trend ${positive ? "trend--positive" : "trend--negative"}`}>
-          {positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-          {trend}
-        </span>
+        {trend ? (
+          <span
+            className={`trend ${positive ? "trend--positive" : "trend--negative"}`}
+          >
+            {positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+            {trend}
+          </span>
+        ) : null}
       </div>
       <span className="kpi-card__label">{label}</span>
       <div className="kpi-card__value-row">
         <strong>{value}</strong>
-        <Sparkline data={data} tone={tone} />
+        {data && data.length > 1 ? <Sparkline data={data} tone={tone} /> : null}
       </div>
       <small className="kpi-card__caption">{caption}</small>
     </div>
@@ -1550,67 +1963,49 @@ function Sparkline({ data, tone }: { data: number[]; tone: string }) {
   );
 }
 
-const chartSets = {
-  today: {
-    primary: [18, 30, 26, 44, 38, 55, 49, 67, 61, 78, 72, 92],
-    secondary: [12, 22, 20, 29, 26, 37, 35, 47, 44, 51, 53, 62],
-    labels: ["9am", "10am", "11am", "12pm", "1pm", "2pm", "3pm", "4pm", "5pm", "6pm", "7pm", "8pm"],
-    total: "$1.248.900",
-    growth: "+18,2%",
-  },
-  week: {
-    primary: [42, 56, 48, 70, 63, 84, 91],
-    secondary: [34, 40, 39, 53, 51, 66, 71],
-    labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
-    total: "$7.842.600",
-    growth: "+22,6%",
-  },
-  month: {
-    primary: [180, 205, 192, 240, 228, 276, 264, 309, 290, 334, 318, 360],
-    secondary: [150, 169, 166, 194, 190, 220, 214, 246, 238, 268, 259, 288],
-    labels: ["1", "4", "7", "10", "13", "16", "19", "22", "25", "27", "29", "30"],
-    total: "$31.480.200",
-    growth: "+27,4%",
-  },
+type SalesChartData = {
+  labels: string[];
+  values: number[];
+  total: number;
 };
 
-function SalesChart({ period }: { period: "today" | "week" | "month" }) {
+function SalesChart({
+  chart,
+  period,
+}: {
+  chart: SalesChartData;
+  period: "today" | "week" | "month";
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const chart = chartSets[period];
   useEffect(() => setActiveIndex(null), [period]);
   const width = 760;
   const height = 250;
   const padX = 20;
   const padY = 24;
-  const all = [...chart.primary, ...chart.secondary];
-  const max = Math.max(...all) * 1.12;
+  const max = Math.max(...chart.values, 1) * 1.15;
   const toPoint = (value: number, index: number, length: number) => {
-    const x = padX + (index / (length - 1)) * (width - padX * 2);
+    const x =
+      length <= 1 ? width / 2 : padX + (index / (length - 1)) * (width - padX * 2);
     const y = height - padY - (value / max) * (height - padY * 2);
     return [x, y] as const;
   };
-  const primaryPoints = chart.primary.map((value, index) =>
-    toPoint(value, index, chart.primary.length),
+  const points = chart.values.map((value, index) =>
+    toPoint(value, index, chart.values.length),
   );
-  const secondaryPoints = chart.secondary.map((value, index) =>
-    toPoint(value, index, chart.secondary.length),
-  );
-  const makeSmooth = (points: ReadonlyArray<readonly [number, number]>) => {
-    if (!points.length) return "";
-    return points.reduce((path, point, index) => {
+  const makeSmooth = (pts: ReadonlyArray<readonly [number, number]>) => {
+    if (!pts.length) return "";
+    return pts.reduce((path, point, index) => {
       if (index === 0) return `M ${point[0]} ${point[1]}`;
-      const previous = points[index - 1];
+      const previous = pts[index - 1];
       const controlX = (previous[0] + point[0]) / 2;
       return `${path} C ${controlX} ${previous[1]}, ${controlX} ${point[1]}, ${point[0]} ${point[1]}`;
     }, "");
   };
-  const primaryLine = makeSmooth(primaryPoints);
-  const area = `${primaryLine} L ${primaryPoints[primaryPoints.length - 1][0]} ${height - padY} L ${primaryPoints[0][0]} ${height - padY} Z`;
-  const gridLines = [0.2, 0.4, 0.6, 0.8];
-  const tooltipWidth = 164;
-  const tooltipHeight = 58;
-  const activePoint =
-    activeIndex === null ? null : primaryPoints[activeIndex];
+  const line = makeSmooth(points);
+  const area = `${line} L ${points[points.length - 1][0]} ${height - padY} L ${points[0][0]} ${height - padY} Z`;
+  const activePoint = activeIndex === null ? null : points[activeIndex];
+  const tooltipWidth = 160;
+  const tooltipHeight = 48;
   const tooltipX =
     activePoint === null
       ? 0
@@ -1628,22 +2023,22 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
   return (
     <div className="sales-chart">
       <div className="sales-chart__y">
-        {[100, 75, 50, 25, 0].map((value) => (
-          <span key={value}>{Math.round((max * value) / 100)}k</span>
+        {[1, 0.75, 0.5, 0.25, 0].map((factor) => (
+          <span key={factor}>{compactMoney(max * factor)}</span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Gráfico de ventas ${period}`}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Ventas cobradas ${period}`}>
         <defs>
           <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2F5D7C" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#2F5D7C" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {gridLines.map((line) => {
-          const y = padY + line * (height - padY * 2);
+        {[0.2, 0.4, 0.6, 0.8].map((lineRatio) => {
+          const y = padY + lineRatio * (height - padY * 2);
           return (
             <line
-              key={line}
+              key={lineRatio}
               x1={padX}
               x2={width - padX}
               y1={y}
@@ -1654,35 +2049,20 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
           );
         })}
         <path d={area} fill={`url(#area-${period})`} />
-        <path
-          d={makeSmooth(secondaryPoints)}
-          fill="none"
-          stroke="rgba(30,20,16,0.22)"
-          strokeWidth="2"
-          strokeDasharray="5 6"
-          strokeLinecap="round"
-        />
-        <path
-          d={primaryLine}
-          fill="none"
-          stroke="#2F5D7C"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-        {primaryPoints.map(([x, y], index) => (
+        <path d={line} fill="none" stroke="#2F5D7C" strokeWidth="3" strokeLinecap="round" />
+        {points.map(([x, y], index) => (
           <circle
             key={index}
             cx={x}
             cy={y}
-            r={index === primaryPoints.length - 1 ? 4.5 : 2.5}
-            fill={index === primaryPoints.length - 1 ? "#2F5D7C" : "#fff8ef"}
+            r={3}
+            fill="#fff8ef"
             stroke="#2F5D7C"
-            strokeWidth={index === primaryPoints.length - 1 ? 3 : 2}
-            className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
+            strokeWidth={2}
           />
         ))}
         {chart.labels.map((label, index) => {
-          const [x, y] = primaryPoints[index];
+          const [x] = points[index];
           const targetWidth = Math.max(
             28,
             ((width - padX * 2) / chart.labels.length) * 0.72,
@@ -1697,7 +2077,7 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
               height={height - padY * 2}
               role="button"
               tabIndex={0}
-              aria-label={`${label}: período actual ${money(chart.primary[index] * 1000)}, período anterior ${money(chart.secondary[index] * 1000)}`}
+              aria-label={`${label}: ${money(chart.values[index])}`}
               onPointerEnter={() => setActiveIndex(index)}
               onPointerLeave={(event) => {
                 if (event.pointerType === "mouse") setActiveIndex(null);
@@ -1725,24 +2105,18 @@ function SalesChart({ period }: { period: "today" | "week" | "month" }) {
             <text x="11" y="17" className="sales-chart__tooltip-label">
               {chart.labels[activeIndex]}
             </text>
-            <text x="11" y="34">
-              Actual · {money(chart.primary[activeIndex] * 1000)}
-            </text>
-            <text x="11" y="49">
-              Anterior · {money(chart.secondary[activeIndex] * 1000)}
-            </text>
+            <text x="11" y="35">Cobrado · {money(chart.values[activeIndex])}</text>
           </g>
         )}
       </svg>
       <div className="sales-chart__x">
-        {chart.labels.map((label) => (
-          <span key={label}>{label}</span>
+        {chart.labels.map((label, index) => (
+          <span key={`${label}-${index}`}>{label}</span>
         ))}
       </div>
     </div>
   );
 }
-
 function OrdersView({
   orders,
   onOrder,
@@ -1754,7 +2128,7 @@ function OrdersView({
 }) {
   const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<AdminStatusKey | "all">("all");
   const [showFilters, setShowFilters] = useState(false);
 
   const filtered = orders.filter((order) => {
@@ -1762,7 +2136,8 @@ function OrdersView({
       filter === "all" ||
       (filter === "active" && order.status !== "delivered") ||
       (filter === "completed" && order.status === "delivered");
-    const statusMatch = statusFilter === "all" || order.status === statusFilter;
+    const statusMatch =
+      statusFilter === "all" || adminStatusKey(order) === statusFilter;
     const queryMatch =
       !query.trim() ||
       `${order.code} ${order.customerName} ${orderLocation(order)} ${order.tableNumber ?? ""}`
@@ -1835,16 +2210,15 @@ function OrdersView({
                   Todos los estados
                   {statusFilter === "all" && <Check size={13} />}
                 </button>
-                {statusOrder.map((status) => (
+                {adminStatusOrder.map((status) => (
                   <button
                     type="button"
                     key={status}
                     className={statusFilter === status ? "is-active" : ""}
                     onClick={() => setStatusFilter(status)}
                   >
-                    {status === "pending" && "Recibido"}
-                    {status === "ready" && "Listo"}
-                    {status === "picked_up" && "Recogido"}
+                    {status === "preparing" && "En preparación"}
+                    {status === "ready" && "Preparado"}
                     {status === "on_the_way" && "En camino"}
                     {status === "delivered" && "Entregado"}
                     {statusFilter === status && <Check size={13} />}
@@ -1895,7 +2269,11 @@ function OrdersView({
             <span>{formatClock(order.createdAt)}</span>
             <span>{orderItemsCount(order)}</span>
             <span className="order-row__total">{money(order.total)}</span>
-            <StatusBadge status={order.status} serviceType={order.serviceType} />
+            <StatusBadge
+              status={order.status}
+              serviceType={order.serviceType}
+              label={adminStatusLabel(order)}
+            />
             <span className="order-row__arrow">
               <ChevronRight size={16} />
             </span>
@@ -2101,7 +2479,6 @@ function OrderDetailDrawer({
   order,
   onClose,
   productImage,
-  onStatusChange,
   onPay,
   onWhatsAppConfirm,
   onTrack,
@@ -2109,11 +2486,12 @@ function OrderDetailDrawer({
   order: Order | null;
   onClose: () => void;
   productImage: (id: string) => string;
-  onStatusChange: (order: Order, status: OrderStatus) => void;
   onPay: (order: Order, method: PaymentMethod) => void;
   onWhatsAppConfirm: (orderId: string) => void;
   onTrack: (order: Order) => void;
 }) {
+  const { storeInfo } = useApp();
+  const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("cash");
 
   useEffect(() => {
@@ -2121,7 +2499,7 @@ function OrderDetailDrawer({
   }, [order?.id]);
 
   if (!order) return null;
-  const progress = statusProgress(order.status);
+  const progress = adminStatusStep(order);
   const dineIn = order.serviceType === "dine_in";
   return (
     <Modal
@@ -2144,7 +2522,11 @@ function OrderDetailDrawer({
 
       <div className="order-drawer__status">
         <div>
-          <StatusBadge status={order.status} serviceType={order.serviceType} />
+          <StatusBadge
+            status={order.status}
+            serviceType={order.serviceType}
+            label={adminStatusLabel(order)}
+          />
           <span>
             {order.status === "delivered"
               ? dineIn
@@ -2154,25 +2536,16 @@ function OrderDetailDrawer({
           </span>
         </div>
         <div className="order-drawer__progress">
-          {[0, 1, 2, 3, 4].map((step) => (
+          {[0, 1, 2, 3].map((step) => (
             <span key={step} className={step <= progress ? "is-done" : ""} />
           ))}
         </div>
-        <div className="order-status-update">
-          <span className="drawer-label">Actualizar estado</span>
-          <div className="order-status-options" role="group" aria-label="Actualizar estado del pedido">
-            {orderStatusOptions(order).map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={order.status === status ? "is-active" : ""}
-                aria-pressed={order.status === status}
-                onClick={() => onStatusChange(order, status)}
-              >
-                {statusLabelFor(order, status)}
-              </button>
-            ))}
-          </div>
+        <div className="order-status-auto">
+          <Info size={14} />
+          <span>
+            El estado se actualiza automáticamente desde Cocina, Mesero o
+            Domicilios. Aquí solo se consulta.
+          </span>
         </div>
       </div>
 
@@ -2353,9 +2726,23 @@ function OrderDetailDrawer({
       </div>
 
       <div className="order-drawer__actions">
-        <button type="button" className="btn btn--outline" onClick={() => window.print()}>
+        <button
+          type="button"
+          className="btn btn--outline"
+          onClick={() => {
+            // Carga diferida: el generador de PDF no pesa en la carga inicial.
+            void import("../lib/pdf")
+              .then(({ downloadOrderPdf }) => {
+                downloadOrderPdf(order, storeInfo);
+              })
+              .catch(() => {
+                notify("No se pudo generar el PDF. Inténtalo de nuevo.", "error");
+              });
+          }}
+          title="Genera el PDF. La impresión se hace después desde el archivo."
+        >
           <Printer size={15} />
-          Imprimir
+          Generar PDF
         </button>
         <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
           <ExternalLink size={15} />
