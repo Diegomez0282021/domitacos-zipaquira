@@ -35,6 +35,7 @@ import { calculateTeamShiftProgress } from "../lib/shiftProgress";
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
+import { buildCustomerWhatsAppChatLink } from "../lib/whatsapp";
 
 const COURIER = "Diego Ramírez";
 
@@ -618,6 +619,7 @@ function ActiveOrderCard({
   onOpen: () => void;
 }) {
   const onTheWay = order.status === "on_the_way";
+  const customerWhatsAppLink = buildCustomerWhatsAppChatLink(order.phone);
   return (
     <article className={`delivery-card delivery-card--active ${onTheWay ? "is-on-way" : ""}`}>
       <div className="delivery-card__head">
@@ -658,12 +660,26 @@ function ActiveOrderCard({
             <span>{orderItemsCount(order)} ítems · {money(order.total)} · {order.paidAt ? "Pagado" : `Cobrar con ${PAYMENT_LABELS[order.paymentMethod]}`}</span>
           </div>
           <div className="delivery-active-customer__actions">
-            <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar">
+            <a
+              href={`tel:${order.phone}`}
+              className="icon-button icon-button--soft"
+              aria-label={`Llamar a ${order.customerName}`}
+              title={`Llamar a ${order.customerName}`}
+            >
               <Phone size={15} />
             </a>
-            <a href={`sms:${order.phone}`} className="icon-button icon-button--soft" aria-label="Enviar mensaje">
-              <MessageCircle size={15} />
-            </a>
+            {customerWhatsAppLink && (
+              <a
+                href={customerWhatsAppLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="icon-button icon-button--soft"
+                aria-label={`Abrir WhatsApp con ${order.customerName}`}
+                title={`Abrir WhatsApp con ${order.customerName}`}
+              >
+                <MessageCircle size={15} />
+              </a>
+            )}
           </div>
         </div>
 
