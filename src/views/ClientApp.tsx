@@ -2031,8 +2031,6 @@ function CheckoutFlow({
                   </span>
                 </div>
                 <div className="checkout-payment-badges" aria-label="Medios de pago aceptados">
-                  <span>VISA</span>
-                  <span>Mastercard</span>
                   <span>PSE</span>
                   <span>Efectivo</span>
                 </div>
