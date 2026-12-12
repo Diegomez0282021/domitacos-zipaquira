@@ -529,12 +529,41 @@ export async function updateOrderStatusRemote(
   if (error) fail(error);
 }
 
-export async function confirmWhatsappRemote(orderId: string): Promise<void> {
+export interface WhatsappConfirmationResult {
+  confirmedAt: number;
+  confirmedBy: string;
+}
+
+export async function confirmWhatsappRemote(
+  orderId: string,
+): Promise<WhatsappConfirmationResult> {
   const supabase = requireSupabase();
-  const { error } = await supabase.rpc("confirm_order_whatsapp", {
+  const { data, error } = await supabase.rpc("confirm_order_whatsapp", {
     p_order_id: orderId,
   });
-  if (error) fail(error);
+  if (error) {
+    if (error.code === "42501") {
+      throw new Error(
+        "Tu perfil no está autorizado para validar pedidos por WhatsApp.",
+      );
+    }
+    fail(error);
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (
+    !row ||
+    typeof row !== "object" ||
+    !("whatsapp_confirmed_at" in row) ||
+    !("whatsapp_confirmed_by" in row)
+  ) {
+    throw new Error("Supabase no devolvió la confirmación guardada.");
+  }
+  const confirmedAt = Date.parse(String(row.whatsapp_confirmed_at));
+  const confirmedBy = String(row.whatsapp_confirmed_by);
+  if (!Number.isFinite(confirmedAt) || !confirmedBy) {
+    throw new Error("Supabase devolvió datos de confirmación inválidos.");
+  }
+  return { confirmedAt, confirmedBy };
 }
 
 export async function payTableRemote(

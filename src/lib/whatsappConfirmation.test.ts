@@ -37,6 +37,12 @@ describe("verified WhatsApp confirmation", () => {
         confirmedBy: "staff-profile-id",
       }),
     ).toBe(false);
+    expect(
+      isWhatsappConfirmationVerified({
+        confirmedAt: Number.NaN,
+        confirmedBy: "staff-profile-id",
+      }),
+    ).toBe(false);
   });
 
   it("does not treat a legacy timestamp without an actor as verified", () => {

@@ -31,6 +31,10 @@ import type {
   Theme,
 } from "./types";
 import { cartCount } from "./lib";
+import {
+  canConfirmWhatsapp,
+  isWhatsappConfirmationVerified,
+} from "./lib/whatsappConfirmation";
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
@@ -108,6 +112,7 @@ interface AppContextValue {
   storeInfo: StoreInfo;
   updateStoreInfo: (info: StoreInfo) => Promise<void>;
   staffSession: StaffSession | null;
+  canConfirmOrderWhatsApp: boolean;
   customerSession: CustomerSession | null;
   authBusy: boolean;
   authOpen: boolean;
@@ -350,6 +355,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reportDbError(error);
     }
   }, []);
+
+  useEffect(() => {
+    if (dataMode !== "supabase" || !ready) return;
+    const refreshVisibleOrders = () => {
+      if (document.visibilityState === "visible") void refreshOrders();
+    };
+    window.addEventListener("focus", refreshVisibleOrders);
+    document.addEventListener("visibilitychange", refreshVisibleOrders);
+    return () => {
+      window.removeEventListener("focus", refreshVisibleOrders);
+      document.removeEventListener("visibilitychange", refreshVisibleOrders);
+    };
+  }, [ready, refreshOrders]);
 
   const refreshStaff = useCallback(async () => {
     if (dataMode !== "supabase") return;
@@ -790,7 +808,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const trackOrder = useCallback((orderId: string) => {
-    setState((prev) => ({ ...prev, activeOrderId: orderId, role: "client" }));
+    setState((prev) => {
+      const order = prev.orders.find((item) => item.id === orderId);
+      if (!order || !isWhatsappConfirmationVerified({
+        confirmedAt: order.whatsappConfirmedAt,
+        confirmedBy: order.whatsappConfirmedBy,
+      })) {
+        return prev;
+      }
+      return { ...prev, activeOrderId: orderId, role: "client" };
+    });
   }, []);
 
   const setServiceMode = useCallback((serviceType: ServiceType) => {
@@ -1002,6 +1029,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const confirmOrderWhatsApp = useCallback(
     async (orderId: string) => {
+      const role = dataMode === "supabase" ? staffSession?.role : state.role;
+      if (!canConfirmWhatsapp(role)) {
+        throw new Error("Tu perfil no puede validar pedidos por WhatsApp.");
+      }
+
+      if (dataMode === "supabase") {
+        if (!staffSession) {
+          throw new Error("Inicia sesión con un perfil autorizado para validar.");
+        }
+        try {
+          const confirmation = await confirmWhatsappRemote(orderId);
+          setState((prev) => ({
+            ...prev,
+            orders: prev.orders.map((order) =>
+              order.id === orderId
+                ? {
+                    ...order,
+                    whatsappConfirmedAt: confirmation.confirmedAt,
+                    whatsappConfirmedBy: confirmation.confirmedBy,
+                    updatedAt: Date.now(),
+                  }
+                : order,
+            ),
+          }));
+        } catch (error) {
+          reportDbError(error);
+          await refreshOrders();
+          throw error instanceof Error
+            ? error
+            : new Error(messageFrom(error));
+        }
+        return;
+      }
+
       const confirmedAt = Date.now();
       setState((prev) => ({
         ...prev,
@@ -1010,21 +1071,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? {
                 ...order,
                 whatsappConfirmedAt: confirmedAt,
+                whatsappConfirmedBy: staffSession?.id ?? role,
                 updatedAt: confirmedAt,
               }
             : order,
         ),
       }));
-
-      if (dataMode !== "supabase") return;
-      try {
-        await confirmWhatsappRemote(orderId);
-      } catch (error) {
-        reportDbError(error);
-        await refreshOrders();
-      }
     },
-    [refreshOrders],
+    [refreshOrders, staffSession, state.role],
   );
 
   const placeTableOrder = useCallback(
@@ -1435,8 +1489,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const activeOrder = useMemo(
-    () => state.orders.find((order) => order.id === state.activeOrderId),
+    () => {
+      const order = state.orders.find(
+        (item) => item.id === state.activeOrderId,
+      );
+      if (
+        !order ||
+        !isWhatsappConfirmationVerified({
+          confirmedAt: order.whatsappConfirmedAt,
+          confirmedBy: order.whatsappConfirmedBy,
+        })
+      ) {
+        return undefined;
+      }
+      return order;
+    },
     [state.orders, state.activeOrderId],
+  );
+  const canConfirmOrderWhatsApp = canConfirmWhatsapp(
+    dataMode === "supabase" ? staffSession?.role : state.role,
   );
 
   const value = useMemo<AppContextValue>(
@@ -1446,6 +1517,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       storeInfo,
       updateStoreInfo,
       staffSession,
+      canConfirmOrderWhatsApp,
       customerSession,
       authBusy,
       authOpen,
@@ -1493,6 +1565,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       storeInfo,
       updateStoreInfo,
       staffSession,
+      canConfirmOrderWhatsApp,
       customerSession,
       authBusy,
       authOpen,

@@ -79,6 +79,9 @@ import {
   toCsv,
   timeAgo,
 } from "../lib";
+import {
+  isWhatsappConfirmationVerified,
+} from "../lib/whatsappConfirmation";
 import { TABLES } from "../data";
 
 const navItems: Array<{
@@ -2487,12 +2490,13 @@ function OrderDetailDrawer({
   onClose: () => void;
   productImage: (id: string) => string;
   onPay: (order: Order, method: PaymentMethod) => void;
-  onWhatsAppConfirm: (orderId: string) => void;
+  onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onTrack: (order: Order) => void;
 }) {
-  const { storeInfo } = useApp();
+  const { storeInfo, state, staffSession, canConfirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [confirmingWhatsApp, setConfirmingWhatsApp] = useState(false);
 
   useEffect(() => {
     if (order) setMethod(order.paymentMethod);
@@ -2501,6 +2505,33 @@ function OrderDetailDrawer({
   if (!order) return null;
   const progress = adminStatusStep(order);
   const dineIn = order.serviceType === "dine_in";
+  const whatsappConfirmed = isWhatsappConfirmationVerified({
+    confirmedAt: order.whatsappConfirmedAt,
+    confirmedBy: order.whatsappConfirmedBy,
+  });
+  const confirmerName =
+    state.staff.find(
+      (member) => member.profileId === order.whatsappConfirmedBy,
+    )?.name ??
+    (staffSession && staffSession.id === order.whatsappConfirmedBy
+      ? staffSession.fullName
+      : "Personal autorizado");
+  const confirmWhatsApp = async () => {
+    setConfirmingWhatsApp(true);
+    try {
+      await onWhatsAppConfirm(order.id);
+      notify("Validación de WhatsApp registrada", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    } finally {
+      setConfirmingWhatsApp(false);
+    }
+  };
   return (
     <Modal
       open={Boolean(order)}
@@ -2594,23 +2625,23 @@ function OrderDetailDrawer({
 
       <div className="drawer-section drawer-section--whatsapp">
         <span className="drawer-label">Validación del pedido</span>
-        <div className={`order-whatsapp ${order.whatsappConfirmedAt ? "is-confirmed" : "is-pending"}`}>
+        <div className={`order-whatsapp ${whatsappConfirmed ? "is-confirmed" : "is-pending"}`}>
           <span className="order-whatsapp__icon">
             <MessageCircle size={16} />
           </span>
           <span className="order-whatsapp__copy">
             <strong>
-              {order.whatsappConfirmedAt
-                ? "Confirmado por WhatsApp"
+              {whatsappConfirmed
+                ? "WhatsApp verificado por el equipo"
                 : "Sin confirmar por WhatsApp"}
             </strong>
             <small>
-              {order.whatsappConfirmedAt
-                ? `Confirmación registrada ${formatClock(order.whatsappConfirmedAt)}`
-                : "Solicita al cliente validar el pedido antes de despacharlo."}
+              {whatsappConfirmed
+                ? `Validó ${confirmerName} · ${formatClock(order.whatsappConfirmedAt!)}`
+                : "Verifica que el mensaje llegó antes de confirmar este pedido."}
             </small>
           </span>
-          {!order.whatsappConfirmedAt && (
+          {!whatsappConfirmed && (
             <span className="order-whatsapp__actions">
               {customerWhatsAppNumber(order.phone) && (
                 <a
@@ -2623,13 +2654,17 @@ function OrderDetailDrawer({
                   <ArrowUpRight size={13} />
                 </a>
               )}
-              <button
-                type="button"
-                className="order-whatsapp__confirm"
-                onClick={() => onWhatsAppConfirm(order.id)}
-              >
-                Marcar confirmado
-              </button>
+              {canConfirmOrderWhatsApp && (
+                <button
+                  type="button"
+                  className="order-whatsapp__confirm"
+                  onClick={() => void confirmWhatsApp()}
+                  disabled={confirmingWhatsApp}
+                  aria-busy={confirmingWhatsApp}
+                >
+                  {confirmingWhatsApp ? "Registrando…" : "Confirmar WhatsApp"}
+                </button>
+              )}
             </span>
           )}
         </div>
@@ -2744,10 +2779,12 @@ function OrderDetailDrawer({
           <Printer size={15} />
           Generar PDF
         </button>
-        <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
-          <ExternalLink size={15} />
-          Seguimiento
-        </button>
+        {whatsappConfirmed && (
+          <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
+            <ExternalLink size={15} />
+            Seguimiento
+          </button>
+        )}
       </div>
     </Modal>
   );

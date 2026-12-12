@@ -20,7 +20,7 @@ Para volver a los datos iniciales usa **Reiniciar datos demo**.
 
 ## Confirmación por WhatsApp
 
-Cada pedido ofrece un paso de validación por WhatsApp con el resumen completo (código, cliente, productos, total y pago). Administración ve si el pedido está confirmado y puede solicitar la validación al cliente.
+Cada pedido ofrece un enlace `wa.me` con el resumen completo, pero abrir WhatsApp no confirma que el mensaje se haya enviado o recibido. Administración, Mesero y Domicilios registran manualmente la validación después de comprobar el mensaje. Hasta entonces, el cliente conserva el recibo, pero no puede ver el seguimiento del pedido.
 
 Copia `.env.example` a `.env` y ajusta el número del restaurante:
 

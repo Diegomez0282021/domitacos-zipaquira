@@ -13,6 +13,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261205000100_ordering_and_reviews.sql` | Propina, confirmación por WhatsApp, imágenes en ítems, reseñas, RPCs de pedidos/cobros y Realtime. |
 | `supabase/migrations/20261209000100_staff_status_realtime.sql` | Permisos admin para agregar/actualizar personal y Realtime del roster. |
 | `supabase/migrations/20261211000100_payment_methods.sql` | Habilita Nequi, Daviplata, Bancolombia y Llaves en el enum de pago del checkout. |
+| `supabase/migrations/20261212000100_whatsapp_verification_gate.sql` | Confirmación manual con actor, permisos por rol y bloqueo del seguimiento hasta validar. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -79,10 +80,11 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000100_ordering_and_reviews.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000100_staff_status_realtime.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261211000100_payment_methods.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261212000100_whatsapp_verification_gate.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
-O, si prefieres no usar `psql`, pega el contenido de los cinco archivos en
+O, si prefieres no usar `psql`, pega el contenido de los seis archivos en
 **SQL Editor** del dashboard, en ese orden.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
@@ -133,8 +135,9 @@ no hay `auth.uid()`). Eso permite el arranque inicial sin cuentas previas.
 
 En modo `supabase`:
 
-- El cliente recibe una **sesión anónima** automáticamente y solo ve sus
-  pedidos.
+- El cliente recibe una **sesión anónima** automáticamente. Ve el recibo
+  inmediato; el pedido, sus artículos y su historial solo quedan disponibles
+  para seguimiento después de la validación del equipo.
 - El personal entra por la pantalla **Ingreso del personal** con correo y
   contraseña. La vista disponible depende de su rol.
 - Los cambios del roster (`staff`) se sincronizan por Realtime entre sesiones
@@ -153,7 +156,7 @@ En modo `supabase`:
 | Cambiar estado | `update` sobre `orders` (RLS exige personal). |
 | Cobrar mesa / pedido | RPC `pay_table` / `pay_order` (atómicas). |
 | Liberar / reabrir mesa | RPC `release_table` / `reopen_table`. |
-| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`. |
+| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
 | Menú, personal, reseñas | `select`/`insert`/`update`/`delete` con RLS. |
 | Cocina y mesero en vivo | Realtime sobre `orders`, `order_items`, `products` y `reviews`. |
 
@@ -170,12 +173,18 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | Rol | Puede |
 | --- | --- |
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
-| `client` (anónimo con sesión) | Crear su pedido, ver **solo** sus pedidos e ítems, confirmar su pedido y dejar reseña. |
+| `client` (anónimo con sesión) | Crear un pedido y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede confirmar pedidos. |
 | `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cambiar estado, cobrar y liberar mesas. |
 | `admin`, `superadmin` | Todo lo anterior + menú, personal, configuración y borrar. |
 
 Reglas importantes:
 
+- Solo `admin`, `mesero` y `delivery` pueden validar manualmente un mensaje de
+  WhatsApp. `kitchen`, `client` y `superadmin` no tienen ese permiso. Abrir el
+  enlace `wa.me` no confirma el envío ni la recepción del mensaje.
+- La confirmación se guarda con el perfil y la hora del primer verificador;
+  las fechas antiguas sin perfil no habilitan el seguimiento. Los campos de
+  confirmación no se pueden actualizar directamente por REST.
 - El rol vive en `profiles.role` y **solo un admin puede cambiarlo** (trigger
   `prevent_role_escalation`).
 - El precio y el nombre se copian a `order_items` al crear el pedido

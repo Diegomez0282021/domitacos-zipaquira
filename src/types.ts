@@ -85,8 +85,10 @@ export interface Order {
   tableReleasedAt?: number;
   /** Momento en que se cobró esta comanda. */
   paidAt?: number;
-  /** Momento en que el cliente o el equipo validó el pedido por WhatsApp. */
+  /** Momento en que el equipo verificó manualmente el mensaje de WhatsApp. */
   whatsappConfirmedAt?: number;
+  /** Perfil autenticado del miembro del equipo que verificó el mensaje. */
+  whatsappConfirmedBy?: string;
 }
 
 export interface TableOrderLineInput {
