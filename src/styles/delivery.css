@@ -57,6 +57,18 @@
   font-weight: 600;
 }
 
+.courier-online--empty {
+  color: var(--muted);
+}
+
+.delivery-shift__empty-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
 .courier-user {
   display: flex;
   align-items: center;
@@ -1098,6 +1110,14 @@
   height: 100%;
   border-radius: inherit;
   background: var(--green);
+}
+
+.delivery-turn-card__shift-details {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 7.5px;
+  line-height: 1.35;
 }
 
 .delivery-support {

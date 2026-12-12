@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Bike,
@@ -31,8 +31,17 @@ import {
   orderItemsCount,
   timeAgo,
 } from "../lib";
+import { calculateTeamShiftProgress } from "../lib/shiftProgress";
 
 const COURIER = "Diego Ramírez";
+
+function formatShiftMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (hours === 0) return `${remainingMinutes} min`;
+  if (remainingMinutes === 0) return `${hours} h`;
+  return `${hours} h ${remainingMinutes} min`;
+}
 
 export default function DeliveryApp() {
   const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
@@ -43,6 +52,17 @@ export default function DeliveryApp() {
     updateStatus: boolean;
   } | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const updateTime = () => setNow(Date.now());
+    const interval = window.setInterval(updateTime, 60_000);
+    document.addEventListener("visibilitychange", updateTime);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", updateTime);
+    };
+  }, []);
 
   const courier = useMemo(() => {
     if (!staffSession) {
@@ -114,14 +134,19 @@ export default function DeliveryApp() {
             100,
         )
       : 0;
-  const shiftProgress =
-    completedToday.length + activeOrders.length > 0
-      ? Math.round(
-          (completedToday.length /
-            (completedToday.length + activeOrders.length)) *
-            100,
-        )
-      : 0;
+  const teamShiftProgress = useMemo(
+    () => calculateTeamShiftProgress(state.staff, now),
+    [state.staff, now],
+  );
+  const shiftProgressPercent = teamShiftProgress.averagePercent ?? 0;
+  const teamPeopleLabel =
+    teamShiftProgress.includedCount === 1
+      ? "1 persona"
+      : `${teamShiftProgress.includedCount} personas`;
+  const shiftProgressDetails =
+    teamShiftProgress.averagePercent === null
+      ? "Sin turnos activos válidos"
+      : `${formatShiftMinutes(teamShiftProgress.elapsedMinutes)} de ${formatShiftMinutes(teamShiftProgress.scheduledMinutes)} programadas · ${teamPeopleLabel}`;
 
   const acceptOrder = (order: Order) => {
     void updateOrderStatus(order.id, "picked_up", courierName);
@@ -187,6 +212,7 @@ export default function DeliveryApp() {
             <span className="eyebrow eyebrow--small">
               <span className="eyebrow__line" />
               {new Intl.DateTimeFormat("es-CO", {
+                timeZone: "America/Bogota",
                 weekday: "long",
                 day: "numeric",
                 month: "long",
@@ -200,13 +226,17 @@ export default function DeliveryApp() {
               <Clock3 size={17} />
             </span>
             <span>
-              <small>Turno actual</small>
-              <strong>{courier?.shift ?? "Horario sin asignar"}</strong>
+              <small>Avance del equipo</small>
+              <strong>
+                {teamShiftProgress.averagePercent === null
+                  ? "—"
+                  : `${teamShiftProgress.averagePercent}%`}
+              </strong>
             </span>
             <span className="delivery-shift__progress">
-              <span style={{ width: `${shiftProgress}%` }} />
+              <span style={{ width: `${shiftProgressPercent}%` }} />
             </span>
-            <small>{shiftProgress}% completado</small>
+            <small>{shiftProgressDetails}</small>
           </div>
         </div>
 
@@ -363,8 +393,24 @@ export default function DeliveryApp() {
           <aside className="delivery-side">
             <div className="delivery-turn-card">
               <div className="delivery-turn-card__head">
-                <span className="eyebrow eyebrow--small">Tu turno</span>
-                <span className="courier-online"><span className="live-dot" /> Activo</span>
+                <span className="eyebrow eyebrow--small">Jornada del equipo</span>
+                <span
+                  className={`courier-online ${
+                    teamShiftProgress.includedCount ? "" : "courier-online--empty"
+                  }`}
+                  aria-live="polite"
+                >
+                  <span
+                    className={
+                      teamShiftProgress.includedCount
+                        ? "live-dot"
+                        : "delivery-shift__empty-dot"
+                    }
+                  />
+                  {teamShiftProgress.includedCount
+                    ? `${teamPeopleLabel} elegibles`
+                    : "Sin horarios"}
+                </span>
               </div>
               <div className="delivery-turn-card__earnings">
                 <small>Ganancias de hoy</small>
@@ -387,14 +433,19 @@ export default function DeliveryApp() {
               </div>
               <div className="delivery-turn-card__meter">
                 <div>
-                  <span>Avance del turno</span>
+                  <span>Avance del equipo</span>
                   <strong>
-                    {completedToday.length}/{completedToday.length + activeOrders.length}
+                    {teamShiftProgress.averagePercent === null
+                      ? "—"
+                      : `${teamShiftProgress.averagePercent}%`}
                   </strong>
                 </div>
                 <div className="delivery-turn-card__bar">
-                  <span style={{ width: `${shiftProgress}%` }} />
+                  <span style={{ width: `${shiftProgressPercent}%` }} />
                 </div>
+                <small className="delivery-turn-card__shift-details">
+                  {shiftProgressDetails}
+                </small>
               </div>
             </div>
 
