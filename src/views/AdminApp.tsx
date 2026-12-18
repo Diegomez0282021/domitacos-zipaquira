@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -26,6 +33,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   Package,
+  PackageCheck,
   Pencil,
   Phone,
   Plus,
@@ -82,6 +90,17 @@ import {
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
+import {
+  canonicalizeCopPriceInput,
+  isValidCopProductPrice,
+  MAX_COP_PRODUCT_PRICE,
+  parseCopPriceInput,
+  sanitizeCopPriceInput,
+} from "../lib/productPrice";
+import {
+  getAdminOrderNotificationSummary,
+  getAdminUnreadOrderCount,
+} from "../lib/orderActions";
 import { TABLES } from "../data";
 
 const navItems: Array<{
@@ -99,6 +118,29 @@ const navItems: Array<{
 ];
 
 const categories: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+const MAX_SAVED_READ_NOTIFICATIONS = 2_000;
+
+function loadReadNotificationIds(storageKey: string): Set<string> {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(saved)
+      ? new Set(saved.filter((id): id is string => typeof id === "string"))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadNotificationIds(storageKey: string, ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify([...ids].slice(-MAX_SAVED_READ_NOTIFICATIONS)),
+    );
+  } catch {
+    // Notification read state is a convenience; the panel still works in memory.
+  }
+}
 
 type AdminStatusKey = "preparing" | "ready" | "on_the_way" | "delivered";
 
@@ -259,6 +301,13 @@ export default function AdminApp() {
   } = useApp();
   const { notify } = useToast();
   const [view, setView] = useState<AdminView>("overview");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const notificationReadStorageKey =
+    `domitacos-admin-read-orders-v1:${staffSession?.id ?? state.role}`;
+  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(
+    () => loadReadNotificationIds(notificationReadStorageKey),
+  );
 
   const goHome = () => {
     setView("overview");
@@ -277,6 +326,14 @@ export default function AdminApp() {
   const [teamModalOpen, setTeamModalOpen] = useState(false);
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
+  const orderNotifications = useMemo(
+    () => getAdminOrderNotificationSummary(state.orders),
+    [state.orders],
+  );
+  const unreadNotificationCount = getAdminUnreadOrderCount(
+    state.orders,
+    readNotificationIds,
+  );
   const completedOrders = state.orders.filter((order) => order.status === "delivered");
   const paidOrders = state.orders.filter((order) => Boolean(order.paidAt));
   const sales = sumOrderTotals(paidOrders);
@@ -325,6 +382,39 @@ export default function AdminApp() {
     state.staff.find((member) => member.role === "Administradora");
   const adminName =
     adminStaff?.name ?? staffSession?.fullName ?? "Administración DomiTacos";
+
+  const markNotificationRead = (orderId: string) => {
+    const next = new Set(readNotificationIds);
+    next.add(orderId);
+    setReadNotificationIds(next);
+    saveReadNotificationIds(notificationReadStorageKey, next);
+  };
+  const markAllNotificationsRead = () => {
+    const next = new Set(readNotificationIds);
+    state.orders
+      .filter((order) => order.status !== "delivered")
+      .forEach((order) => next.add(order.id));
+    setReadNotificationIds(next);
+    saveReadNotificationIds(notificationReadStorageKey, next);
+  };
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!notificationsRef.current?.contains(event.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationsOpen]);
 
   const openEditor = (product?: Product) => {
     setEditingProduct(product ?? null);
@@ -536,15 +626,137 @@ export default function AdminApp() {
             <div className="admin-role">
               <RoleSwitcher tone="light" />
             </div>
-            <button
-              type="button"
-              className="icon-button icon-button--soft admin-bell"
-              aria-label="Notificaciones"
-              onClick={() => notify(`${activeOrders.length} pedidos activos`, "info")}
-            >
-              <Bell size={18} />
-              <i />
-            </button>
+            <div className="admin-notifications" ref={notificationsRef}>
+              <button
+                type="button"
+                className="icon-button icon-button--soft admin-bell"
+                aria-label={`Notificaciones: ${unreadNotificationCount} sin leer`}
+                aria-expanded={notificationsOpen}
+                aria-controls="admin-notifications-panel"
+                onClick={() => setNotificationsOpen((open) => !open)}
+              >
+                <Bell size={18} />
+                {unreadNotificationCount > 0 && (
+                  <span className="admin-bell__count">
+                    {unreadNotificationCount > 99
+                      ? "99+"
+                      : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <section
+                  id="admin-notifications-panel"
+                  className="admin-notifications__panel"
+                  aria-label="Actividad reciente de pedidos"
+                >
+                  <div className="admin-notifications__head">
+                    <div>
+                      <span className="eyebrow eyebrow--small">
+                        Centro de actividad
+                      </span>
+                      <h2>Notificaciones</h2>
+                    </div>
+                    <span className="admin-notifications__live">
+                      <span className="live-dot" /> En vivo
+                    </span>
+                  </div>
+                  <div className="admin-notifications__summary">
+                    <div>
+                      <strong>{orderNotifications.pendingCount}</strong>
+                      <span>Pendientes</span>
+                    </div>
+                    <div>
+                      <strong>{orderNotifications.readyCount}</strong>
+                      <span>Listos</span>
+                    </div>
+                    <div>
+                      <strong>{orderNotifications.activeCount}</strong>
+                      <span>Activos</span>
+                    </div>
+                  </div>
+                  {unreadNotificationCount > 0 && (
+                    <button
+                      type="button"
+                      className="admin-notifications__mark-all"
+                      onClick={markAllNotificationsRead}
+                    >
+                      Marcar todo como leído
+                    </button>
+                  )}
+                  <div className="admin-notifications__list">
+                    {orderNotifications.recent.length ? (
+                      orderNotifications.recent.map((order) => (
+                        <button
+                          type="button"
+                          className={`admin-notification ${
+                            readNotificationIds.has(order.id) ? "is-read" : ""
+                          }`}
+                          key={order.id}
+                          onClick={() => {
+                            markNotificationRead(order.id);
+                            setSelectedOrderId(order.id);
+                            setNotificationsOpen(false);
+                          }}
+                        >
+                          <span
+                            className={`admin-notification__marker admin-notification__marker--${order.status}`}
+                          >
+                            {order.status === "ready" ? (
+                              <PackageCheck size={15} />
+                            ) : (
+                              <Clock3 size={15} />
+                            )}
+                          </span>
+                          <span className="admin-notification__copy">
+                            <strong>
+                              {order.status === "pending"
+                                ? "Pedido nuevo"
+                                : order.status === "ready"
+                                  ? order.serviceType === "dine_in"
+                                    ? "Listo para servir"
+                                    : "Listo para domicilio"
+                                  : order.status === "picked_up"
+                                    ? "Pedido recogido"
+                                    : order.status === "on_the_way"
+                                      ? "En camino"
+                                      : "En preparación"}
+                            </strong>
+                            <span>
+                              {order.code} · {order.customerName}
+                            </span>
+                            <small>
+                              {order.serviceType === "dine_in"
+                                ? `Mesa ${order.tableNumber}`
+                                : "Domicilio"}{" "}
+                              · {timeAgo(order.createdAt)}
+                            </small>
+                          </span>
+                          <ChevronRight size={15} />
+                        </button>
+                      ))
+                    ) : (
+                      <div className="admin-notifications__empty">
+                        <span><Check size={17} /></span>
+                        <strong>Todo al día</strong>
+                        <p>No hay pedidos activos que requieran atención.</p>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-notifications__all"
+                    onClick={() => {
+                      setNotificationsOpen(false);
+                      setView("orders");
+                    }}
+                  >
+                    Ver todos los pedidos
+                    <ArrowUpRight size={15} />
+                  </button>
+                </section>
+              )}
+            </div>
             <Avatar name={adminName} size="sm" />
           </div>
         </header>
@@ -2830,12 +3042,17 @@ function ProductEditor({
   onSave: (product: Product) => void;
 }) {
   const [form, setForm] = useState<Product>(product ?? emptyProduct());
+  const [priceInput, setPriceInput] = useState(
+    String(product?.price ?? emptyProduct().price),
+  );
   const [error, setError] = useState("");
 
   // Reset the form whenever a different product is opened.
   useEffect(() => {
     if (!open) return;
-    setForm(product ? { ...product } : emptyProduct());
+    const nextProduct = product ? { ...product } : emptyProduct();
+    setForm(nextProduct);
+    setPriceInput(String(nextProduct.price));
     setError("");
   }, [open, product]);
 
@@ -2853,8 +3070,10 @@ function ProductEditor({
       setError("Una descripción corta ayuda a vender el antojo.");
       return;
     }
-    if (!form.price || form.price < 1000) {
-      setError("Ingresa un precio válido.");
+    if (!isValidCopProductPrice(form.price)) {
+      setError(
+        `Ingresa un precio entre ${money(1_000)} y ${money(MAX_COP_PRODUCT_PRICE)} COP.`,
+      );
       return;
     }
     onSave({ ...form, name: form.name.trim(), description: form.description.trim() });
@@ -2912,11 +3131,22 @@ function ProductEditor({
             <label className="form-field">
               <span>Precio (COP)</span>
               <input
-                type="number"
-                min={1000}
-                step={100}
-                value={form.price}
-                onChange={(event) => update("price", Number(event.target.value))}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={16}
+                value={priceInput}
+                onChange={(event) => {
+                  const value = sanitizeCopPriceInput(event.target.value);
+                  setPriceInput(value);
+                  update("price", parseCopPriceInput(value));
+                }}
+                onBlur={() => {
+                  const value = canonicalizeCopPriceInput(priceInput);
+                  setPriceInput(value);
+                  update("price", parseCopPriceInput(value));
+                }}
+                aria-label="Precio en pesos colombianos"
               />
             </label>
             <label className="form-field">

@@ -17,6 +17,7 @@ import {
 } from "./data";
 import type {
   AppState,
+  CartLine,
   CustomerDetails,
   Order,
   OrderStatus,
@@ -144,6 +145,7 @@ interface AppContextValue {
   setCartQuantity: (productId: string, quantity: number, notes?: string) => void;
   removeCartLine: (productId: string, notes?: string) => void;
   clearCart: () => void;
+  replaceCart: (lines: CartLine[]) => void;
   placeOrder: (
     customer: CustomerDetails,
     payment: PaymentMethod,
@@ -885,6 +887,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, cart: [] }));
   }, []);
 
+  const replaceCart = useCallback((lines: CartLine[]) => {
+    setState((prev) => ({
+      ...prev,
+      cart: lines
+        .filter(
+          (line) =>
+            line.quantity > 0 &&
+            prev.products.some(
+              (product) => product.id === line.productId && product.available,
+            ),
+        )
+        .map((line) => ({ ...line })),
+    }));
+  }, []);
+
   const placeOrder = useCallback(
     async (
       customer: CustomerDetails,
@@ -1542,6 +1559,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCartQuantity,
       removeCartLine,
       clearCart,
+      replaceCart,
       placeOrder,
       placeTableOrder,
       releaseTable,
@@ -1589,6 +1607,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCartQuantity,
       removeCartLine,
       clearCart,
+      replaceCart,
       placeOrder,
       placeTableOrder,
       releaseTable,

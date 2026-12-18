@@ -83,6 +83,10 @@ import {
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
 import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import {
+  buildCartForRepeatOrder,
+  hasUnavailableRepeatOrderItems,
+} from "../lib/orderActions";
 
 const categories: Array<"Todos" | Category> = [
   "Todos",
@@ -2288,7 +2292,7 @@ function TrackingPage({
   onMenu: () => void;
   onOpenCart: () => void;
 }) {
-  const { addToCart, addReview, state } = useApp();
+  const { addReview, replaceCart, state } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
@@ -2629,12 +2633,23 @@ function TrackingPage({
                 type="button"
                 className="btn btn--outline btn--full"
                 onClick={() => {
-                  order.items.forEach((item) => {
-                    if (stateHasProduct(item.productId)) {
-                      addToCart(item.productId, item.quantity, item.notes);
-                    }
-                  });
-                  notify("Tu pedido anterior está de nuevo en el carrito");
+                  const repeatedItems = buildCartForRepeatOrder(
+                    order.items,
+                    state.products,
+                  );
+                  const skippedUnavailableItem = hasUnavailableRepeatOrderItems(
+                    order.items,
+                    state.products,
+                  );
+                  replaceCart(repeatedItems);
+                  notify(
+                    repeatedItems.length
+                      ? skippedUnavailableItem
+                        ? "Repetimos los productos disponibles; algunos ya no están en el menú."
+                        : "Tu pedido anterior está de nuevo en el carrito."
+                      : "Los productos de ese pedido ya no están disponibles.",
+                    repeatedItems.length ? "info" : "error",
+                  );
                   onOpenCart();
                 }}
               >
@@ -2647,10 +2662,6 @@ function TrackingPage({
       </div>
     </main>
   );
-
-  function stateHasProduct(id: string) {
-    return Boolean(order?.items.find((item) => item.productId === id));
-  }
 }
 
 function TrackingStatusCard({

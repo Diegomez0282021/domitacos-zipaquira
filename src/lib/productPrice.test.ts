@@ -9,6 +9,8 @@ import {
 describe("COP price input", () => {
   it("keeps the editor value numeric while accepting pasted separators", () => {
     expect(sanitizeCopPriceInput("$20.000 COP")).toBe("20000");
+    expect(parseCopPriceInput("$20.000 COP")).toBe(20_000);
+    expect(parseCopPriceInput("")).toBe(0);
   });
 
   it("allows an empty field while editing and normalizes leading zeros on blur", () => {

@@ -32,6 +32,7 @@ import {
   timeAgo,
 } from "../lib";
 import { calculateTeamShiftProgress } from "../lib/shiftProgress";
+import { deliveryStatusAfterRouteAction } from "../lib/orderActions";
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
@@ -174,17 +175,28 @@ export default function DeliveryApp() {
   const viewRoute = (order: Order) => {
     setRouteRequest({ order, updateStatus: false });
   };
-  const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
-    if (routeRequest?.updateStatus) {
-      void updateOrderStatus(order.id, "on_the_way", courierName);
+  const finishRouteStart = (order: Order, provider?: "maps" | "waze") => {
+    const nextStatus = deliveryStatusAfterRouteAction(
+      routeRequest?.updateStatus ?? false,
+    );
+    if (nextStatus) {
+      void updateOrderStatus(order.id, nextStatus, courierName);
       notify(
-        `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
-          provider === "maps" ? "Google Maps" : "Waze"
-        }.`,
+        provider
+          ? `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
+              provider === "maps" ? "Google Maps" : "Waze"
+            }.`
+          : `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Puedes abrir la ruta desde el detalle.`,
       );
       setSelectedOrderId(null);
     }
     setRouteRequest(null);
+  };
+  const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
+    finishRouteStart(order, provider);
+  };
+  const continueWithoutNavigation = (order: Order) => {
+    finishRouteStart(order);
   };
   const deliver = (order: Order) => {
     void updateOrderStatus(order.id, "delivered", courierName);
@@ -526,6 +538,7 @@ export default function DeliveryApp() {
         startRoute={routeRequest?.updateStatus ?? false}
         onClose={() => setRouteRequest(null)}
         onChoose={chooseRouteApp}
+        onContinueWithoutApp={continueWithoutNavigation}
       />
     </div>
   );
@@ -718,12 +731,14 @@ function RouteChoiceModal({
   startRoute,
   onClose,
   onChoose,
+  onContinueWithoutApp,
 }: {
   order: Order | null;
   city: string;
   startRoute: boolean;
   onClose: () => void;
   onChoose: (order: Order, provider: "maps" | "waze") => void;
+  onContinueWithoutApp: (order: Order) => void;
 }) {
   if (!order) return null;
   const base = order.address || order.customerName;
@@ -790,6 +805,15 @@ function RouteChoiceModal({
           </a>
         </div>
         <div className="route-choice__actions">
+          {startRoute && (
+            <button
+              type="button"
+              className="btn btn--primary btn--full"
+              onClick={() => onContinueWithoutApp(order)}
+            >
+              Continuar sin abrir mapas
+            </button>
+          )}
           <button type="button" className="btn btn--ghost" onClick={onClose}>
             Cancelar
           </button>
