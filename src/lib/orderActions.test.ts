@@ -3,6 +3,7 @@ import type { Order, OrderItem, Product } from "../types";
 import {
   buildCartForRepeatOrder,
   deliveryStatusAfterRouteAction,
+  getAdminUnreadOrderCount,
   hasUnavailableRepeatOrderItems,
   getAdminOrderNotificationSummary,
 } from "./orderActions";
@@ -52,10 +53,7 @@ describe("buildCartForRepeatOrder", () => {
   it("does not report merged duplicate lines as unavailable", () => {
     expect(
       hasUnavailableRepeatOrderItems(
-        [
-          { productId: "pastor", quantity: 1, notes: "" },
-          { productId: "pastor", quantity: 2, notes: "" },
-        ],
+        [{ productId: "pastor" }, { productId: "pastor" }],
         [{ id: "pastor", available: true }],
       ),
     ).toBe(false);
@@ -64,10 +62,7 @@ describe("buildCartForRepeatOrder", () => {
   it("reports when any original order item is no longer available", () => {
     expect(
       hasUnavailableRepeatOrderItems(
-        [
-          { productId: "pastor", quantity: 1, notes: "" },
-          { productId: "agua", quantity: 1, notes: "" },
-        ],
+        [{ productId: "pastor" }, { productId: "agua" }],
         [{ id: "pastor", available: true }],
       ),
     ).toBe(true);
@@ -114,5 +109,19 @@ describe("getAdminOrderNotificationSummary", () => {
       "ready",
       "old",
     ]);
+  });
+});
+
+describe("getAdminUnreadOrderCount", () => {
+  it("decreases as active order notifications are reviewed", () => {
+    const orders = [
+      { id: "pending", status: "pending" },
+      { id: "ready", status: "ready" },
+      { id: "done", status: "delivered" },
+    ] as const;
+
+    expect(getAdminUnreadOrderCount(orders, new Set())).toBe(2);
+    expect(getAdminUnreadOrderCount(orders, new Set(["pending"]))).toBe(1);
+    expect(getAdminUnreadOrderCount(orders, new Set(["pending", "ready"]))).toBe(0);
   });
 });
