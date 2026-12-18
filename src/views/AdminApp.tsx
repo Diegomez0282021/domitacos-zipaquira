@@ -42,6 +42,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Smartphone,
+  Star,
   Store,
   Timer,
   Trash2,
@@ -65,6 +66,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  Review,
   StaffAccountProfile,
   StaffMember,
   StaffStatus,
@@ -116,6 +118,7 @@ const navItems: Array<{
   { id: "orders", label: "Pedidos", short: "Pedidos", icon: <ClipboardList size={18} /> },
   { id: "tables", label: "Mesas y cobros", short: "Cobros", icon: <Wallet size={18} /> },
   { id: "products", label: "Menú y productos", short: "Menú", icon: <UtensilsCrossed size={18} /> },
+  { id: "reviews", label: "Reseñas", short: "Reseñas", icon: <Star size={18} /> },
   { id: "team", label: "Equipo", short: "Equipo", icon: <Users size={18} /> },
   { id: "reports", label: "Reportes", short: "Reportes", icon: <BarChart3 size={18} /> },
 ];
@@ -209,63 +212,129 @@ function sumOrderTotals(orders: Order[]): number {
   return orders.reduce((sum, order) => sum + order.total, 0);
 }
 
-function buildSalesChart(orders: Order[], period: "today" | "week" | "month") {
-  const paid = orders.filter((order) => Boolean(order.paidAt));
-  const now = new Date();
+type ChartPeriod = "today" | "week" | "month";
+
+interface ChartData {
+  primary: number[];
+  secondary: number[];
+  labels: string[];
+  total: number;
+  previousTotal: number;
+  growth: number | null;
+}
+
+const HOUR_LABELS = Array.from({ length: 12 }, (_, index) => {
+  const hour = 10 + index;
+  const suffix = hour >= 12 ? "pm" : "am";
+  return `${hour > 12 ? hour - 12 : hour}${suffix}`;
+});
+
+const WEEK_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+function startOfLocalDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+function localDayIndex(from: number, timestamp: number) {
+  return Math.round(
+    (startOfLocalDay(new Date(timestamp)) - startOfLocalDay(new Date(from))) / 86_400_000,
+  );
+}
+
+function formatGrowth(growth: number | null) {
+  if (growth === null) return "Sin datos previos";
+  const value = Math.abs(growth).toLocaleString("es-CO", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return `${growth >= 0 ? "+" : "−"}${value}%`;
+}
+
+function buildPeriodChart(orders: Order[], period: ChartPeriod, now = Date.now()): ChartData {
+  const paid = orders.filter(
+    (order): order is Order & { paidAt: number } => typeof order.paidAt === "number",
+  );
+  const nowDate = new Date(now);
+  let primary: number[];
+  let secondary: number[];
+  let labels: string[];
 
   if (period === "today") {
-    const labels: string[] = [];
-    const values = Array.from({ length: 12 }, () => 0);
-    const dayStart = startOfDay(now);
-    for (let index = 0; index < 12; index += 1) {
-      const hour = 9 + index;
-      labels.push(`${hour > 12 ? hour - 12 : hour}${hour >= 12 ? "pm" : "am"}`);
-    }
-    for (const order of paid) {
-      if (!order.paidAt || order.paidAt < dayStart) continue;
-      const hour = new Date(order.paidAt).getHours();
-      const bucket = Math.max(0, Math.min(11, hour - 9));
-      values[bucket] += order.total;
-    }
-    return { labels, values, total: values.reduce((a, b) => a + b, 0) };
+    labels = HOUR_LABELS;
+    primary = Array(12).fill(0);
+    secondary = Array(12).fill(0);
+    const todayStart = startOfLocalDay(nowDate);
+    const yesterdayStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate() - 1,
+    ).getTime();
+    const currentBucket = Math.min(11, Math.max(0, nowDate.getHours() - 10));
+    const toBucket = (timestamp: number) =>
+      Math.min(11, Math.max(0, new Date(timestamp).getHours() - 10));
+    paid.forEach((order) => {
+      const paidAt = order.paidAt;
+      if (paidAt >= todayStart && paidAt <= now) {
+        primary[toBucket(paidAt)] += order.total;
+      } else if (paidAt >= yesterdayStart && paidAt < yesterdayStart + 86_400_000) {
+        const bucket = toBucket(paidAt);
+        if (bucket <= currentBucket) secondary[bucket] += order.total;
+      }
+    });
+  } else if (period === "week") {
+    labels = WEEK_LABELS;
+    primary = Array(7).fill(0);
+    secondary = Array(7).fill(0);
+    const weekdayIndex = (nowDate.getDay() + 6) % 7;
+    const weekStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate() - weekdayIndex,
+    ).getTime();
+    const previousWeekStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate() - weekdayIndex - 7,
+    ).getTime();
+    paid.forEach((order) => {
+      const paidAt = order.paidAt;
+      if (paidAt >= weekStart && paidAt < weekStart + 7 * 86_400_000) {
+        const index = localDayIndex(weekStart, paidAt);
+        if (index >= 0 && index < 7) primary[index] += order.total;
+      } else if (paidAt >= previousWeekStart && paidAt < previousWeekStart + 7 * 86_400_000) {
+        const index = localDayIndex(previousWeekStart, paidAt);
+        if (index >= 0 && index < 7) secondary[index] += order.total;
+      }
+    });
+  } else {
+    const year = nowDate.getFullYear();
+    const month = nowDate.getMonth();
+    const monthStart = new Date(year, month, 1).getTime();
+    const nextMonthStart = new Date(year, month + 1, 1).getTime();
+    const previousMonthStart = new Date(year, month - 1, 1).getTime();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const bucketCount = Math.ceil(daysInMonth / 3);
+    labels = Array.from({ length: bucketCount }, (_, index) => String(index * 3 + 1));
+    primary = Array(bucketCount).fill(0);
+    secondary = Array(bucketCount).fill(0);
+    paid.forEach((order) => {
+      const paidAt = order.paidAt;
+      if (paidAt >= monthStart && paidAt < nextMonthStart) {
+        const day = new Date(paidAt).getDate();
+        const index = Math.min(bucketCount - 1, Math.floor((day - 1) / 3));
+        primary[index] += order.total;
+      } else if (paidAt >= previousMonthStart && paidAt < monthStart) {
+        const day = new Date(paidAt).getDate();
+        const index = Math.min(bucketCount - 1, Math.floor((day - 1) / 3));
+        secondary[index] += order.total;
+      }
+    });
   }
 
-  if (period === "week") {
-    const labels = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-    const values = Array.from({ length: 7 }, () => 0);
-    const weekStart = startOfWeek(now);
-    for (const order of paid) {
-      if (!order.paidAt || order.paidAt < weekStart) continue;
-      const index = Math.min(
-        6,
-        Math.floor((startOfDay(new Date(order.paidAt)) - weekStart) / 86_400_000),
-      );
-      values[index] += order.total;
-    }
-    return { labels, values, total: values.reduce((a, b) => a + b, 0) };
-  }
-
-  const labels: string[] = [];
-  const values = Array.from({ length: 12 }, () => 0);
-  const rangeDays = 3;
-  const start = startOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 35));
-  for (let index = 0; index < 12; index += 1) {
-    const date = new Date(start + index * rangeDays * 86_400_000);
-    labels.push(
-      new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" }).format(
-        date,
-      ),
-    );
-  }
-  for (const order of paid) {
-    if (!order.paidAt || order.paidAt < start) continue;
-    const index = Math.min(
-      11,
-      Math.floor((startOfDay(new Date(order.paidAt)) - start) / (rangeDays * 86_400_000)),
-    );
-    values[index] += order.total;
-  }
-  return { labels, values, total: values.reduce((a, b) => a + b, 0) };
+  const total = primary.reduce((sum, value) => sum + value, 0);
+  const previousTotal = secondary.reduce((sum, value) => sum + value, 0);
+  const growth = previousTotal > 0 ? ((total - previousTotal) / previousTotal) * 100 : null;
+  return { primary, secondary, labels, total, previousTotal, growth };
 }
 
 function greeting() {
@@ -303,6 +372,7 @@ export default function AdminApp() {
     payOrder,
     confirmOrderWhatsApp,
     reopenTable,
+    deleteReview,
   } = useApp();
   const { notify } = useToast();
   const [view, setView] = useState<AdminView>("overview");
@@ -326,6 +396,7 @@ export default function AdminApp() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [deletingReview, setDeletingReview] = useState<Review | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
@@ -375,8 +446,8 @@ export default function AdminApp() {
         ) / deliveredWithTime.length,
       )
     : 0;
-  const dineInCount = state.orders.filter((order) => order.serviceType === "dine_in").length;
-  const deliveryCount = state.orders.length - dineInCount;
+  const dineInCount = paidOrders.filter((order) => order.serviceType === "dine_in").length;
+  const deliveryCount = paidOrders.length - dineInCount;
   const kitchenLoad = Math.min(
     100,
     Math.round(
@@ -436,6 +507,13 @@ export default function AdminApp() {
     void deleteProduct(deletingProduct.id);
     notify(`${deletingProduct.name} eliminado del menú`, "info");
     setDeletingProduct(null);
+  };
+
+  const handleDeleteReview = () => {
+    if (!deletingReview) return;
+    void deleteReview(deletingReview.id);
+    notify("Reseña eliminada", "info");
+    setDeletingReview(null);
   };
 
   const saveTeamMember = async (member: StaffMember) => {
@@ -562,6 +640,11 @@ export default function AdminApp() {
       title: "Menú y productos",
       subtitle: "Administra precios, disponibilidad y cada detalle del menú.",
     },
+    reviews: {
+      eyebrow: "Voz del cliente",
+      title: "Reseñas",
+      subtitle: "Lee y modera las reseñas que tus clientes publican en el sitio.",
+    },
     team: {
       eyebrow: "Gente DomiTacos",
       title: "Equipo",
@@ -595,7 +678,7 @@ export default function AdminApp() {
 
         <nav className="admin-nav" aria-label="Navegación administrador">
           <span className="admin-nav__label">Principal</span>
-          {navItems.slice(0, 4).map((item) => (
+          {navItems.slice(0, 5).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -610,7 +693,7 @@ export default function AdminApp() {
             </button>
           ))}
           <span className="admin-nav__label admin-nav__label--spaced">Equipo</span>
-          {navItems.slice(4).map((item) => (
+          {navItems.slice(5).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -854,7 +937,7 @@ export default function AdminApp() {
               salesWeek={salesWeek}
               salesMonth={salesMonth}
               pendingTotal={pendingTotal}
-              ordersCount={state.orders.length}
+              ordersCount={paidOrders.length}
               paidTodayCount={paidTodayCount}
               avgTicket={avgTicket}
               averageMinutes={averageMinutes}
@@ -903,6 +986,12 @@ export default function AdminApp() {
               }}
             />
           )}
+          {view === "reviews" && (
+            <ReviewsAdminView
+              reviews={state.reviews}
+              onDelete={setDeletingReview}
+            />
+          )}
           {view === "team" && (
             <TeamView
               staff={state.staff}
@@ -916,7 +1005,7 @@ export default function AdminApp() {
           )}
           {view === "reports" && (
             <ReportsView
-              orders={state.orders}
+              orders={paidOrders}
               sales={sales}
               dineInCount={dineInCount}
               deliveryCount={deliveryCount}
@@ -1128,11 +1217,159 @@ export default function AdminApp() {
           </>
         )}
       </Modal>
+
+      <Modal
+        open={Boolean(deletingReview)}
+        onClose={() => setDeletingReview(null)}
+        className="confirm-modal"
+        label="Cerrar confirmación"
+      >
+        {deletingReview && (
+          <>
+            <span className="confirm-modal__icon">
+              <Trash2 size={22} />
+            </span>
+            <h2>¿Eliminar esta reseña?</h2>
+            <p>
+              La reseña de <strong>{deletingReview.name}</strong> dejará de mostrarse
+              a los clientes en el sitio.
+            </p>
+            <div className="confirm-modal__actions">
+              <button type="button" className="btn btn--ghost" onClick={() => setDeletingReview(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--danger" onClick={handleDeleteReview}>
+                Sí, eliminar
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }
 
-function TeamView({ staff, onToggleStatus, onEdit, onRemove }: {
+function ReviewsAdminView({
+  reviews,
+  onDelete,
+}: {
+  reviews: Review[];
+  onDelete: (review: Review) => void;
+}) {
+  const sorted = [...reviews].sort((a, b) => b.createdAt - a.createdAt);
+  const average = reviews.length
+    ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+    : 0;
+  const verified = reviews.filter((review) => review.verified).length;
+  const dateFormatter = new Intl.DateTimeFormat("es-CO", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  return (
+    <div className="reviews-admin">
+      <div className="team-summary reviews-admin__summary">
+        <div>
+          <span className="team-summary__icon"><MessageCircle size={19} /></span>
+          <span>
+            <small>Reseñas publicadas</small>
+            <strong>{reviews.length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--orange"><Star size={19} /></span>
+          <span>
+            <small>Calificación promedio</small>
+            <strong>{average.toFixed(1)}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--green"><BadgeCheckIcon /></span>
+          <span>
+            <small>Clientes verificados</small>
+            <strong>{verified}</strong>
+          </span>
+        </div>
+      </div>
+
+      {sorted.length === 0 ? (
+        <div className="reviews-admin__empty">
+          <Star size={22} />
+          <strong>Aún no hay reseñas</strong>
+          <p>Cuando tus clientes publiquen una reseña, aparecerá aquí.</p>
+        </div>
+      ) : (
+        <div className="team-grid reviews-admin__grid">
+          {sorted.map((review) => (
+            <article className="team-card reviews-admin-card" key={review.id}>
+              <div className="team-card__head">
+                <Avatar name={review.name} />
+                <span>
+                  <strong>{review.name}</strong>
+                  <small>{dateFormatter.format(review.createdAt)}</small>
+                </span>
+                <span className="reviews-admin-card__rating">
+                  <Star size={12} fill="currentColor" />
+                  {review.rating}.0
+                </span>
+              </div>
+              <div className="reviews-admin-card__stars" aria-label={`${review.rating} de 5 estrellas`}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    size={13}
+                    fill={review.rating >= star ? "currentColor" : "none"}
+                  />
+                ))}
+              </div>
+              <p className="reviews-admin-card__comment">“{review.comment}”</p>
+              <div className="team-card__meta reviews-admin-card__meta">
+                <span>
+                  <MessageCircle size={13} />
+                  {review.verified ? "Cliente verificado" : "Reseña de la comunidad"}
+                </span>
+                {review.orderId && (
+                  <span>
+                    <ClipboardList size={13} />
+                    Pedido asociado
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn btn--outline btn--sm team-card__action reviews-admin-card__delete"
+                onClick={() => onDelete(review)}
+              >
+                <Trash2 size={14} />
+                Eliminar reseña
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BadgeCheckIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 2.8l2.2 1.6 2.7-.1.9 2.5 2.2 1.5-.8 2.6.8 2.6-2.2 1.5-.9 2.5-2.7-.1L12 21.2l-2.2-1.6-2.7.1-.9-2.5-2.2-1.5.8-2.6-.8-2.6 2.2-1.5.9-2.5 2.7.1L12 2.8Z"
+        fill="currentColor"
+      />
+      <path d="M8.6 12.2l2.2 2.2 4.6-4.7" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function TeamView({
+  staff,
+  onToggleStatus,
+  onEdit,
+  onRemove,
+}: {
   staff: StaffMember[];
   onToggleStatus: (id: string) => void;
   onEdit: (member: StaffMember) => void;
@@ -1293,13 +1530,13 @@ function ReportsView({
           <span className="report-kpi__icon"><Wallet size={19} /></span>
           <small>Ventas cobradas</small>
           <strong>{money(sales)}</strong>
-          <span className="report-kpi__hint">Todos los pedidos del prototipo</span>
+          <span className="report-kpi__hint">Pedidos pagados y entregados</span>
         </article>
         <article className="report-kpi report-kpi--orange">
           <span className="report-kpi__icon"><ClipboardList size={19} /></span>
           <small>Ticket promedio</small>
           <strong>{money(averageTicket)}</strong>
-          <span className="report-kpi__hint">{orders.length} pedidos analizados</span>
+          <span className="report-kpi__hint">{orders.length} pedidos pagados analizados</span>
         </article>
         <article className="report-kpi report-kpi--green">
           <span className="report-kpi__icon"><UtensilsCrossed size={19} /></span>
@@ -1368,7 +1605,7 @@ function ReportsView({
           </div>
           <div className="report-card__note">
             <InfoIcon />
-            Los pedidos en mesa se marcan como servidos y no generan cobro de domicilio.
+            Solo se incluyen pedidos con pago registrado en caja, mesa o domicilio.
           </div>
         </section>
 
@@ -2104,26 +2341,34 @@ function Overview({
   onShowProducts: () => void;
 }) {
   const { state } = useApp();
-  const [period, setPeriod] = useState<"today" | "week" | "month">("today");
+  const [period, setPeriod] = useState<ChartPeriod>("today");
+  const paidOrders = useMemo(
+    () => state.orders.filter((order) => Boolean(order.paidAt)),
+    [state.orders],
+  );
+  const chart = useMemo(() => buildPeriodChart(state.orders, period), [state.orders, period]);
+  const todayChart = useMemo(() => buildPeriodChart(state.orders, "today"), [state.orders]);
+  const todayGrowth = todayChart.growth;
+  const todayPositive = todayGrowth === null || todayGrowth >= 0;
+  const todayTrendLabel = formatGrowth(todayGrowth);
+  const chartGrowthPositive = chart.growth === null || chart.growth >= 0;
   const popular = useMemo(() => {
     const map = new Map<string, { quantity: number; revenue: number; name: string; image: string }>();
-    state.orders
-      .filter((order) => order.createdAt >= startOfDay())
-      .forEach((order) => {
-        order.items.forEach((item) => {
-          const current = map.get(item.productId) ?? {
-            quantity: 0,
-            revenue: 0,
-            name: item.name,
-            image: item.image,
-          };
-          current.quantity += item.quantity;
-          current.revenue += item.price * item.quantity;
-          map.set(item.productId, current);
-        });
+    paidOrders.forEach((order) => {
+      order.items.forEach((item) => {
+        const current = map.get(item.productId) ?? {
+          quantity: 0,
+          revenue: 0,
+          name: item.name,
+          image: item.image,
+        };
+        current.quantity += item.quantity;
+        current.revenue += item.price * item.quantity;
+        map.set(item.productId, current);
       });
+    });
     return Array.from(map.values()).sort((a, b) => b.quantity - a.quantity).slice(0, 5);
-  }, [state.orders]);
+  }, [paidOrders]);
 
   const statusCounts = adminStatusOrder
     .filter((status) => status !== "delivered")
@@ -2132,12 +2377,6 @@ function Overview({
       count: state.orders.filter((order) => adminStatusKey(order) === status).length,
     }));
 
-  const chart = useMemo(
-    () => buildSalesChart(state.orders, period),
-    [state.orders, period],
-  );
-  const periodSales =
-    period === "today" ? salesToday : period === "week" ? salesWeek : salesMonth;
   const kitchenStaff = state.staff.find(
     (member) => member.role === "Taquero" || member.role === "Cocina",
   );
@@ -2147,15 +2386,18 @@ function Overview({
       <div className="kpi-grid">
         <KpiCard
           label="Ventas de hoy"
-          value={money(salesToday)}
+          value={money(todayChart.total)}
+          trend={todayTrendLabel}
+          positive={todayPositive}
           caption={`${paidTodayCount} ${paidTodayCount === 1 ? "cobro registrado" : "cobros registrados"} hoy`}
           icon={<Wallet size={19} />}
+          data={todayChart.primary}
           tone="red"
         />
         <KpiCard
           label="Pedidos"
           value={String(ordersCount)}
-          caption="Histórico cargado"
+          caption="Pedidos con pago registrado"
           icon={<ShoppingBag size={19} />}
           tone="orange"
         />
@@ -2198,8 +2440,9 @@ function Overview({
           <div className="chart-summary">
             <div>
               <strong>{money(chart.total)}</strong>
-              <span className="trend">
-                <Clock3 size={14} /> {periodSales > 0 ? "Cobrado en el período" : "Sin cobros"}
+              <span className={`trend ${chartGrowthPositive ? "trend--positive" : "trend--negative"}`}>
+                {chartGrowthPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                {formatGrowth(chart.growth)}
               </span>
             </div>
             <span>
@@ -2246,7 +2489,7 @@ function Overview({
           </div>
           <div className="popular-panel__foot">
             <span>
-              <Flame size={14} /> Top 5 del día
+              <Flame size={14} /> Top 5 de ventas
             </span>
             <span>{popular.reduce((sum, item) => sum + item.quantity, 0)} unidades</span>
           </div>
@@ -2420,49 +2663,43 @@ function Sparkline({ data, tone }: { data: number[]; tone: string }) {
   );
 }
 
-type SalesChartData = {
-  labels: string[];
-  values: number[];
-  total: number;
-};
-
-function SalesChart({
-  chart,
-  period,
-}: {
-  chart: SalesChartData;
-  period: "today" | "week" | "month";
-}) {
+function SalesChart({ period, chart }: { period: ChartPeriod; chart: ChartData }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   useEffect(() => setActiveIndex(null), [period]);
   const width = 760;
   const height = 250;
   const padX = 20;
   const padY = 24;
-  const max = Math.max(...chart.values, 1) * 1.15;
+  const all = [...chart.primary, ...chart.secondary];
+  const rawMax = Math.max(...all, 0);
+  const max = rawMax > 0 ? rawMax * 1.12 : 1000;
   const toPoint = (value: number, index: number, length: number) => {
-    const x =
-      length <= 1 ? width / 2 : padX + (index / (length - 1)) * (width - padX * 2);
+    const x = padX + (index / (length - 1)) * (width - padX * 2);
     const y = height - padY - (value / max) * (height - padY * 2);
     return [x, y] as const;
   };
-  const points = chart.values.map((value, index) =>
-    toPoint(value, index, chart.values.length),
+  const primaryPoints = chart.primary.map((value, index) =>
+    toPoint(value, index, chart.primary.length),
   );
-  const makeSmooth = (pts: ReadonlyArray<readonly [number, number]>) => {
-    if (!pts.length) return "";
-    return pts.reduce((path, point, index) => {
+  const secondaryPoints = chart.secondary.map((value, index) =>
+    toPoint(value, index, chart.secondary.length),
+  );
+  const makeSmooth = (points: ReadonlyArray<readonly [number, number]>) => {
+    if (!points.length) return "";
+    return points.reduce((path, point, index) => {
       if (index === 0) return `M ${point[0]} ${point[1]}`;
-      const previous = pts[index - 1];
+      const previous = points[index - 1];
       const controlX = (previous[0] + point[0]) / 2;
       return `${path} C ${controlX} ${previous[1]}, ${controlX} ${point[1]}, ${point[0]} ${point[1]}`;
     }, "");
   };
-  const line = makeSmooth(points);
-  const area = `${line} L ${points[points.length - 1][0]} ${height - padY} L ${points[0][0]} ${height - padY} Z`;
-  const activePoint = activeIndex === null ? null : points[activeIndex];
-  const tooltipWidth = 160;
-  const tooltipHeight = 48;
+  const primaryLine = makeSmooth(primaryPoints);
+  const area = `${primaryLine} L ${primaryPoints[primaryPoints.length - 1][0]} ${height - padY} L ${primaryPoints[0][0]} ${height - padY} Z`;
+  const gridLines = [0.2, 0.4, 0.6, 0.8];
+  const tooltipWidth = 164;
+  const tooltipHeight = 58;
+  const activePoint =
+    activeIndex === null ? null : primaryPoints[activeIndex];
   const tooltipX =
     activePoint === null
       ? 0
@@ -2480,22 +2717,22 @@ function SalesChart({
   return (
     <div className="sales-chart">
       <div className="sales-chart__y">
-        {[1, 0.75, 0.5, 0.25, 0].map((factor) => (
-          <span key={factor}>{compactMoney(max * factor)}</span>
+        {[100, 75, 50, 25, 0].map((value) => (
+          <span key={value}>{compactMoney((max * value) / 100)}</span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Ventas cobradas ${period}`}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Gráfico de ventas ${period}`}>
         <defs>
           <linearGradient id={`area-${period}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2F5D7C" stopOpacity="0.2" />
             <stop offset="100%" stopColor="#2F5D7C" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {[0.2, 0.4, 0.6, 0.8].map((lineRatio) => {
-          const y = padY + lineRatio * (height - padY * 2);
+        {gridLines.map((line) => {
+          const y = padY + line * (height - padY * 2);
           return (
             <line
-              key={lineRatio}
+              key={line}
               x1={padX}
               x2={width - padX}
               y1={y}
@@ -2506,20 +2743,35 @@ function SalesChart({
           );
         })}
         <path d={area} fill={`url(#area-${period})`} />
-        <path d={line} fill="none" stroke="#2F5D7C" strokeWidth="3" strokeLinecap="round" />
-        {points.map(([x, y], index) => (
+        <path
+          d={makeSmooth(secondaryPoints)}
+          fill="none"
+          stroke="rgba(30,20,16,0.22)"
+          strokeWidth="2"
+          strokeDasharray="5 6"
+          strokeLinecap="round"
+        />
+        <path
+          d={primaryLine}
+          fill="none"
+          stroke="#2F5D7C"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        {primaryPoints.map(([x, y], index) => (
           <circle
             key={index}
             cx={x}
             cy={y}
-            r={3}
-            fill="#fff8ef"
+            r={index === primaryPoints.length - 1 ? 4.5 : 2.5}
+            fill={index === primaryPoints.length - 1 ? "#2F5D7C" : "#fff8ef"}
             stroke="#2F5D7C"
-            strokeWidth={2}
+            strokeWidth={index === primaryPoints.length - 1 ? 3 : 2}
+            className={index === primaryPoints.length - 1 ? "chart-point chart-point--last" : "chart-point"}
           />
         ))}
         {chart.labels.map((label, index) => {
-          const [x] = points[index];
+          const [x, y] = primaryPoints[index];
           const targetWidth = Math.max(
             28,
             ((width - padX * 2) / chart.labels.length) * 0.72,
@@ -2534,7 +2786,7 @@ function SalesChart({
               height={height - padY * 2}
               role="button"
               tabIndex={0}
-              aria-label={`${label}: ${money(chart.values[index])}`}
+              aria-label={`${label}: período actual ${money(chart.primary[index])}, período anterior ${money(chart.secondary[index])}`}
               onPointerEnter={() => setActiveIndex(index)}
               onPointerLeave={(event) => {
                 if (event.pointerType === "mouse") setActiveIndex(null);
@@ -2562,18 +2814,24 @@ function SalesChart({
             <text x="11" y="17" className="sales-chart__tooltip-label">
               {chart.labels[activeIndex]}
             </text>
-            <text x="11" y="35">Cobrado · {money(chart.values[activeIndex])}</text>
+            <text x="11" y="34">
+              Actual · {money(chart.primary[activeIndex])}
+            </text>
+            <text x="11" y="49">
+              Anterior · {money(chart.secondary[activeIndex])}
+            </text>
           </g>
         )}
       </svg>
       <div className="sales-chart__x">
-        {chart.labels.map((label, index) => (
-          <span key={`${label}-${index}`}>{label}</span>
+        {chart.labels.map((label) => (
+          <span key={label}>{label}</span>
         ))}
       </div>
     </div>
   );
 }
+
 function OrdersView({
   orders,
   onOrder,
@@ -3085,14 +3343,14 @@ function OrderDetailDrawer({
           </span>
           <span className="order-whatsapp__copy">
             <strong>
-              {whatsappConfirmed
-                ? "WhatsApp verificado por el equipo"
-                : "Sin confirmar por WhatsApp"}
+              {order.whatsappConfirmedAt
+                ? "Confirmado por WhatsApp"
+                : "Sin verificar · riesgo de fraude"}
             </strong>
             <small>
-              {whatsappConfirmed
-                ? `Validó ${confirmerName} · ${formatClock(order.whatsappConfirmedAt!)}`
-                : "Verifica que el mensaje llegó antes de confirmar este pedido."}
+              {order.whatsappConfirmedAt
+                ? `Confirmación registrada ${formatClock(order.whatsappConfirmedAt)}`
+                : "Solicita al cliente validar el pedido por WhatsApp antes de prepararlo o despacharlo."}
             </small>
           </span>
           {!whatsappConfirmed && (
@@ -3108,17 +3366,13 @@ function OrderDetailDrawer({
                   <ArrowUpRight size={13} />
                 </a>
               )}
-              {canConfirmOrderWhatsApp && (
-                <button
-                  type="button"
-                  className="order-whatsapp__confirm"
-                  onClick={() => void confirmWhatsApp()}
-                  disabled={confirmingWhatsApp}
-                  aria-busy={confirmingWhatsApp}
-                >
-                  {confirmingWhatsApp ? "Registrando…" : "Confirmar WhatsApp"}
-                </button>
-              )}
+              <button
+                type="button"
+                className="order-whatsapp__confirm"
+                onClick={() => onWhatsAppConfirm(order.id)}
+              >
+                Marcar verificado
+              </button>
             </span>
           )}
         </div>

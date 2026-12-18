@@ -537,7 +537,7 @@ export default function ClientApp() {
                     product={product}
                     index={index}
                     onOpen={() => setSelectedProduct(product)}
-                    onAdd={(anchor) => quickAdd(product, anchor)}
+                    onAdd={() => setSelectedProduct(product)}
                   />
                 ))}
               </div>
@@ -853,6 +853,7 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
 function ActiveOrderBanner({ order, onTrack }: { order: Order; onTrack: () => void }) {
   const active = order.status !== "delivered";
   const dineIn = order.serviceType === "dine_in";
+  const needsVerification = !order.whatsappConfirmedAt && order.status !== "delivered";
   return (
     <div className="active-order-wrap">
       <button type="button" className={`active-order ${dineIn ? "active-order--table" : ""}`} onClick={onTrack}>
@@ -868,26 +869,28 @@ function ActiveOrderBanner({ order, onTrack }: { order: Order; onTrack: () => vo
         <span className="active-order__copy">
           <small>
             Pedido {order.code} · {dineIn ? orderLocation(order) : "a domicilio"} ·{" "}
-            {active ? "en curso" : "completado"}
+            {needsVerification ? "sin verificar por WhatsApp" : active ? "en curso" : "completado"}
           </small>
           <strong>
-            {dineIn
-              ? order.status === "delivered"
-                ? "Tu pedido fue servido en la mesa. ¡Buen provecho!"
-                : order.status === "ready"
-                  ? `Tu pedido sale hacia la ${orderLocation(order)}.`
-                  : `Estamos preparando todo para la ${orderLocation(order)}.`
-              : order.status === "pending"
-                ? "Recibimos tu pedido. Ya entra a cocina."
-                : order.status === "preparing"
-                  ? "Tus tacos están en la cocina."
+            {needsVerification
+              ? "Verifica tu pedido por WhatsApp para validarlo y evitar fraudes."
+              : dineIn
+                ? order.status === "delivered"
+                  ? "Tu pedido fue servido en la mesa. ¡Buen provecho!"
                   : order.status === "ready"
-                    ? "Tu pedido está listo para salir."
-                    : order.status === "picked_up"
-                      ? "Tu domiciliario recogió el pedido."
-                      : order.status === "on_the_way"
-                        ? "Tu pedido va en camino. ¡Ya casi!"
-                        : "Tu pedido fue entregado. ¡Buen provecho!"}
+                    ? `Tu pedido sale hacia la ${orderLocation(order)}.`
+                    : `Estamos preparando todo para la ${orderLocation(order)}.`
+                : order.status === "pending"
+                  ? "Recibimos tu pedido. Ya entra a cocina."
+                  : order.status === "preparing"
+                    ? "Tus tacos están en la cocina."
+                    : order.status === "ready"
+                      ? "Tu pedido está listo para salir."
+                      : order.status === "picked_up"
+                        ? "Tu domiciliario recogió el pedido."
+                        : order.status === "on_the_way"
+                          ? "Tu pedido va en camino. ¡Ya casi!"
+                          : "Tu pedido fue entregado. ¡Buen provecho!"}
           </strong>
         </span>
         <span className="active-order__meta">
@@ -911,7 +914,7 @@ function ProductCard({
   product: Product;
   index: number;
   onOpen: () => void;
-  onAdd: (anchor: HTMLElement) => void;
+  onAdd: () => void;
 }) {
   return (
     <article
@@ -958,7 +961,7 @@ function ProductCard({
             className="product-card__add"
             onClick={(event) => {
               event.stopPropagation();
-              onAdd(event.currentTarget);
+              onAdd();
             }}
             disabled={!product.available}
             aria-label={`Agregar ${product.name}`}
@@ -1293,6 +1296,7 @@ function ProductModal({
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Ej. sin cebolla, salsa aparte, tortilla bien dorada..."
               rows={3}
+              maxLength={180}
             />
           </label>
         </div>
@@ -1329,6 +1333,88 @@ function ProductModal({
   );
 }
 
+function LineNotesEditor({
+  notes,
+  compact = false,
+  onSave,
+}: {
+  notes: string;
+  compact?: boolean;
+  onSave: (nextNotes: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(notes);
+
+  useEffect(() => {
+    if (!editing) setDraft(notes);
+  }, [notes, editing]);
+
+  const save = () => {
+    onSave(draft.trim());
+    setEditing(false);
+  };
+
+  const cancel = () => {
+    setDraft(notes);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <div className={`line-note-editor ${compact ? "line-note-editor--compact" : ""}`}>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Ej. sin cebolla, salsa aparte..."
+          rows={2}
+          maxLength={180}
+          autoFocus
+          aria-label="Observaciones del producto"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              save();
+            }
+            if (event.key === "Escape") cancel();
+          }}
+        />
+        <div className="line-note-editor__actions">
+          <button type="button" className="line-note-editor__save" onClick={save}>
+            <Check size={12} />
+            Guardar
+          </button>
+          <button type="button" className="line-note-editor__cancel" onClick={cancel}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (notes) {
+    return (
+      <p className={`cart-line__notes ${compact ? "cart-line__notes--compact" : ""}`}>
+        <MessageCircle size={11} />
+        <span>{notes}</span>
+        <button type="button" className="line-note-edit" onClick={() => setEditing(true)}>
+          Editar
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`line-note-add ${compact ? "line-note-add--compact" : ""}`}
+      onClick={() => setEditing(true)}
+    >
+      <MessageCircle size={11} />
+      Agregar observación
+    </button>
+  );
+}
+
 function CartDrawer({
   open,
   onClose,
@@ -1340,7 +1426,7 @@ function CartDrawer({
   onCheckout: () => void;
   onMenu: () => void;
 }) {
-  const { state, setCartQuantity, removeCartLine } = useApp();
+  const { state, setCartQuantity, setCartLineNotes, removeCartLine } = useApp();
   const lines = state.cart
     .map((line) => {
       const product = state.products.find((item) => item.id === line.productId);
@@ -1427,11 +1513,12 @@ function CartDrawer({
                       <Trash2 size={14} />
                     </button>
                   </div>
-                  {line.notes && (
-                    <p className="cart-line__notes">
-                      <MessageCircle size={11} /> {line.notes}
-                    </p>
-                  )}
+                  <LineNotesEditor
+                    notes={line.notes}
+                    onSave={(nextNotes) =>
+                      setCartLineNotes(line.productId, line.notes, nextNotes)
+                    }
+                  />
                   <div className="cart-line__bottom">
                     <div className="quantity-stepper">
                       <button
@@ -1552,7 +1639,7 @@ function CheckoutFlow({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const { state, storeInfo, placeOrder } = useApp();
+  const { state, storeInfo, placeOrder, setCartLineNotes } = useApp();
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
@@ -1564,6 +1651,8 @@ function CheckoutFlow({
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
+  const [skippedVerification, setSkippedVerification] = useState(false);
+  const [verifyNudge, setVerifyNudge] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(() =>
     window.matchMedia("(min-width: 761px)").matches,
   );
@@ -1577,18 +1666,49 @@ function CheckoutFlow({
         confirmedBy: liveSuccessOrder.whatsappConfirmedBy,
       }),
   );
-  const needsWhatsAppConfirmation = Boolean(successOrder && !successConfirmed);
+  const needsWhatsAppConfirmation = Boolean(
+    successOrder && !successConfirmed && !skippedVerification,
+  );
 
-  const guardedTrack = () => {
+  const requireWhatsAppConfirmation = (
+    message = "Confirma tu pedido por WhatsApp para continuar",
+  ) => {
     if (needsWhatsAppConfirmation) {
-      notify(
-        "El seguimiento estará disponible cuando el equipo valide el mensaje recibido.",
-        "info",
-      );
+      notify(message, "info");
+      setVerifyNudge((value) => value + 1);
       return false;
     }
-    onTrack();
     return true;
+  };
+
+  const guardedClose = () => {
+    if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de cerrar")) {
+      onClose();
+    }
+  };
+
+  const guardedHome = () => {
+    if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de salir")) {
+      onHome();
+    }
+  };
+
+  const guardedTrack = () => {
+    if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de continuar")) {
+      onTrack();
+    }
+  };
+
+  const skipVerification = () => {
+    // El pedido queda guardado como pendiente de verificación y seguirá
+    // mostrando el aviso en el seguimiento para completarlo después.
+    // Los botones inferiores se habilitan, pero el modal permanece abierto
+    // para que el cliente decida cómo continuar.
+    setSkippedVerification(true);
+    notify(
+      "Pedido sin verificar. El equipo lo revisará antes de prepararlo.",
+      "info",
+    );
   };
 
   useEffect(() => {
@@ -1606,6 +1726,8 @@ function CheckoutFlow({
       setLoading(false);
       submittingRef.current = false;
       setSuccessOrder(null);
+      setSkippedVerification(false);
+      setVerifyNudge(0);
       setSummaryOpen(window.matchMedia("(min-width: 761px)").matches);
       setTipPercent(0);
       setDeliveryMode("asap");
@@ -1701,10 +1823,7 @@ function CheckoutFlow({
       );
       if (created) {
         setSuccessOrder(created);
-        notify(
-          "Pedido registrado. El equipo validará el mensaje cuando lo reciba.",
-          "info",
-        );
+        notify("Pedido registrado. Verifícalo por WhatsApp para validarlo", "info");
       } else {
         notify(
           "No pudimos registrar el pedido. Revisa tu carrito e inténtalo de nuevo.",
@@ -1722,13 +1841,18 @@ function CheckoutFlow({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={guardedClose}
       position="full"
       className="checkout-modal"
       label="Cerrar checkout"
     >
       <div className="checkout-topbar">
-        <button type="button" className="brand-button" onClick={onHome} aria-label="Ir al inicio">
+        <button
+          type="button"
+          className="brand-button"
+          onClick={successOrder ? guardedHome : onHome}
+          aria-label="Ir al inicio"
+        >
           <Brand />
         </button>
         <div className="checkout-steps">
@@ -1754,13 +1878,20 @@ function CheckoutFlow({
             </span>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar checkout">
+        <button type="button" className="icon-button" onClick={guardedClose} aria-label="Cerrar checkout">
           <X size={19} />
         </button>
       </div>
 
       {successOrder ? (
-        <OrderSuccess order={successOrder} onTrack={guardedTrack} onHome={onHome} />
+        <OrderSuccess
+          order={successOrder}
+          nudge={verifyNudge}
+          skipped={skippedVerification}
+          onTrack={guardedTrack}
+          onHome={guardedHome}
+          onSkip={skipVerification}
+        />
       ) : (
         <form className="checkout-body" onSubmit={handleSubmit} aria-busy={loading}>
           <div className="checkout-main">
@@ -2092,7 +2223,13 @@ function CheckoutFlow({
                   <span className="checkout-line__qty">{line.quantity}×</span>
                   <div>
                     <strong>{line.product.name}</strong>
-                    {line.notes && <small>{line.notes}</small>}
+                    <LineNotesEditor
+                      notes={line.notes}
+                      compact
+                      onSave={(nextNotes) =>
+                        setCartLineNotes(line.productId, line.notes, nextNotes)
+                      }
+                    />
                   </div>
                   <span>{money(line.product.price * line.quantity)}</span>
                 </div>
@@ -2141,20 +2278,59 @@ function CheckoutFlow({
 
 export function OrderSuccess({
   order,
+  nudge,
+  skipped,
   onTrack,
   onHome,
+  onSkip,
 }: {
   order: Order;
+  nudge: number;
+  skipped: boolean;
   onTrack: () => void;
   onHome: () => void;
+  onSkip: () => void;
 }) {
-  const { state } = useApp();
+  const { state, confirmOrderWhatsApp } = useApp();
+  const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
   const confirmed = isWhatsappConfirmationVerified({
     confirmedAt: liveOrder.whatsappConfirmedAt,
     confirmedBy: liveOrder.whatsappConfirmedBy,
   });
+  const canContinue = confirmed || skipped;
+  const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
+  const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
+  const [attention, setAttention] = useState(false);
+  const verifyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!nudge) return;
+    setSkipConfirmOpen(false);
+    verifyRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setAttention(false);
+    const raf = window.requestAnimationFrame(() => setAttention(true));
+    const timer = window.setTimeout(() => setAttention(false), 1100);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [nudge]);
+
+  const markSent = () => {
+    if (confirmed) return;
+    void confirmOrderWhatsApp(liveOrder.id)
+      .then(() => notify("Pedido verificado por WhatsApp"))
+      .catch((error: unknown) =>
+        notify(
+          error instanceof Error
+            ? error.message
+            : "No se pudo verificar el pedido por WhatsApp.",
+          "error",
+        ),
+      );
+  };
 
   return (
     <div className="order-success">
@@ -2190,7 +2366,7 @@ export function OrderSuccess({
           ? dineIn
             ? `Estamos preparando todo para servirte en la mesa ${liveOrder.tableNumber} (${liveOrder.tableZone}).`
             : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."
-          : "El pedido está recibido. El equipo debe verificar el mensaje de WhatsApp antes de habilitar el seguimiento."}
+          : "Para validarlo y evitar fraudes, confirma tu pedido por WhatsApp. Es casi obligatorio."}
       </p>
       <div className="order-success__card">
         <div>
@@ -2216,40 +2392,98 @@ export function OrderSuccess({
         </span>
       </div>
 
-      <a
-        className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""}`}
-        href={buildRestaurantOrderWhatsAppLink(liveOrder)}
-        target="_blank"
-        rel="noreferrer"
+      <div
+        ref={verifyRef}
+        className={`order-success__verify ${confirmed ? "is-confirmed" : ""} ${
+          attention ? "is-attention" : ""
+        }`}
       >
-        <span className="order-success__whatsapp-icon">
-          <MessageCircle size={19} />
-        </span>
-        <span className="order-success__whatsapp-copy">
-          <strong>
-            {confirmed
-              ? "WhatsApp verificado por el equipo"
-              : "Envía el resumen por WhatsApp"}
-          </strong>
-          <small>
-            {confirmed
-              ? "El equipo registró la validación del mensaje recibido."
-              : "Abrir el chat no confirma el pedido. El equipo validará el mensaje cuando lo reciba."}
-          </small>
-        </span>
-        <span className="order-success__whatsapp-cta">
-          Abrir WhatsApp
-          <ArrowRight size={15} />
-        </span>
-      </a>
+        <a
+          className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""}`}
+          href={buildRestaurantOrderWhatsAppLink(liveOrder)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => {
+            if (!confirmed) setOpenedWhatsApp(true);
+          }}
+        >
+          <span className="order-success__whatsapp-icon">
+            <MessageCircle size={19} />
+          </span>
+          <span className="order-success__whatsapp-copy">
+            <strong>
+              {confirmed
+                ? "Confirmación enviada por WhatsApp"
+                : openedWhatsApp
+                  ? "Paso 2 · envía el mensaje en WhatsApp"
+                  : "Verifica tu pedido por WhatsApp"}
+            </strong>
+            <small>
+              {confirmed
+                ? "Nuestro equipo validará el pedido con tu número y tu código."
+                : openedWhatsApp
+                  ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
+                  : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}
+            </small>
+          </span>
+          <span className="order-success__whatsapp-cta">
+            {confirmed ? "Reenviar" : openedWhatsApp ? "Abrir de nuevo" : "Abrir WhatsApp"}
+            <ArrowRight size={15} />
+          </span>
+        </a>
+        {!confirmed && (
+          <div className={`order-success__verify-step ${openedWhatsApp ? "is-ready" : ""}`}>
+            {openedWhatsApp ? (
+              <>
+                <span>
+                  <ShieldCheck size={15} />
+                  ¿Ya enviaste el mensaje con el código <strong>{liveOrder.code}</strong>?
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={markSent}
+                >
+                  <Check size={15} />
+                  Ya envié mi mensaje
+                </button>
+              </>
+            ) : (
+              <span>
+                <ShieldCheck size={15} />
+                Paso 1: abre WhatsApp y envía el mensaje. Después podrás confirmarlo aquí.
+              </span>
+            )}
+          </div>
+        )}
+      </div>
 
+      {!confirmed && (
+        <div className="order-success__security-note">
+          <ShieldCheck size={15} />
+          <span>
+            <strong>Es mejor verificar tu pedido.</strong> Tu seguridad es primero:
+            verificar por WhatsApp evita fraudes y protege tu compra.
+          </span>
+        </div>
+      )}
+
+      {!canContinue && (
+        <div className="order-success__actions-hint" id="order-actions-hint">
+          <ShieldCheck size={14} />
+          {openedWhatsApp
+            ? "Pulsa «Ya envié mi mensaje» para habilitar los botones."
+            : "Verifica tu pedido por WhatsApp para habilitar estos botones."}
+        </div>
+      )}
       <div className="order-success__actions">
         <button
           type="button"
           className="btn btn--primary btn--lg"
           onClick={onTrack}
-          disabled={!confirmed}
-          aria-describedby={!confirmed ? "order-success-tracking-note" : undefined}
+          disabled={!canContinue}
+          aria-describedby={!canContinue ? "order-actions-hint" : undefined}
+          title={!canContinue ? "Verifica tu pedido por WhatsApp para continuar" : undefined}
         >
           {confirmed
             ? dineIn
@@ -2262,18 +2496,62 @@ export function OrderSuccess({
           type="button"
           className="btn btn--ghost"
           onClick={onHome}
+          disabled={!canContinue}
+          aria-describedby={!canContinue ? "order-actions-hint" : undefined}
+          title={!canContinue ? "Verifica tu pedido por WhatsApp para continuar" : undefined}
         >
           Volver al menú
         </button>
       </div>
-      <span
-        id="order-success-tracking-note"
-        className={`order-success__note ${confirmed ? "" : "is-required"}`}
-      >
+      {!confirmed && !skipped && (
+        <div className="order-success__skip">
+          {!skipConfirmOpen ? (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setSkipConfirmOpen(true)}
+            >
+              Continuar sin verificar
+            </button>
+          ) : (
+            <div className="order-success__skip-box" role="alert">
+              <span className="order-success__skip-copy">
+                <ShieldCheck size={15} />
+                <span>
+                  <strong>¿Seguro? Tu pedido quedará sin verificar.</strong>
+                  <small>
+                    Para evitar fraudes, el equipo podría cancelarlo o pedirte confirmación
+                    antes de prepararlo.
+                  </small>
+                </span>
+              </span>
+              <div className="order-success__skip-actions">
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => setSkipConfirmOpen(false)}
+                >
+                  Volver y verificar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={onSkip}
+                >
+                  Sí, continuar sin verificar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <span className={`order-success__note ${confirmed ? "" : "is-required"}`}>
         {confirmed ? <MessageCircle size={14} /> : <ShieldCheck size={14} />}
         {confirmed
-          ? "Confirmación registrada por un miembro autorizado del equipo."
-          : "Puedes volver al menú mientras el equipo valida el mensaje recibido. El seguimiento sigue bloqueado."}
+          ? "Confirmación registrada por WhatsApp"
+          : skipped
+            ? "Pedido sin verificar · puedes verificarlo más tarde desde el seguimiento."
+            : "Es mejor verificar tu pedido por WhatsApp para tu seguridad."}
       </span>
     </div>
   );
@@ -2394,6 +2672,9 @@ function TrackingPage({
 
         <div className="tracking-grid">
           <div className="tracking-main">
+            {!order.whatsappConfirmedAt && !delivered && (
+              <WhatsAppVerifyCard order={order} />
+            )}
             <TrackingStatusCard order={order} progress={progress} delivered={delivered} />
 
             {dineIn ? (
@@ -2659,6 +2940,52 @@ function TrackingPage({
         </div>
       </div>
     </main>
+  );
+}
+
+function WhatsAppVerifyCard({ order }: { order: Order }) {
+  const { confirmOrderWhatsApp } = useApp();
+  const { notify } = useToast();
+  const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
+
+  return (
+    <div className="whatsapp-verify-card" role="region" aria-label="Verificación por WhatsApp">
+      <span className="whatsapp-verify-card__icon">
+        <ShieldCheck size={20} />
+      </span>
+      <div className="whatsapp-verify-card__copy">
+        <strong>Verifica tu pedido por WhatsApp</strong>
+        <p>
+          Para evitar pedidos fraudulentos, envía el resumen con tu código{" "}
+          <b>{order.code}</b>. Es casi obligatorio para que cocina lo prepare.
+        </p>
+        <div className="whatsapp-verify-card__actions">
+          <a
+            href={buildRestaurantOrderWhatsAppLink(order)}
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn--primary btn--sm"
+            onClick={() => setOpenedWhatsApp(true)}
+          >
+            <MessageCircle size={15} />
+            {openedWhatsApp ? "Abrir WhatsApp de nuevo" : "Abrir WhatsApp"}
+          </a>
+          {openedWhatsApp && (
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => {
+                void confirmOrderWhatsApp(order.id);
+                notify("Pedido verificado por WhatsApp");
+              }}
+            >
+              <Check size={15} />
+              Ya envié el mensaje
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
