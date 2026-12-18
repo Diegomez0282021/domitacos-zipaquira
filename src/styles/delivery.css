@@ -1279,3 +1279,40 @@
   align-items: center;
   gap: 3px;
 }
+
+.delivery-detail__whatsapp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 18px 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+}
+
+.delivery-detail__whatsapp > div {
+  display: grid;
+  gap: 4px;
+}
+
+.delivery-detail__whatsapp strong {
+  color: var(--orange-dark);
+  font-size: 9px;
+}
+
+.delivery-detail__whatsapp small {
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.delivery-detail__whatsapp.is-confirmed strong {
+  color: var(--green);
+}
+
+.delivery-detail__whatsapp .btn {
+  flex: 0 0 auto;
+  font-size: 9px;
+}

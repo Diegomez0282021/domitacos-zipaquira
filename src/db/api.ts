@@ -20,6 +20,7 @@ import type {
   Product,
   Review,
   Role,
+  StaffAccountProfile,
   ServiceType,
   StaffMember,
   StaffStatus,
@@ -161,6 +162,25 @@ export async function fetchStaff(): Promise<StaffMember[]> {
     .order("created_at", { ascending: true });
   if (error) fail(error);
   return ((data ?? []) as StaffRow[]).map(staffFromRow);
+}
+
+export async function fetchStaffAccountProfilesRemote(): Promise<
+  StaffAccountProfile[]
+> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, role")
+    .in("role", ["admin", "kitchen", "mesero", "delivery"])
+    .order("full_name", { ascending: true });
+  if (error) fail(error);
+  return ((data ?? []) as ProfileRow[]).map((profile) => ({
+    id: profile.id,
+    fullName:
+      `${profile.full_name?.trim() || "Cuenta sin nombre"} ` +
+      `(${profile.id.slice(0, 8)})`,
+    role: profile.role,
+  }));
 }
 
 /**
@@ -529,12 +549,41 @@ export async function updateOrderStatusRemote(
   if (error) fail(error);
 }
 
-export async function confirmWhatsappRemote(orderId: string): Promise<void> {
+export interface WhatsappConfirmationResult {
+  confirmedAt: number;
+  confirmedBy: string;
+}
+
+export async function confirmWhatsappRemote(
+  orderId: string,
+): Promise<WhatsappConfirmationResult> {
   const supabase = requireSupabase();
-  const { error } = await supabase.rpc("confirm_order_whatsapp", {
+  const { data, error } = await supabase.rpc("confirm_order_whatsapp", {
     p_order_id: orderId,
   });
-  if (error) fail(error);
+  if (error) {
+    if (error.code === "42501") {
+      throw new Error(
+        "Tu perfil no está autorizado para validar pedidos por WhatsApp.",
+      );
+    }
+    fail(error);
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (
+    !row ||
+    typeof row !== "object" ||
+    !("whatsapp_confirmed_at" in row) ||
+    !("whatsapp_confirmed_by" in row)
+  ) {
+    throw new Error("Supabase no devolvió la confirmación guardada.");
+  }
+  const confirmedAt = Date.parse(String(row.whatsapp_confirmed_at));
+  const confirmedBy = String(row.whatsapp_confirmed_by);
+  if (!Number.isFinite(confirmedAt) || !confirmedBy) {
+    throw new Error("Supabase devolvió datos de confirmación inválidos.");
+  }
+  return { confirmedAt, confirmedBy };
 }
 
 export async function payTableRemote(
@@ -647,6 +696,7 @@ export async function setProductAvailabilityRemote(
 export async function insertStaffRemote(member: StaffMember): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from("staff").insert({
+    profile_id: member.profileId ?? null,
     name: member.name,
     role: member.role,
     phone: member.phone,
@@ -668,6 +718,39 @@ export async function setStaffStatusRemote(
     .update({ status })
     .eq("id", staffId);
   if (error) fail(error);
+}
+
+export async function updateStaffMemberRemote(
+  member: StaffMember,
+): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("staff")
+    .update({
+      profile_id: member.profileId ?? null,
+      name: member.name.trim(),
+      phone: member.phone.trim(),
+      shift: member.shift.trim(),
+      status: member.status,
+    })
+    .eq("id", member.id);
+  if (error) fail(error);
+}
+
+export async function removeStaffMemberRemote(staffId: string): Promise<boolean> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("remove_staff_member", {
+    p_staff_id: staffId,
+  });
+  if (error) fail(error);
+  return Boolean(data);
+}
+
+export async function startMeseroShiftRemote(): Promise<boolean> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("start_mesero_shift");
+  if (error) fail(error);
+  return Boolean(data);
 }
 
 // ── Reseñas ─────────────────────────────────────────────────────────────────

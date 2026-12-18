@@ -32,6 +32,11 @@ import {
   timeAgo,
 } from "../lib";
 import { calculateTeamShiftProgress } from "../lib/shiftProgress";
+import { deliveryStatusAfterRouteAction } from "../lib/orderActions";
+import {
+  isWhatsappConfirmationVerified,
+} from "../lib/whatsappConfirmation";
+import { buildCustomerWhatsAppChatLink } from "../lib/whatsapp";
 
 const COURIER = "Diego Ramírez";
 
@@ -44,9 +49,16 @@ function formatShiftMinutes(minutes: number): string {
 }
 
 export default function DeliveryApp() {
-  const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
+  const {
+    state,
+    storeInfo,
+    staffSession,
+    canConfirmOrderWhatsApp,
+    updateOrderStatus,
+    confirmOrderWhatsApp,
+  } = useApp();
   const { notify } = useToast();
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [routeRequest, setRouteRequest] = useState<{
     order: Order;
     updateStatus: boolean;
@@ -83,9 +95,14 @@ export default function DeliveryApp() {
   const courierRating =
     courier?.rating !== undefined ? courier.rating.toFixed(1) : "—";
   const courierDeliveries = courier?.deliveries ?? 0;
+  const selectedOrder = useMemo(
+    () =>
+      state.orders.find((order) => order.id === selectedOrderId) ?? null,
+    [state.orders, selectedOrderId],
+  );
 
   const goHome = () => {
-    setSelectedOrder(null);
+    setSelectedOrderId(null);
     setCompletedOpen(false);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -158,22 +175,47 @@ export default function DeliveryApp() {
   const viewRoute = (order: Order) => {
     setRouteRequest({ order, updateStatus: false });
   };
-  const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
-    if (routeRequest?.updateStatus) {
-      void updateOrderStatus(order.id, "on_the_way", courierName);
+  const finishRouteStart = (order: Order, provider?: "maps" | "waze") => {
+    const nextStatus = deliveryStatusAfterRouteAction(
+      routeRequest?.updateStatus ?? false,
+    );
+    if (nextStatus) {
+      void updateOrderStatus(order.id, nextStatus, courierName);
       notify(
-        `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
-          provider === "maps" ? "Google Maps" : "Waze"
-        }.`,
+        provider
+          ? `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
+              provider === "maps" ? "Google Maps" : "Waze"
+            }.`
+          : `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Puedes abrir la ruta desde el detalle.`,
       );
-      setSelectedOrder(null);
+      setSelectedOrderId(null);
     }
     setRouteRequest(null);
+  };
+  const chooseRouteApp = (order: Order, provider: "maps" | "waze") => {
+    finishRouteStart(order, provider);
+  };
+  const continueWithoutNavigation = (order: Order) => {
+    finishRouteStart(order);
   };
   const deliver = (order: Order) => {
     void updateOrderStatus(order.id, "delivered", courierName);
     notify(`Pedido ${order.code} entregado. ¡Bien hecho!`);
-    setSelectedOrder(null);
+    setSelectedOrderId(null);
+  };
+
+  const confirmWhatsApp = async (orderId: string) => {
+    try {
+      await confirmOrderWhatsApp(orderId);
+      notify("Validación de WhatsApp registrada", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    }
   };
 
   return (
@@ -307,7 +349,7 @@ export default function DeliveryApp() {
                       key={order.id}
                       order={order}
                       onAccept={() => acceptOrder(order)}
-                      onOpen={() => setSelectedOrder(order)}
+                      onOpen={() => setSelectedOrderId(order.id)}
                     />
                   ))}
                 </div>
@@ -342,7 +384,7 @@ export default function DeliveryApp() {
                       onStart={() => startRoute(order)}
                       onViewRoute={() => viewRoute(order)}
                       onDeliver={() => deliver(order)}
-                      onOpen={() => setSelectedOrder(order)}
+                      onOpen={() => setSelectedOrderId(order.id)}
                     />
                   ))}
                 </div>
@@ -475,16 +517,18 @@ export default function DeliveryApp() {
 
       <DeliveryOrderModal
         order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
+        onClose={() => setSelectedOrderId(null)}
+        canConfirmWhatsapp={canConfirmOrderWhatsApp}
+        onWhatsAppConfirm={confirmWhatsApp}
         onViewRoute={(order) => viewRoute(order)}
         onStart={(order) => {
           startRoute(order);
-          setSelectedOrder(null);
+          setSelectedOrderId(null);
         }}
         onDeliver={(order) => deliver(order)}
         onAccept={(order) => {
           acceptOrder(order);
-          setSelectedOrder(null);
+          setSelectedOrderId(null);
         }}
       />
 
@@ -494,6 +538,7 @@ export default function DeliveryApp() {
         startRoute={routeRequest?.updateStatus ?? false}
         onClose={() => setRouteRequest(null)}
         onChoose={chooseRouteApp}
+        onContinueWithoutApp={continueWithoutNavigation}
       />
     </div>
   );
@@ -587,6 +632,7 @@ function ActiveOrderCard({
   onOpen: () => void;
 }) {
   const onTheWay = order.status === "on_the_way";
+  const customerWhatsAppLink = buildCustomerWhatsAppChatLink(order.phone);
   return (
     <article className={`delivery-card delivery-card--active ${onTheWay ? "is-on-way" : ""}`}>
       <div className="delivery-card__head">
@@ -627,12 +673,26 @@ function ActiveOrderCard({
             <span>{orderItemsCount(order)} ítems · {money(order.total)} · {order.paidAt ? "Pagado" : `Cobrar con ${PAYMENT_LABELS[order.paymentMethod]}`}</span>
           </div>
           <div className="delivery-active-customer__actions">
-            <a href={`tel:${order.phone}`} className="icon-button icon-button--soft" aria-label="Llamar">
+            <a
+              href={`tel:${order.phone}`}
+              className="icon-button icon-button--soft"
+              aria-label={`Llamar a ${order.customerName}`}
+              title={`Llamar a ${order.customerName}`}
+            >
               <Phone size={15} />
             </a>
-            <a href={`sms:${order.phone}`} className="icon-button icon-button--soft" aria-label="Enviar mensaje">
-              <MessageCircle size={15} />
-            </a>
+            {customerWhatsAppLink && (
+              <a
+                href={customerWhatsAppLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="icon-button icon-button--soft"
+                aria-label={`Abrir WhatsApp con ${order.customerName}`}
+                title={`Abrir WhatsApp con ${order.customerName}`}
+              >
+                <MessageCircle size={15} />
+              </a>
+            )}
           </div>
         </div>
 
@@ -671,12 +731,14 @@ function RouteChoiceModal({
   startRoute,
   onClose,
   onChoose,
+  onContinueWithoutApp,
 }: {
   order: Order | null;
   city: string;
   startRoute: boolean;
   onClose: () => void;
   onChoose: (order: Order, provider: "maps" | "waze") => void;
+  onContinueWithoutApp: (order: Order) => void;
 }) {
   if (!order) return null;
   const base = order.address || order.customerName;
@@ -743,6 +805,15 @@ function RouteChoiceModal({
           </a>
         </div>
         <div className="route-choice__actions">
+          {startRoute && (
+            <button
+              type="button"
+              className="btn btn--primary btn--full"
+              onClick={() => onContinueWithoutApp(order)}
+            >
+              Continuar sin abrir mapas
+            </button>
+          )}
           <button type="button" className="btn btn--ghost" onClick={onClose}>
             Cancelar
           </button>
@@ -755,6 +826,8 @@ function RouteChoiceModal({
 function DeliveryOrderModal({
   order,
   onClose,
+  canConfirmWhatsapp,
+  onWhatsAppConfirm,
   onViewRoute,
   onStart,
   onDeliver,
@@ -762,14 +835,45 @@ function DeliveryOrderModal({
 }: {
   order: Order | null;
   onClose: () => void;
+  canConfirmWhatsapp: boolean;
+  onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onViewRoute: (order: Order) => void;
   onStart: (order: Order) => void;
   onDeliver: (order: Order) => void;
   onAccept: (order: Order) => void;
 }) {
+  const { state, staffSession } = useApp();
+  const { notify } = useToast();
+  const [confirmingWhatsApp, setConfirmingWhatsApp] = useState(false);
   if (!order) return null;
   const isReady = order.status === "ready";
   const isOnTheWay = order.status === "on_the_way";
+  const whatsappConfirmed = isWhatsappConfirmationVerified({
+    confirmedAt: order.whatsappConfirmedAt,
+    confirmedBy: order.whatsappConfirmedBy,
+  });
+  const confirmerName =
+    state.staff.find(
+      (member) => member.profileId === order.whatsappConfirmedBy,
+    )?.name ??
+    (staffSession && staffSession.id === order.whatsappConfirmedBy
+      ? staffSession.fullName
+      : "Personal autorizado");
+  const confirmWhatsApp = async () => {
+    setConfirmingWhatsApp(true);
+    try {
+      await onWhatsAppConfirm(order.id);
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    } finally {
+      setConfirmingWhatsApp(false);
+    }
+  };
   return (
     <Modal
       open={Boolean(order)}
@@ -853,6 +957,36 @@ function DeliveryOrderModal({
       <div className="drawer-totals">
         <div><span>Total pedido</span><strong>{money(order.total)}</strong></div>
         <div><span>Propina domiciliario</span><span>$4.000</span></div>
+      </div>
+
+      <div
+        className={`delivery-detail__whatsapp ${
+          whatsappConfirmed ? "is-confirmed" : "is-pending"
+        }`}
+      >
+        <div>
+          <strong>
+            {whatsappConfirmed
+              ? "WhatsApp verificado"
+              : "Validación de WhatsApp pendiente"}
+          </strong>
+          <small>
+            {whatsappConfirmed
+              ? `Validó ${confirmerName} · ${formatClock(order.whatsappConfirmedAt!)}`
+              : "Confirma solo después de comprobar el mensaje recibido."}
+          </small>
+        </div>
+        {!whatsappConfirmed && canConfirmWhatsapp && (
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            onClick={() => void confirmWhatsApp()}
+            disabled={confirmingWhatsApp}
+            aria-busy={confirmingWhatsApp}
+          >
+            {confirmingWhatsApp ? "Registrando…" : "Confirmar WhatsApp"}
+          </button>
+        )}
       </div>
 
       <div className="order-drawer__actions">

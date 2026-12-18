@@ -113,6 +113,11 @@ export function customerWhatsAppNumber(phone: string) {
   return value;
 }
 
+export function buildCustomerWhatsAppChatLink(phone: string) {
+  const number = customerWhatsAppNumber(phone);
+  return number ? `https://wa.me/${number}` : "";
+}
+
 /**
  * Mensaje que el equipo envía al cliente para verificar que el pedido
  * realmente existe antes de prepararlo o despacharlo.

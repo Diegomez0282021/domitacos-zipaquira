@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -26,6 +33,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   Package,
+  PackageCheck,
   Pencil,
   Phone,
   Plus,
@@ -57,6 +65,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  StaffAccountProfile,
   StaffMember,
   StaffStatus,
 } from "../types";
@@ -79,6 +88,22 @@ import {
   toCsv,
   timeAgo,
 } from "../lib";
+import {
+  isWhatsappConfirmationVerified,
+} from "../lib/whatsappConfirmation";
+import {
+  canonicalizeCopPriceInput,
+  DEFAULT_NEW_PRODUCT_PRICE,
+  isValidCopProductPrice,
+  MAX_COP_PRODUCT_PRICE,
+  parseCopPriceInput,
+  sanitizeCopPriceInput,
+} from "../lib/productPrice";
+import { appRoleForStaffRole } from "../lib/staffManagement";
+import {
+  getAdminOrderNotificationSummary,
+  getAdminUnreadOrderCount,
+} from "../lib/orderActions";
 import { TABLES } from "../data";
 
 const navItems: Array<{
@@ -96,6 +121,29 @@ const navItems: Array<{
 ];
 
 const categories: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+const MAX_SAVED_READ_NOTIFICATIONS = 2_000;
+
+function loadReadNotificationIds(storageKey: string): Set<string> {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(saved)
+      ? new Set(saved.filter((id): id is string => typeof id === "string"))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadNotificationIds(storageKey: string, ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify([...ids].slice(-MAX_SAVED_READ_NOTIFICATIONS)),
+    );
+  } catch {
+    // Notification read state is a convenience; the panel still works in memory.
+  }
+}
 
 type AdminStatusKey = "preparing" | "ready" | "on_the_way" | "delivered";
 
@@ -248,6 +296,8 @@ export default function AdminApp() {
     saveProduct,
     trackOrder,
     addStaffMember,
+    updateStaffMember,
+    removeStaffMember,
     toggleStaffStatus,
     payTable,
     payOrder,
@@ -256,6 +306,13 @@ export default function AdminApp() {
   } = useApp();
   const { notify } = useToast();
   const [view, setView] = useState<AdminView>("overview");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const notificationReadStorageKey =
+    `domitacos-admin-read-orders-v1:${staffSession?.id ?? state.role}`;
+  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(
+    () => loadReadNotificationIds(notificationReadStorageKey),
+  );
 
   const goHome = () => {
     setView("overview");
@@ -272,8 +329,21 @@ export default function AdminApp() {
   const [storeOpen, setStoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [editingTeamMember, setEditingTeamMember] =
+    useState<StaffMember | null>(null);
+  const [removingTeamMember, setRemovingTeamMember] =
+    useState<StaffMember | null>(null);
+  const [removingTeamMemberBusy, setRemovingTeamMemberBusy] = useState(false);
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
+  const orderNotifications = useMemo(
+    () => getAdminOrderNotificationSummary(state.orders),
+    [state.orders],
+  );
+  const unreadNotificationCount = getAdminUnreadOrderCount(
+    state.orders,
+    readNotificationIds,
+  );
   const completedOrders = state.orders.filter((order) => order.status === "delivered");
   const paidOrders = state.orders.filter((order) => Boolean(order.paidAt));
   const sales = sumOrderTotals(paidOrders);
@@ -323,6 +393,39 @@ export default function AdminApp() {
   const adminName =
     adminStaff?.name ?? staffSession?.fullName ?? "Administración DomiTacos";
 
+  const markNotificationRead = (orderId: string) => {
+    const next = new Set(readNotificationIds);
+    next.add(orderId);
+    setReadNotificationIds(next);
+    saveReadNotificationIds(notificationReadStorageKey, next);
+  };
+  const markAllNotificationsRead = () => {
+    const next = new Set(readNotificationIds);
+    state.orders
+      .filter((order) => order.status !== "delivered")
+      .forEach((order) => next.add(order.id));
+    setReadNotificationIds(next);
+    saveReadNotificationIds(notificationReadStorageKey, next);
+  };
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!notificationsRef.current?.contains(event.target as Node)) {
+        setNotificationsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationsOpen]);
+
   const openEditor = (product?: Product) => {
     setEditingProduct(product ?? null);
     setEditorOpen(true);
@@ -333,6 +436,37 @@ export default function AdminApp() {
     void deleteProduct(deletingProduct.id);
     notify(`${deletingProduct.name} eliminado del menú`, "info");
     setDeletingProduct(null);
+  };
+
+  const saveTeamMember = async (member: StaffMember) => {
+    if (editingTeamMember) {
+      await updateStaffMember(member);
+      notify(`Turno de ${member.name} actualizado`);
+    } else {
+      await addStaffMember(member);
+      notify(`${member.name} agregado al equipo`);
+    }
+    setTeamModalOpen(false);
+    setEditingTeamMember(null);
+  };
+
+  const confirmRemoveTeamMember = async () => {
+    if (!removingTeamMember || removingTeamMemberBusy) return;
+    setRemovingTeamMemberBusy(true);
+    try {
+      await removeStaffMember(removingTeamMember.id);
+      notify(`${removingTeamMember.name} fue retirado del equipo`);
+      setRemovingTeamMember(null);
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo retirar a la persona del equipo.",
+        "error",
+      );
+    } finally {
+      setRemovingTeamMemberBusy(false);
+    }
   };
 
   const handlePayTable = async (tableNumber: number, method: PaymentMethod) => {
@@ -533,15 +667,137 @@ export default function AdminApp() {
             <div className="admin-role">
               <RoleSwitcher tone="light" />
             </div>
-            <button
-              type="button"
-              className="icon-button icon-button--soft admin-bell"
-              aria-label="Notificaciones"
-              onClick={() => notify(`${activeOrders.length} pedidos activos`, "info")}
-            >
-              <Bell size={18} />
-              <i />
-            </button>
+            <div className="admin-notifications" ref={notificationsRef}>
+              <button
+                type="button"
+                className="icon-button icon-button--soft admin-bell"
+                aria-label={`Notificaciones: ${unreadNotificationCount} sin leer`}
+                aria-expanded={notificationsOpen}
+                aria-controls="admin-notifications-panel"
+                onClick={() => setNotificationsOpen((open) => !open)}
+              >
+                <Bell size={18} />
+                {unreadNotificationCount > 0 && (
+                  <span className="admin-bell__count">
+                    {unreadNotificationCount > 99
+                      ? "99+"
+                      : unreadNotificationCount}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <section
+                  id="admin-notifications-panel"
+                  className="admin-notifications__panel"
+                  aria-label="Actividad reciente de pedidos"
+                >
+                  <div className="admin-notifications__head">
+                    <div>
+                      <span className="eyebrow eyebrow--small">
+                        Centro de actividad
+                      </span>
+                      <h2>Notificaciones</h2>
+                    </div>
+                    <span className="admin-notifications__live">
+                      <span className="live-dot" /> En vivo
+                    </span>
+                  </div>
+                  <div className="admin-notifications__summary">
+                    <div>
+                      <strong>{orderNotifications.pendingCount}</strong>
+                      <span>Pendientes</span>
+                    </div>
+                    <div>
+                      <strong>{orderNotifications.readyCount}</strong>
+                      <span>Listos</span>
+                    </div>
+                    <div>
+                      <strong>{orderNotifications.activeCount}</strong>
+                      <span>Activos</span>
+                    </div>
+                  </div>
+                  {unreadNotificationCount > 0 && (
+                    <button
+                      type="button"
+                      className="admin-notifications__mark-all"
+                      onClick={markAllNotificationsRead}
+                    >
+                      Marcar todo como leído
+                    </button>
+                  )}
+                  <div className="admin-notifications__list">
+                    {orderNotifications.recent.length ? (
+                      orderNotifications.recent.map((order) => (
+                        <button
+                          type="button"
+                          className={`admin-notification ${
+                            readNotificationIds.has(order.id) ? "is-read" : ""
+                          }`}
+                          key={order.id}
+                          onClick={() => {
+                            markNotificationRead(order.id);
+                            setSelectedOrderId(order.id);
+                            setNotificationsOpen(false);
+                          }}
+                        >
+                          <span
+                            className={`admin-notification__marker admin-notification__marker--${order.status}`}
+                          >
+                            {order.status === "ready" ? (
+                              <PackageCheck size={15} />
+                            ) : (
+                              <Clock3 size={15} />
+                            )}
+                          </span>
+                          <span className="admin-notification__copy">
+                            <strong>
+                              {order.status === "pending"
+                                ? "Pedido nuevo"
+                                : order.status === "ready"
+                                  ? order.serviceType === "dine_in"
+                                    ? "Listo para servir"
+                                    : "Listo para domicilio"
+                                  : order.status === "picked_up"
+                                    ? "Pedido recogido"
+                                    : order.status === "on_the_way"
+                                      ? "En camino"
+                                      : "En preparación"}
+                            </strong>
+                            <span>
+                              {order.code} · {order.customerName}
+                            </span>
+                            <small>
+                              {order.serviceType === "dine_in"
+                                ? `Mesa ${order.tableNumber}`
+                                : "Domicilio"}{" "}
+                              · {timeAgo(order.createdAt)}
+                            </small>
+                          </span>
+                          <ChevronRight size={15} />
+                        </button>
+                      ))
+                    ) : (
+                      <div className="admin-notifications__empty">
+                        <span><Check size={17} /></span>
+                        <strong>Todo al día</strong>
+                        <p>No hay pedidos activos que requieran atención.</p>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-notifications__all"
+                    onClick={() => {
+                      setNotificationsOpen(false);
+                      setView("orders");
+                    }}
+                  >
+                    Ver todos los pedidos
+                    <ArrowUpRight size={15} />
+                  </button>
+                </section>
+              )}
+            </div>
             <Avatar name={adminName} size="sm" />
           </div>
         </header>
@@ -572,7 +828,14 @@ export default function AdminApp() {
               </button>
             )}
             {view === "team" && (
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => setTeamModalOpen(true)}>
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => {
+                  setEditingTeamMember(null);
+                  setTeamModalOpen(true);
+                }}
+              >
                 <Plus size={16} />
                 Agregar al equipo
               </button>
@@ -644,7 +907,11 @@ export default function AdminApp() {
             <TeamView
               staff={state.staff}
               onToggleStatus={toggleStaffStatus}
-              onAdd={() => setTeamModalOpen(true)}
+              onEdit={(member) => {
+                setEditingTeamMember(member);
+                setTeamModalOpen(true);
+              }}
+              onRemove={setRemovingTeamMember}
             />
           )}
           {view === "reports" && (
@@ -770,13 +1037,54 @@ export default function AdminApp() {
 
       <StaffModal
         open={teamModalOpen}
-        onClose={() => setTeamModalOpen(false)}
-        onSave={(member) => {
-          void addStaffMember(member);
-          notify(`${member.name} agregado al equipo`);
+        member={editingTeamMember}
+        onClose={() => {
           setTeamModalOpen(false);
+          setEditingTeamMember(null);
         }}
+        onSave={saveTeamMember}
       />
+
+      <Modal
+        open={Boolean(removingTeamMember)}
+        onClose={() => {
+          if (!removingTeamMemberBusy) setRemovingTeamMember(null);
+        }}
+        className="confirm-modal"
+        label="Confirmar retiro de personal"
+      >
+        {removingTeamMember && (
+          <>
+            <span className="confirm-modal__icon">
+              <Trash2 size={22} />
+            </span>
+            <h2>¿Quitar a {removingTeamMember.name} del equipo?</h2>
+            <p>
+              Se eliminará su ficha del roster y, si tiene una cuenta vinculada,
+              perderá los permisos de personal. La cuenta de acceso no se borra y
+              el historial de pedidos se conserva.
+            </p>
+            <div className="confirm-modal__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setRemovingTeamMember(null)}
+                disabled={removingTeamMemberBusy}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={() => void confirmRemoveTeamMember()}
+                disabled={removingTeamMemberBusy}
+              >
+                {removingTeamMemberBusy ? "Retirando…" : "Quitar del equipo"}
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
 
       <ProductEditor
         open={editorOpen}
@@ -824,14 +1132,11 @@ export default function AdminApp() {
   );
 }
 
-function TeamView({
-  staff,
-  onToggleStatus,
-  onAdd,
-}: {
+function TeamView({ staff, onToggleStatus, onEdit, onRemove }: {
   staff: StaffMember[];
   onToggleStatus: (id: string) => void;
-  onAdd: () => void;
+  onEdit: (member: StaffMember) => void;
+  onRemove: (member: StaffMember) => void;
 }) {
   const statusLabel: Record<StaffStatus, string> = {
     active: "En turno",
@@ -867,10 +1172,6 @@ function TeamView({
             <strong>{rating.toFixed(1)}</strong>
           </span>
         </div>
-        <button type="button" className="team-summary__add" onClick={onAdd}>
-          <Plus size={18} />
-          Agregar
-        </button>
       </div>
 
       <div className="team-grid">
@@ -910,6 +1211,24 @@ function TeamView({
             <button type="button" className="btn btn--outline btn--sm team-card__action" onClick={() => onToggleStatus(member.id)}>
               {member.status === "active" ? "Poner en descanso" : member.status === "break" ? "Cerrar turno" : "Iniciar turno"}
             </button>
+            <div className="team-card__admin-actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => onEdit(member)}
+              >
+                <Pencil size={13} />
+                Editar turno
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm team-card__remove"
+                onClick={() => onRemove(member)}
+              >
+                <Trash2 size={13} />
+                Quitar
+              </button>
+            </div>
           </article>
         ))}
       </div>
@@ -1298,54 +1617,130 @@ function StoreSettingsModal({
 
 function StaffModal({
   open,
+  member,
   onClose,
   onSave,
 }: {
   open: boolean;
+  member: StaffMember | null;
   onClose: () => void;
-  onSave: (member: StaffMember) => void;
+  onSave: (member: StaffMember) => Promise<void>;
 }) {
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<StaffMember["role"]>("Mesero");
-  const [phone, setPhone] = useState("");
-  const [shift, setShift] = useState("12:00 p.m. – 8:00 p.m.");
+  const { state, fetchStaffAccountProfiles } = useApp();
+  const [name, setName] = useState(member?.name ?? "");
+  const [role, setRole] = useState<StaffMember["role"]>(
+    member?.role ?? "Mesero",
+  );
+  const [phone, setPhone] = useState(member?.phone ?? "");
+  const [shift, setShift] = useState(
+    member?.shift ?? "12:00 p.m. – 8:00 p.m.",
+  );
+  const [status, setStatus] = useState<StaffStatus>(
+    member?.status ?? "active",
+  );
+  const [profileId, setProfileId] = useState(member?.profileId ?? "");
+  const [staffProfiles, setStaffProfiles] = useState<StaffAccountProfile[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) {
-      setName("");
-      setRole("Mesero");
-      setPhone("");
-      setShift("12:00 p.m. – 8:00 p.m.");
-    }
-  }, [open]);
+    if (!open) return;
+    setName(member?.name ?? "");
+    setRole(member?.role ?? "Mesero");
+    setPhone(member?.phone ?? "");
+    setShift(member?.shift ?? "12:00 p.m. – 8:00 p.m.");
+    setStatus(member?.status ?? "active");
+    setProfileId(member?.profileId ?? "");
+    setBusy(false);
+    setError("");
+  }, [open, member]);
 
-  const submit = (event: FormEvent) => {
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setProfilesLoading(true);
+    void fetchStaffAccountProfiles()
+      .then((profiles) => {
+        if (active) setStaffProfiles(profiles);
+      })
+      .catch(() => {
+        if (active) setStaffProfiles([]);
+      })
+      .finally(() => {
+        if (active) setProfilesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, fetchStaffAccountProfiles]);
+
+  const appRole = appRoleForStaffRole(role);
+  const assignedProfileIds = new Set(
+    state.staff
+      .filter((staffMember) => staffMember.id !== member?.id)
+      .map((staffMember) => staffMember.profileId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const linkedProfile =
+    staffProfiles.find((profile) => profile.id === profileId) ?? null;
+  const profileOptions = staffProfiles.filter(
+    (profile) =>
+      profile.role === appRole &&
+      (!assignedProfileIds.has(profile.id) || profile.id === member?.profileId),
+  );
+  if (
+    linkedProfile &&
+    !profileOptions.some((profile) => profile.id === linkedProfile.id)
+  ) {
+    profileOptions.unshift(linkedProfile);
+  }
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim().length < 3) return;
-    onSave({
-      id: `staff-${Date.now()}`,
-      name: name.trim(),
-      role,
-      phone: phone.trim() || "300 000 0000",
-      shift,
-      status: "active",
-      deliveries: 0,
-      rating: 5,
-    });
+    if (busy || name.trim().length < 3) return;
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({
+        id: member?.id ?? `staff-${Date.now()}`,
+        profileId: profileId || undefined,
+        name: name.trim(),
+        role,
+        phone: phone.trim() || "300 000 0000",
+        shift: shift.trim(),
+        status,
+        deliveries: member?.deliveries ?? 0,
+        rating: member?.rating ?? 5,
+      });
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "No se pudo guardar la ficha del equipo.",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Modal open={open} onClose={onClose} className="staff-modal" label="Agregar integrante del equipo">
+    <Modal
+      open={open}
+      onClose={onClose}
+      className="staff-modal"
+      label={member ? "Editar ficha del equipo" : "Agregar integrante del equipo"}
+    >
       <form onSubmit={submit}>
         <div className="staff-modal__head">
           <span className="confirm-modal__icon">
             <Users size={22} />
           </span>
-          <h2>Agregar al equipo</h2>
+          <h2>{member ? "Editar ficha del equipo" : "Agregar al equipo"}</h2>
           <p>
-            Registra a la persona y su turno. Esta ficha organiza el equipo, pero
-            no crea credenciales de acceso: la cuenta se crea en Supabase y allí
-            se le asigna su rol.
+            {member
+              ? "Actualiza el horario, estado y cuenta vinculada. Para cambiar el rol de acceso, usa la administración de usuarios."
+              : "Registra a la persona y su turno. Esta ficha no crea credenciales; vincula la cuenta de Supabase para habilitar el check-in automático del Mesero."}
           </p>
         </div>
         <label className="form-field">
@@ -1355,7 +1750,14 @@ function StaffModal({
         <div className="form-row">
           <label className="form-field">
             <span>Rol</span>
-            <select value={role} onChange={(event) => setRole(event.target.value as StaffMember["role"])}>
+            <select
+              value={role}
+              disabled={Boolean(member)}
+              onChange={(event) => {
+                setRole(event.target.value as StaffMember["role"]);
+                setProfileId("");
+              }}
+            >
               {["Administradora", "Taquero", "Cocina", "Mesero", "Domiciliario"].map((item) => (
                 <option key={item} value={item}>{item}</option>
               ))}
@@ -1367,14 +1769,69 @@ function StaffModal({
           </label>
         </div>
         <label className="form-field">
-          <span>Turno</span>
-          <input value={shift} onChange={(event) => setShift(event.target.value)} placeholder="12:00 p.m. – 8:00 p.m." />
+          <span>Cuenta de acceso Supabase</span>
+          <select
+            value={profileId}
+            onChange={(event) => setProfileId(event.target.value)}
+            disabled={profilesLoading}
+          >
+            <option value="">
+              {profilesLoading ? "Cargando cuentas…" : "Sin vincular"}
+            </option>
+            {profileOptions.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.fullName} · {profile.role}
+              </option>
+            ))}
+          </select>
+          <small>
+            {role === "Mesero"
+              ? "Vincular la cuenta permite activar el turno al iniciar sesión."
+              : "Vincula la cuenta de Supabase que corresponde a esta ficha."}
+          </small>
         </label>
+        <label className="form-field">
+          <span>Horario asignado</span>
+          <input
+            value={shift}
+            onChange={(event) => setShift(event.target.value)}
+            placeholder="12:00 p.m. – 8:00 p.m."
+          />
+        </label>
+        {member && (
+          <label className="form-field">
+            <span>Estado del turno</span>
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value as StaffStatus)}
+            >
+              <option value="active">En turno</option>
+              <option value="break">En descanso</option>
+              <option value="off">Fuera de turno</option>
+            </select>
+          </label>
+        )}
+        {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="staff-modal__actions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn btn--primary" disabled={name.trim().length < 3}>
-            <Plus size={15} />
-            Agregar al equipo
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={name.trim().length < 3 || busy}
+          >
+            {member ? <Pencil size={15} /> : <Plus size={15} />}
+            {busy
+              ? "Guardando…"
+              : member
+                ? "Guardar cambios"
+                : "Agregar al equipo"}
           </button>
         </div>
       </form>
@@ -2487,12 +2944,13 @@ function OrderDetailDrawer({
   onClose: () => void;
   productImage: (id: string) => string;
   onPay: (order: Order, method: PaymentMethod) => void;
-  onWhatsAppConfirm: (orderId: string) => void;
+  onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onTrack: (order: Order) => void;
 }) {
-  const { storeInfo } = useApp();
+  const { storeInfo, state, staffSession, canConfirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [confirmingWhatsApp, setConfirmingWhatsApp] = useState(false);
 
   useEffect(() => {
     if (order) setMethod(order.paymentMethod);
@@ -2501,6 +2959,33 @@ function OrderDetailDrawer({
   if (!order) return null;
   const progress = adminStatusStep(order);
   const dineIn = order.serviceType === "dine_in";
+  const whatsappConfirmed = isWhatsappConfirmationVerified({
+    confirmedAt: order.whatsappConfirmedAt,
+    confirmedBy: order.whatsappConfirmedBy,
+  });
+  const confirmerName =
+    state.staff.find(
+      (member) => member.profileId === order.whatsappConfirmedBy,
+    )?.name ??
+    (staffSession && staffSession.id === order.whatsappConfirmedBy
+      ? staffSession.fullName
+      : "Personal autorizado");
+  const confirmWhatsApp = async () => {
+    setConfirmingWhatsApp(true);
+    try {
+      await onWhatsAppConfirm(order.id);
+      notify("Validación de WhatsApp registrada", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    } finally {
+      setConfirmingWhatsApp(false);
+    }
+  };
   return (
     <Modal
       open={Boolean(order)}
@@ -2594,23 +3079,23 @@ function OrderDetailDrawer({
 
       <div className="drawer-section drawer-section--whatsapp">
         <span className="drawer-label">Validación del pedido</span>
-        <div className={`order-whatsapp ${order.whatsappConfirmedAt ? "is-confirmed" : "is-pending"}`}>
+        <div className={`order-whatsapp ${whatsappConfirmed ? "is-confirmed" : "is-pending"}`}>
           <span className="order-whatsapp__icon">
             <MessageCircle size={16} />
           </span>
           <span className="order-whatsapp__copy">
             <strong>
-              {order.whatsappConfirmedAt
-                ? "Confirmado por WhatsApp"
+              {whatsappConfirmed
+                ? "WhatsApp verificado por el equipo"
                 : "Sin confirmar por WhatsApp"}
             </strong>
             <small>
-              {order.whatsappConfirmedAt
-                ? `Confirmación registrada ${formatClock(order.whatsappConfirmedAt)}`
-                : "Solicita al cliente validar el pedido antes de despacharlo."}
+              {whatsappConfirmed
+                ? `Validó ${confirmerName} · ${formatClock(order.whatsappConfirmedAt!)}`
+                : "Verifica que el mensaje llegó antes de confirmar este pedido."}
             </small>
           </span>
-          {!order.whatsappConfirmedAt && (
+          {!whatsappConfirmed && (
             <span className="order-whatsapp__actions">
               {customerWhatsAppNumber(order.phone) && (
                 <a
@@ -2623,13 +3108,17 @@ function OrderDetailDrawer({
                   <ArrowUpRight size={13} />
                 </a>
               )}
-              <button
-                type="button"
-                className="order-whatsapp__confirm"
-                onClick={() => onWhatsAppConfirm(order.id)}
-              >
-                Marcar confirmado
-              </button>
+              {canConfirmOrderWhatsApp && (
+                <button
+                  type="button"
+                  className="order-whatsapp__confirm"
+                  onClick={() => void confirmWhatsApp()}
+                  disabled={confirmingWhatsApp}
+                  aria-busy={confirmingWhatsApp}
+                >
+                  {confirmingWhatsApp ? "Registrando…" : "Confirmar WhatsApp"}
+                </button>
+              )}
             </span>
           )}
         </div>
@@ -2744,10 +3233,12 @@ function OrderDetailDrawer({
           <Printer size={15} />
           Generar PDF
         </button>
-        <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
-          <ExternalLink size={15} />
-          Seguimiento
-        </button>
+        {whatsappConfirmed && (
+          <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
+            <ExternalLink size={15} />
+            Seguimiento
+          </button>
+        )}
       </div>
     </Modal>
   );
@@ -2771,7 +3262,7 @@ function emptyProduct(): Product {
     id: `product-${Date.now()}`,
     name: "",
     description: "",
-    price: 15900,
+    price: DEFAULT_NEW_PRODUCT_PRICE,
     category: "Tacos",
     image: imageOptions[0],
     spicy: 0,
@@ -2793,12 +3284,17 @@ function ProductEditor({
   onSave: (product: Product) => void;
 }) {
   const [form, setForm] = useState<Product>(product ?? emptyProduct());
+  const [priceInput, setPriceInput] = useState(
+    String(product?.price ?? emptyProduct().price),
+  );
   const [error, setError] = useState("");
 
   // Reset the form whenever a different product is opened.
   useEffect(() => {
     if (!open) return;
-    setForm(product ? { ...product } : emptyProduct());
+    const nextProduct = product ? { ...product } : emptyProduct();
+    setForm(nextProduct);
+    setPriceInput(String(nextProduct.price));
     setError("");
   }, [open, product]);
 
@@ -2816,8 +3312,10 @@ function ProductEditor({
       setError("Una descripción corta ayuda a vender el antojo.");
       return;
     }
-    if (!form.price || form.price < 1000) {
-      setError("Ingresa un precio válido.");
+    if (!isValidCopProductPrice(form.price)) {
+      setError(
+        `Ingresa un precio entre ${money(1_000)} y ${money(MAX_COP_PRODUCT_PRICE)} COP.`,
+      );
       return;
     }
     onSave({ ...form, name: form.name.trim(), description: form.description.trim() });
@@ -2875,11 +3373,22 @@ function ProductEditor({
             <label className="form-field">
               <span>Precio (COP)</span>
               <input
-                type="number"
-                min={1000}
-                step={100}
-                value={form.price}
-                onChange={(event) => update("price", Number(event.target.value))}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={16}
+                value={priceInput}
+                onChange={(event) => {
+                  const value = sanitizeCopPriceInput(event.target.value);
+                  setPriceInput(value);
+                  update("price", parseCopPriceInput(value));
+                }}
+                onBlur={() => {
+                  const value = canonicalizeCopPriceInput(priceInput);
+                  setPriceInput(value);
+                  update("price", parseCopPriceInput(value));
+                }}
+                aria-label="Precio en pesos colombianos"
               />
             </label>
             <label className="form-field">

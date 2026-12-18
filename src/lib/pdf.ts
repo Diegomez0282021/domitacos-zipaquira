@@ -10,6 +10,7 @@ import {
   statusLabelFor,
 } from "../lib";
 import type { Order } from "../types";
+import { isWhatsappConfirmationVerified } from "./whatsappConfirmation";
 
 /**
  * Generación de PDFs de DomiTacos.
@@ -316,7 +317,10 @@ export function downloadOrderPdf(order: Order, store: StoreInfo = STORE): void {
   doc.setFontSize(8);
   doc.setTextColor(...COLORS.muted);
   doc.text(
-    order.whatsappConfirmedAt
+    isWhatsappConfirmationVerified({
+      confirmedAt: order.whatsappConfirmedAt,
+      confirmedBy: order.whatsappConfirmedBy,
+    })
       ? "Pedido confirmado por WhatsApp."
       : "Confirmación por WhatsApp pendiente.",
     MARGIN,
