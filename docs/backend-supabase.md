@@ -205,8 +205,9 @@ Reglas importantes:
   la cuenta usando un nombre editable.
 - Retirar a alguien no borra su usuario Auth ni el historial, pero el perfil
   deja de tener permisos de personal. No se permite retirar al último admin.
-- El rol vive en `profiles.role` y **solo un admin puede cambiarlo** (trigger
-  `prevent_role_escalation`).
+- El rol vive en `profiles.role`; cuentas autenticadas solo pueden cambiar roles
+  los administradores. El SQL Editor conserva el acceso de bootstrap, pero el
+  último perfil admin/superadmin no puede degradarse por ninguna de las dos vías.
 - El precio y el nombre se copian a `order_items` al crear el pedido
   (snapshot). Cambiar el menú no altera recibos pasados.
 - Los totales de un pedido se calculan dentro de `place_order`; el navegador

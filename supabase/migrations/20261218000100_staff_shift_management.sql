@@ -49,22 +49,15 @@ set search_path = public, pg_temp
 as $$
 declare
   v_profile_id uuid;
-  v_profile_role public.app_role;
-  v_other_admins integer;
 begin
   if auth.uid() is null or not public.is_admin() then
     raise exception 'Solo un administrador puede retirar integrantes del equipo'
       using errcode = '42501';
   end if;
 
-  -- Serialize roster removals so two admins cannot concurrently remove each
-  -- other and both pass the last-admin check.
-  perform pg_advisory_xact_lock(74018, 1);
-
-  select s.profile_id, p.role
-    into v_profile_id, v_profile_role
+  select s.profile_id
+    into v_profile_id
     from public.staff s
-    left join public.profiles p on p.id = s.profile_id
    where s.id = p_staff_id
    for update of s;
 
@@ -72,22 +65,9 @@ begin
     return false;
   end if;
 
-  if v_profile_id is not null
-     and v_profile_role in ('admin', 'superadmin') then
-    select count(*)::integer
-      into v_other_admins
-      from public.profiles p
-     where p.id <> v_profile_id
-       and p.role in ('admin', 'superadmin');
-
-    if v_other_admins = 0 then
-      raise exception 'No se puede retirar al último administrador'
-        using errcode = '23514';
-    end if;
-  end if;
-
   -- Keep the Auth account and order history, but immediately revoke its staff
-  -- RLS permissions by demoting the linked profile.
+  -- RLS permissions by demoting the linked profile. The profile trigger
+  -- serializes and rejects removal of the last admin.
   if v_profile_id is not null then
     update public.profiles
        set role = 'client'
@@ -104,3 +84,40 @@ revoke all on function public.remove_staff_member(uuid)
   from public, anon, authenticated;
 grant execute on function public.remove_staff_member(uuid)
   to authenticated;
+
+-- Protect the last administrator across every role-change path, not only the
+-- remove_staff_member RPC. The shared transaction lock serializes concurrent
+-- direct profile updates and roster removals.
+create or replace function public.prevent_role_escalation()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role is distinct from old.role then
+    -- Preserve the privileged SQL Editor bootstrap path (no JWT) while
+    -- preventing authenticated non-admins from changing roles.
+    if auth.uid() is not null and not public.is_admin() then
+      raise exception 'Solo un administrador puede cambiar roles'
+        using errcode = '42501';
+    end if;
+
+    if old.role in ('admin', 'superadmin')
+       and new.role not in ('admin', 'superadmin') then
+      perform pg_advisory_xact_lock(74018, 1);
+      if not exists (
+        select 1
+          from public.profiles p
+         where p.id <> old.id
+           and p.role in ('admin', 'superadmin')
+      ) then
+        raise exception 'No se puede retirar al último administrador'
+          using errcode = '23514';
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;

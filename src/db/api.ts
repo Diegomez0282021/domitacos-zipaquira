@@ -176,7 +176,9 @@ export async function fetchStaffAccountProfilesRemote(): Promise<
   if (error) fail(error);
   return ((data ?? []) as ProfileRow[]).map((profile) => ({
     id: profile.id,
-    fullName: profile.full_name ?? "Cuenta sin nombre",
+    fullName:
+      `${profile.full_name?.trim() || "Cuenta sin nombre"} ` +
+      `(${profile.id.slice(0, 8)})`,
     role: profile.role,
   }));
 }

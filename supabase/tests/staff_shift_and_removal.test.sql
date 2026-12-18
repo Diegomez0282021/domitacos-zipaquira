@@ -1,6 +1,6 @@
 begin;
 
-select plan(13);
+select plan(16);
 
 insert into auth.users (
   instance_id,
@@ -18,7 +18,8 @@ insert into auth.users (
 values
   ('00000000-0000-0000-0000-000000000000', '74000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'staff-admin@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('00000000-0000-0000-0000-000000000000', '74000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'staff-mesero@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-  ('00000000-0000-0000-0000-000000000003', '74000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'staff-mesero-unlinked@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
+  ('00000000-0000-0000-0000-000000000000', '74000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'staff-mesero-unlinked@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+  ('00000000-0000-0000-0000-000000000000', '74000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'staff-sql-editor@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
 alter table public.profiles disable trigger profiles_prevent_role_escalation;
@@ -26,7 +27,8 @@ insert into public.profiles (id, full_name, role)
 values
   ('74000000-0000-0000-0000-000000000001', 'Staff Admin', 'admin'),
   ('74000000-0000-0000-0000-000000000002', 'Ana Mesera', 'mesero'),
-  ('74000000-0000-0000-0000-000000000003', 'Ana Mesera', 'mesero')
+  ('74000000-0000-0000-0000-000000000003', 'Ana Mesera', 'mesero'),
+  ('74000000-0000-0000-0000-000000000004', 'SQL Editor Bootstrap', 'client')
 on conflict (id) do update
   set full_name = excluded.full_name,
       role = excluded.role;
@@ -53,6 +55,18 @@ values (
   0,
   10000,
   'Ana Mesera'
+);
+
+select lives_ok(
+  $$ update public.profiles
+       set role = 'mesero'
+     where id = '74000000-0000-0000-0000-000000000004' $$,
+  'privileged SQL Editor can still assign initial app roles without a JWT'
+);
+select is(
+  (select role::text from public.profiles where id = '74000000-0000-0000-0000-000000000004'),
+  'mesero',
+  'SQL Editor role bootstrap is persisted'
 );
 
 set local role authenticated;
@@ -128,6 +142,14 @@ select throws_ok(
   '23514',
   'No se puede retirar al último administrador',
   'the last admin cannot remove their own access'
+);
+select throws_ok(
+  $$ update public.profiles
+       set role = 'client'
+     where id = '74000000-0000-0000-0000-000000000001' $$,
+  '23514',
+  'No se puede retirar al último administrador',
+  'direct profile update also cannot demote the last admin'
 );
 select is(
   (select role::text from public.profiles where id = '74000000-0000-0000-0000-000000000001'),

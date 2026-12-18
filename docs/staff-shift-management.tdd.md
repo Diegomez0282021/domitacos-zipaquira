@@ -18,7 +18,7 @@
 
 ## Database verification
 
-`supabase/tests/staff_shift_and_removal.test.sql` contains 13 pgTAP assertions for linked automatic check-in, rejection of unlinked accounts, role revocation, roster removal, order-history preservation, and last-admin protection. It was not run because no local Supabase/PostgreSQL test database is configured in this environment. Apply `supabase/migrations/20261218000100_staff_shift_management.sql` before testing these flows in Supabase.
+`supabase/tests/staff_shift_and_removal.test.sql` contains 16 pgTAP assertions for linked automatic check-in, rejection of unlinked accounts, SQL Editor bootstrap compatibility, role revocation, roster removal, order-history preservation, and last-admin protection through both roster removal and direct role updates. It was not run because no local Supabase/PostgreSQL test database is configured in this environment. Apply `supabase/migrations/20261218000100_staff_shift_management.sql` before testing these flows in Supabase.
 
 ## Manual UI smoke check
 
