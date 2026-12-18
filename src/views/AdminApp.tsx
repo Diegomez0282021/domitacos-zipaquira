@@ -101,7 +101,7 @@ import {
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "../lib/productPrice";
-import { appRoleForStaffRole } from "../lib/staffManagement";
+import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
@@ -1428,7 +1428,7 @@ function TeamView({
             <div className="team-card__meta">
               <span>
                 <Clock3 size={13} />
-                {member.shift}
+                {staffShiftLabel(member.shift)}
               </span>
               <span>
                 <Phone size={13} />

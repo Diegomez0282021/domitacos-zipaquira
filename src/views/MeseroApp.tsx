@@ -51,6 +51,7 @@ import {
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
+import { staffShiftLabel } from "../lib/staffManagement";
 
 const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
 
@@ -336,7 +337,7 @@ export default function MeseroApp() {
             </span>
             <span>
               <small>Tu turno</small>
-              <strong>{currentStaff?.shift ?? "Horario sin asignar"}</strong>
+              <strong>{staffShiftLabel(currentStaff?.shift)}</strong>
             </span>
             <small className={`waiter-shift__status waiter-shift__status--${waiterStatusTone}`}>
               {waiterStatusLabel}
@@ -548,7 +549,7 @@ export default function MeseroApp() {
               </div>
               <div className="waiter-turn__meter">
                 <div>
-                  <span>{currentStaff?.shift ?? "Horario sin asignar"}</span>
+                  <span>{staffShiftLabel(currentStaff?.shift)}</span>
                   <strong>{waiterStatusLabel}</strong>
                 </div>
               </div>
