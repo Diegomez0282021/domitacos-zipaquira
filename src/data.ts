@@ -302,6 +302,12 @@ function order(input: OrderInput): Order {
   const table = dineIn ? (input.tableNumber ?? 1) : undefined;
   const zone = dineIn ? (input.tableZone ?? tableZone(table)) : undefined;
   const deliveryFee = dineIn ? 0 : DELIVERY_FEE;
+  const paidAt =
+    input.paidMinutesAgo !== undefined
+      ? Date.now() - input.paidMinutesAgo * 60_000
+      : !dineIn && input.status === "delivered"
+        ? Date.now() - Math.max(0, input.minutesAgo - 8) * 60_000
+        : undefined;
   return {
     id: `ord-${input.code}`,
     code: `DT-${input.code}`,
@@ -327,10 +333,7 @@ function order(input: OrderInput): Order {
       dineIn && input.releasedMinutesAgo !== undefined
         ? Date.now() - input.releasedMinutesAgo * 60_000
         : undefined,
-    paidAt:
-      dineIn && input.paidMinutesAgo !== undefined
-        ? Date.now() - input.paidMinutesAgo * 60_000
-        : undefined,
+    paidAt,
   };
 }
 

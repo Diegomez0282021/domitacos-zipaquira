@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Bike,
@@ -11,6 +11,8 @@ import {
   Printer,
   UtensilsCrossed,
   Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
 import { useApp } from "../store";
 import { Avatar, Brand, RoleSwitcher, useToast } from "../components/UI";
@@ -29,12 +31,175 @@ const columns: Array<{
   { id: "ready", title: "Listos", helper: "Para servir o recoger", color: "green" },
 ];
 
+const KITCHEN_SOUND_KEY = "domitacos-kitchen-sound";
+
+/** Llamada de trompeta de mariachi: sol–do–mi–sol, con la última nota sostenida. */
+const KITCHEN_TRUMPET_CALL = [
+  { freq: 392.0, at: 0, duration: 0.13, level: 0.036 }, // Sol4
+  { freq: 523.25, at: 0.14, duration: 0.13, level: 0.04 }, // Do5
+  { freq: 659.25, at: 0.28, duration: 0.13, level: 0.044 }, // Mi5
+  { freq: 783.99, at: 0.42, duration: 0.95, level: 0.046 }, // Sol5
+];
+
+/** Segunda trompeta en tercera armoniosa para el remate. */
+const KITCHEN_TRUMPET_HARMONY = { freq: 659.25, at: 0.42, duration: 0.95, level: 0.032 };
+
+/** Contratiempo cálido de marimba grave (do–sol–do), como base de son. */
+const KITCHEN_MARIMBA_BASS = [
+  { freq: 130.81, at: 0, duration: 0.42, level: 0.05 }, // Do3
+  { freq: 196.0, at: 0.28, duration: 0.42, level: 0.042 }, // Sol3
+  { freq: 130.81, at: 0.56, duration: 0.85, level: 0.048 }, // Do3
+];
+
+function readSoundPreference() {
+  try {
+    return window.localStorage.getItem(KITCHEN_SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function getAudioContext(holder: { current: AudioContext | null }): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ??
+    (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  if (!holder.current) {
+    try {
+      holder.current = new Ctor();
+    } catch {
+      return null;
+    }
+  }
+  if (holder.current.state === "suspended") {
+    void holder.current.resume().catch(() => undefined);
+  }
+  return holder.current;
+}
+
+function playMarimbaNote(
+  context: AudioContext,
+  destination: AudioNode,
+  freq: number,
+  noteStart: number,
+  duration: number,
+  level: number,
+) {
+  const fundamental = context.createOscillator();
+  const fundamentalGain = context.createGain();
+  fundamental.type = "triangle";
+  fundamental.frequency.setValueAtTime(freq, noteStart);
+  fundamentalGain.gain.setValueAtTime(0, noteStart);
+  fundamentalGain.gain.linearRampToValueAtTime(level, noteStart + 0.015);
+  fundamentalGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + duration);
+  fundamental.connect(fundamentalGain).connect(destination);
+  fundamental.start(noteStart);
+  fundamental.stop(noteStart + duration + 0.05);
+
+  // Armónico breve tipo lámina de marimba: da calidez sin volumen alto.
+  const harmonic = context.createOscillator();
+  const harmonicGain = context.createGain();
+  harmonic.type = "sine";
+  harmonic.frequency.setValueAtTime(freq * 4, noteStart);
+  harmonicGain.gain.setValueAtTime(0, noteStart);
+  harmonicGain.gain.linearRampToValueAtTime(level * 0.2, noteStart + 0.012);
+  harmonicGain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.16);
+  harmonic.connect(harmonicGain).connect(destination);
+  harmonic.start(noteStart);
+  harmonic.stop(noteStart + 0.2);
+}
+
+function playTrumpetNote(
+  context: AudioContext,
+  destination: AudioNode,
+  freq: number,
+  noteStart: number,
+  duration: number,
+  level: number,
+) {
+  const release = Math.min(0.14, duration * 0.45);
+  const noteEnd = noteStart + duration;
+
+  // Dos trompetas ligeramente desafinadas dan el brillo coral del mariachi.
+  const filter = context.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.Q.value = 0.8;
+  filter.frequency.setValueAtTime(900, noteStart);
+  filter.frequency.linearRampToValueAtTime(2200, noteStart + 0.05);
+  filter.frequency.setValueAtTime(2200, Math.max(noteStart + 0.05, noteEnd - release));
+  filter.frequency.linearRampToValueAtTime(1300, noteEnd + 0.12);
+
+  const envelope = context.createGain();
+  envelope.gain.setValueAtTime(0, noteStart);
+  envelope.gain.linearRampToValueAtTime(level, noteStart + 0.028);
+  envelope.gain.setValueAtTime(level, Math.max(noteStart + 0.028, noteEnd - release));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, noteEnd + 0.12);
+  filter.connect(envelope).connect(destination);
+
+  const detunes = [-5, 5];
+  const oscillators = detunes.map((cents) => {
+    const oscillator = context.createOscillator();
+    oscillator.type = "sawtooth";
+    const detunedFreq = freq * Math.pow(2, cents / 1200);
+    oscillator.frequency.setValueAtTime(detunedFreq, noteStart);
+    oscillator.connect(filter);
+    oscillator.start(noteStart);
+    oscillator.stop(noteEnd + 0.18);
+    return oscillator;
+  });
+
+  // Vibrato suave en las notas sostenidas, típico de la trompeta ranchera.
+  if (duration > 0.3) {
+    const lfo = context.createOscillator();
+    const lfoGain = context.createGain();
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(5.4, noteStart);
+    lfoGain.gain.setValueAtTime(0, noteStart);
+    lfoGain.gain.linearRampToValueAtTime(freq * 0.008, noteStart + 0.22);
+    lfo.connect(lfoGain);
+    oscillators.forEach((oscillator) => lfoGain.connect(oscillator.frequency));
+    lfo.start(noteStart);
+    lfo.stop(noteEnd + 0.18);
+  }
+}
+
+/** Llamada breve de mariachi (trompetas y marimba grave), festiva pero suave. */
+function playKitchenChime(context: AudioContext) {
+  const start = context.currentTime + 0.03;
+  const master = context.createGain();
+  master.gain.value = 0.9;
+  master.connect(context.destination);
+
+  KITCHEN_TRUMPET_CALL.forEach((note) => {
+    playTrumpetNote(context, master, note.freq, start + note.at, note.duration, note.level);
+  });
+  playTrumpetNote(
+    context,
+    master,
+    KITCHEN_TRUMPET_HARMONY.freq,
+    start + KITCHEN_TRUMPET_HARMONY.at,
+    KITCHEN_TRUMPET_HARMONY.duration,
+    KITCHEN_TRUMPET_HARMONY.level,
+  );
+
+  KITCHEN_MARIMBA_BASS.forEach((note) => {
+    playMarimbaNote(context, master, note.freq, start + note.at, note.duration, note.level);
+  });
+}
+
 export default function KitchenApp() {
-  const { state, storeInfo, staffSession, updateOrderStatus } = useApp();
+  const { state, storeInfo, staffSession, updateOrderStatus, ready } = useApp();
   const { notify } = useToast();
   const [now, setNow] = useState(Date.now());
   const [mobileColumn, setMobileColumn] = useState<KitchenColumn>("pending");
-  const [soundOn, setSoundOn] = useState(true);
+  const [soundOn, setSoundOn] = useState(readSoundPreference);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [bellPulse, setBellPulse] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const seenOrderIdsRef = useRef<Set<string>>(new Set());
+  const initializedOrdersRef = useRef(false);
+  const bellTimerRef = useRef<number | null>(null);
 
   const chef = useMemo(() => {
     if (!staffSession) {
@@ -62,16 +227,125 @@ export default function KitchenApp() {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(KITCHEN_SOUND_KEY, soundOn ? "on" : "off");
+    } catch {
+      // El navegador puede bloquear el almacenamiento local.
+    }
+  }, [soundOn]);
+
+  // Desbloquea el audio con la primera interacción del taquero.
+  useEffect(() => {
+    const unlock = () => {
+      const context = getAudioContext(audioContextRef);
+      if (context?.state === "suspended") {
+        void context.resume().catch(() => undefined);
+      }
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (bellTimerRef.current) window.clearTimeout(bellTimerRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!bellOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setBellOpen(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [bellOpen]);
+
   const kitchenOrders = useMemo(
     () => state.orders.filter((order) => ["pending", "preparing", "ready"].includes(order.status)),
     [state.orders],
   );
 
+  const pendingOrders = useMemo(
+    () =>
+      kitchenOrders
+        .filter((order) => order.status === "pending" || order.status === "preparing")
+        .slice()
+        .sort((a, b) => a.createdAt - b.createdAt),
+    [kitchenOrders],
+  );
+
   const grouped = {
-    pending: kitchenOrders.filter(
-      (order) => order.status === "pending" || order.status === "preparing",
-    ),
+    pending: pendingOrders,
     ready: kitchenOrders.filter((order) => order.status === "ready"),
+  };
+
+  useEffect(() => {
+    if (!ready) return;
+    const kitchenIds = state.orders
+      .filter((order) => ["pending", "preparing", "ready"].includes(order.status))
+      .map((order) => order.id);
+
+    if (!initializedOrdersRef.current) {
+      initializedOrdersRef.current = true;
+      kitchenIds.forEach((id) => seenOrderIdsRef.current.add(id));
+      return;
+    }
+
+    const fresh = state.orders.filter(
+      (order) => order.status === "pending" && !seenOrderIdsRef.current.has(order.id),
+    );
+    kitchenIds.forEach((id) => seenOrderIdsRef.current.add(id));
+    if (fresh.length === 0) return;
+
+    if (soundOn) {
+      const context = getAudioContext(audioContextRef);
+      if (context) playKitchenChime(context);
+    }
+
+    setBellPulse(true);
+    if (bellTimerRef.current) window.clearTimeout(bellTimerRef.current);
+    bellTimerRef.current = window.setTimeout(() => {
+      setBellPulse(false);
+      bellTimerRef.current = null;
+    }, 3200);
+    notify(
+      fresh.length === 1
+        ? `Nuevo pedido ${fresh[0].code} en cocina`
+        : `${fresh.length} pedidos nuevos en cocina`,
+    );
+  }, [state.orders, ready, soundOn, notify]);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    notify(next ? "Sonido activado" : "Sonido silenciado", "info");
+  };
+
+  const testSound = () => {
+    const context = getAudioContext(audioContextRef);
+    if (context) {
+      playKitchenChime(context);
+    } else {
+      notify("Tu navegador no permite reproducir audio", "info");
+    }
+  };
+
+  const focusOrder = (order: Order) => {
+    setBellOpen(false);
+    setMobileColumn("pending");
+    window.setTimeout(() => {
+      document.getElementById(`kds-${order.id}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 60);
   };
 
   const advance = (order: Order) => {
@@ -114,14 +388,27 @@ export default function KitchenApp() {
         <div className="kitchen-topbar__actions">
           <button
             type="button"
-            className={`kitchen-sound ${soundOn ? "is-on" : ""}`}
-            onClick={() => {
-              setSoundOn((value) => !value);
-              notify(soundOn ? "Sonido silenciado" : "Sonido activado", "info");
-            }}
-            aria-label="Alternar sonido"
+            className={`kitchen-bell ${pendingOrders.length > 0 ? "has-pending" : ""} ${bellPulse ? "is-ringing" : ""}`}
+            onClick={() => setBellOpen((value) => !value)}
+            aria-label={`Notificaciones de cocina: ${pendingOrders.length} pedidos pendientes`}
+            aria-expanded={bellOpen}
+            aria-controls="kitchen-bell-panel"
+            aria-haspopup="dialog"
           >
-            <Volume2 size={17} />
+            <Bell size={17} />
+            {pendingOrders.length > 0 && (
+              <b className="kitchen-bell__badge">{pendingOrders.length}</b>
+            )}
+          </button>
+          <button
+            type="button"
+            className={`kitchen-sound ${soundOn ? "is-on" : ""}`}
+            onClick={toggleSound}
+            aria-label={soundOn ? "Silenciar sonido" : "Activar sonido"}
+            aria-pressed={soundOn}
+            title={soundOn ? "Sonido activado" : "Sonido silenciado"}
+          >
+            {soundOn ? <Volume2 size={17} /> : <VolumeX size={17} />}
           </button>
           <RoleSwitcher />
           <div className="kitchen-user">
@@ -133,6 +420,111 @@ export default function KitchenApp() {
           </div>
         </div>
       </header>
+
+      {bellOpen && (
+        <div
+          className="kitchen-bell-layer"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setBellOpen(false);
+          }}
+        >
+          <div
+            className="kitchen-bell__popover"
+            id="kitchen-bell-panel"
+            role="dialog"
+            aria-label="Pedidos pendientes en cocina"
+          >
+            <div className="kitchen-bell__head">
+              <div>
+                <span className="eyebrow eyebrow--small kitchen-eyebrow">Campanita</span>
+                <strong>Pedidos nuevos</strong>
+                <small>
+                  {pendingOrders.length === 0
+                    ? "Todo al día"
+                    : `${pendingOrders.length} ${
+                        pendingOrders.length === 1
+                          ? "comanda pendiente"
+                          : "comandas pendientes"
+                      }`}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="kitchen-bell__close"
+                onClick={() => setBellOpen(false)}
+                aria-label="Cerrar notificaciones"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="kitchen-bell__sound">
+              <span>
+                {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                Sonido de nuevos pedidos
+              </span>
+              <div>
+                <button
+                  type="button"
+                  className={`kitchen-bell__toggle ${soundOn ? "is-on" : ""}`}
+                  onClick={toggleSound}
+                  aria-pressed={soundOn}
+                >
+                  {soundOn ? "Activado" : "Silenciado"}
+                </button>
+                <button type="button" className="kitchen-bell__test" onClick={testSound}>
+                  <Play size={11} /> Probar
+                </button>
+              </div>
+            </div>
+
+            <div className="kitchen-bell__list">
+              {pendingOrders.length === 0 ? (
+                <p className="kitchen-bell__empty">No hay pedidos esperando en cocina.</p>
+              ) : (
+                pendingOrders.map((order) => {
+                  const itemCount = orderItemsCount(order);
+                  const noteCount = order.items.filter((item) => item.notes).length;
+                  const dineIn = order.serviceType === "dine_in";
+                  return (
+                    <button
+                      type="button"
+                      key={order.id}
+                      className="kitchen-bell__item"
+                      onClick={() => focusOrder(order)}
+                    >
+                      <span className="kitchen-bell__code">{order.code}</span>
+                      <span className="kitchen-bell__info">
+                        <strong>{order.customerName}</strong>
+                        <small>
+                          {dineIn
+                            ? `Mesa ${order.tableNumber} · ${order.tableZone}`
+                            : "Domicilio"}{" "}
+                          · {itemCount} ítems · {formatClock(order.createdAt)}
+                        </small>
+                      </span>
+                      {noteCount > 0 && (
+                        <span
+                          className="kitchen-bell__notes"
+                          title={`${noteCount} observaciones`}
+                        >
+                          <MessageCircle size={12} />
+                          {noteCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            {pendingOrders.length > 0 && (
+              <small className="kitchen-bell__hint">
+                Toca un pedido para ubicarlo en la cocina
+              </small>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="kitchen-content">
         <div className="kitchen-head">
@@ -251,7 +643,7 @@ export default function KitchenApp() {
         </span>
         <span>DomiTacos · Cocina display v2.0</span>
         <span className="kitchen-footer__hint">
-          <Bell size={13} /> Los pedidos nuevos suenan automáticamente
+          <Bell size={13} /> Los pedidos nuevos suenan y aparecen en la campanita
         </span>
       </footer>
     </div>
@@ -290,7 +682,10 @@ function KitchenCard({
     );
 
   return (
-    <article className={`kds-card kds-card--${order.status === "ready" ? "ready" : "pending"} ${dineIn ? "kds-card--table" : ""}`}>
+    <article
+      id={`kds-${order.id}`}
+      className={`kds-card kds-card--${order.status === "ready" ? "ready" : "pending"} ${dineIn ? "kds-card--table" : ""}`}
+    >
       {dineIn && (
         <div className="kds-table-banner">
           <span className="kds-table-banner__number">{order.tableNumber}</span>

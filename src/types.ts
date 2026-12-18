@@ -160,4 +160,11 @@ export interface AppState {
   reviews: Review[];
 }
 
-export type AdminView = "overview" | "orders" | "tables" | "products" | "team" | "reports";
+export type AdminView =
+  | "overview"
+  | "orders"
+  | "tables"
+  | "products"
+  | "reviews"
+  | "team"
+  | "reports";

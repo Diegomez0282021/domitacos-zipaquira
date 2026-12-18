@@ -35,6 +35,7 @@ import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
   deleteProductRemote,
+  deleteReviewRemote,
   ensureClientSession,
   fetchBusinessSettings,
   fetchOrders,
@@ -137,6 +138,11 @@ interface AppContextValue {
   setServiceMode: (serviceType: ServiceType) => void;
   addToCart: (productId: string, quantity?: number, notes?: string) => void;
   setCartQuantity: (productId: string, quantity: number, notes?: string) => void;
+  setCartLineNotes: (
+    productId: string,
+    previousNotes: string,
+    nextNotes: string,
+  ) => void;
   removeCartLine: (productId: string, notes?: string) => void;
   clearCart: () => void;
   placeOrder: (
@@ -161,6 +167,7 @@ interface AppContextValue {
   addStaffMember: (member: StaffMember) => Promise<void>;
   toggleStaffStatus: (id: string) => Promise<void>;
   addReview: (review: Omit<Review, "id" | "createdAt">) => Promise<void>;
+  deleteReview: (reviewId: string) => Promise<void>;
   resetDemo: () => void;
   refreshData: () => Promise<void>;
 }
@@ -211,10 +218,18 @@ function loadLocalState(): AppState {
             const deliveryFee =
               order.serviceType === "dine_in" ? 0 : DELIVERY_FEE;
             const tip = Math.max(0, order.tip ?? 0);
+            // Los pedidos a domicilio entregados por el domiciliario ya están
+            // cobrados; completamos el dato en estados guardados antes de este flujo.
+            const paidAt =
+              order.paidAt ??
+              (status === "delivered" && order.serviceType === "delivery"
+                ? order.updatedAt ?? order.createdAt
+                : undefined);
             return {
               ...order,
               status,
               deliveryFee,
+              paidAt,
               total: order.subtotal + deliveryFee + tip,
             };
           }),
@@ -845,6 +860,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const setCartLineNotes = useCallback(
+    (productId: string, previousNotes: string, nextNotes: string) => {
+      const normalized = nextNotes.trim();
+      if (normalized === previousNotes) return;
+      setState((prev) => {
+        const source = prev.cart.find(
+          (line) => line.productId === productId && line.notes === previousNotes,
+        );
+        if (!source) return prev;
+        const remaining = prev.cart.filter(
+          (line) => !(line.productId === productId && line.notes === previousNotes),
+        );
+        const mergeTarget = remaining.find(
+          (line) => line.productId === productId && line.notes === normalized,
+        );
+        const cart = mergeTarget
+          ? remaining.map((line) =>
+              line === mergeTarget
+                ? { ...line, quantity: line.quantity + source.quantity }
+                : line,
+            )
+          : [...remaining, { ...source, notes: normalized }];
+        return { ...prev, cart };
+      });
+    },
+    [],
+  );
+
   const removeCartLine = useCallback((productId: string, notes = "") => {
     setState((prev) => ({
       ...prev,
@@ -975,6 +1018,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus, courier?: string) => {
       const updatedAt = Date.now();
+      const existing = state.orders.find((order) => order.id === orderId);
+      // El domiciliario cobra al confirmar la entrega. En mesa el cobro se
+      // registra aparte con payTable, así que no marcamos pagado aquí.
+      const autoPaidAt =
+        status === "delivered" && courier && !existing?.paidAt
+          ? updatedAt
+          : undefined;
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
@@ -984,6 +1034,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 status,
                 updatedAt,
                 courier: courier ?? order.courier,
+                paidAt: order.paidAt ?? autoPaidAt,
               }
             : order,
         ),
@@ -991,13 +1042,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (dataMode !== "supabase") return;
       try {
-        await updateOrderStatusRemote(orderId, status, courier);
+        await updateOrderStatusRemote(orderId, status, courier, autoPaidAt);
       } catch (error) {
         reportDbError(error);
         await refreshOrders();
       }
     },
-    [refreshOrders],
+    [refreshOrders, state.orders],
   );
 
   const confirmOrderWhatsApp = useCallback(
@@ -1404,8 +1455,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
             createdAt: Date.now(),
           },
           ...prev.reviews,
-        ].slice(0, 12),
+        ],
       }));
+    },
+    [refreshReviews],
+  );
+
+  const deleteReview = useCallback(
+    async (reviewId: string) => {
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.filter((review) => review.id !== reviewId),
+      }));
+
+      if (dataMode !== "supabase") return;
+      try {
+        await deleteReviewRemote(reviewId);
+      } catch (error) {
+        reportDbError(error);
+        await refreshReviews();
+      }
     },
     [refreshReviews],
   );
@@ -1468,6 +1537,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setServiceMode,
       addToCart,
       setCartQuantity,
+      setCartLineNotes,
       removeCartLine,
       clearCart,
       placeOrder,
@@ -1484,6 +1554,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addStaffMember,
       toggleStaffStatus,
       addReview,
+      deleteReview,
       resetDemo,
       refreshData,
     }),
@@ -1514,6 +1585,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setServiceMode,
       addToCart,
       setCartQuantity,
+      setCartLineNotes,
       removeCartLine,
       clearCart,
       placeOrder,
@@ -1530,6 +1602,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addStaffMember,
       toggleStaffStatus,
       addReview,
+      deleteReview,
       resetDemo,
       refreshData,
     ],
