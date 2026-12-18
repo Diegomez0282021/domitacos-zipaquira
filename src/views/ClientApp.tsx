@@ -1670,13 +1670,14 @@ function CheckoutFlow({
     successOrder && !successConfirmed && !skippedVerification,
   );
 
-  const guardedTrack = () => {
+  const requireWhatsAppConfirmation = (
+    message = "Confirma tu pedido por WhatsApp para continuar",
+  ) => {
     if (needsWhatsAppConfirmation) {
       notify(message, "info");
       setVerifyNudge((value) => value + 1);
       return false;
     }
-    onTrack();
     return true;
   };
 
@@ -2294,7 +2295,10 @@ export function OrderSuccess({
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
-  const confirmed = Boolean(liveOrder.whatsappConfirmedAt);
+  const confirmed = isWhatsappConfirmationVerified({
+    confirmedAt: liveOrder.whatsappConfirmedAt,
+    confirmedBy: liveOrder.whatsappConfirmedBy,
+  });
   const canContinue = confirmed || skipped;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
@@ -2316,8 +2320,16 @@ export function OrderSuccess({
 
   const markSent = () => {
     if (confirmed) return;
-    void confirmOrderWhatsApp(liveOrder.id);
-    notify("Pedido verificado por WhatsApp");
+    void confirmOrderWhatsApp(liveOrder.id)
+      .then(() => notify("Pedido verificado por WhatsApp"))
+      .catch((error: unknown) =>
+        notify(
+          error instanceof Error
+            ? error.message
+            : "No se pudo verificar el pedido por WhatsApp.",
+          "error",
+        ),
+      );
   };
 
   return (

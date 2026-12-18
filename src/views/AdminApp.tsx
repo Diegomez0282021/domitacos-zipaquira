@@ -67,6 +67,7 @@ import type {
   PaymentMethod,
   Product,
   Review,
+  StaffAccountProfile,
   StaffMember,
   StaffStatus,
 } from "../types";
@@ -100,7 +101,7 @@ import {
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "../lib/productPrice";
-import { appRoleForStaffRole } from "../lib/staffManagement";
+import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
@@ -513,6 +514,37 @@ export default function AdminApp() {
     void deleteReview(deletingReview.id);
     notify("Reseña eliminada", "info");
     setDeletingReview(null);
+  };
+
+  const saveTeamMember = async (member: StaffMember) => {
+    if (editingTeamMember) {
+      await updateStaffMember(member);
+      notify(`Turno de ${member.name} actualizado`);
+    } else {
+      await addStaffMember(member);
+      notify(`${member.name} agregado al equipo`);
+    }
+    setTeamModalOpen(false);
+    setEditingTeamMember(null);
+  };
+
+  const confirmRemoveTeamMember = async () => {
+    if (!removingTeamMember || removingTeamMemberBusy) return;
+    setRemovingTeamMemberBusy(true);
+    try {
+      await removeStaffMember(removingTeamMember.id);
+      notify(`${removingTeamMember.name} fue retirado del equipo`);
+      setRemovingTeamMember(null);
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo retirar a la persona del equipo.",
+        "error",
+      );
+    } finally {
+      setRemovingTeamMemberBusy(false);
+    }
   };
 
   const handlePayTable = async (tableNumber: number, method: PaymentMethod) => {
@@ -1335,7 +1367,8 @@ function BadgeCheckIcon() {
 function TeamView({
   staff,
   onToggleStatus,
-  onAdd,
+  onEdit,
+  onRemove,
 }: {
   staff: StaffMember[];
   onToggleStatus: (id: string) => void;
@@ -1395,7 +1428,7 @@ function TeamView({
             <div className="team-card__meta">
               <span>
                 <Clock3 size={13} />
-                {member.shift}
+                {staffShiftLabel(member.shift)}
               </span>
               <span>
                 <Phone size={13} />

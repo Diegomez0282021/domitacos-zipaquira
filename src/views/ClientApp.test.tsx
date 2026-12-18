@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/UI";
@@ -71,7 +73,9 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     mockOrderState(pendingOrder);
     renderSuccess(pendingOrder);
 
-    const trackButton = screen.getByRole("button", { name: /Seguir mi pedido/i });
+    const trackButton = screen.getByRole("button", {
+      name: /Seguimiento pendiente de validación/i,
+    });
     expect(trackButton.hasAttribute("disabled")).toBe(true);
     fireEvent.click(trackButton);
     expect(onTrack).not.toHaveBeenCalled();
@@ -102,12 +106,15 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     mockOrderState(pendingOrder);
 
     const view = renderSuccess(pendingOrder);
-    const trackButton = screen.getByRole("button", { name: /Seguir mi pedido/i });
-    expect(trackButton.hasAttribute("disabled")).toBe(true);
+    const pendingButton = screen.getByRole("button", {
+      name: /Seguimiento pendiente de validación/i,
+    });
+    expect(pendingButton.hasAttribute("disabled")).toBe(true);
 
     const confirmedOrder = {
       ...pendingOrder,
       whatsappConfirmedAt: Date.now(),
+      whatsappConfirmedBy: "staff-profile-id",
     };
     mockOrderState(confirmedOrder);
     view.rerender(
@@ -123,6 +130,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
       </ToastProvider>,
     );
 
+    const trackButton = screen.getByRole("button", { name: /Seguir mi pedido/i });
     expect(trackButton.hasAttribute("disabled")).toBe(false);
     fireEvent.click(trackButton);
     expect(onTrack).toHaveBeenCalledOnce();
@@ -152,7 +160,11 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
       </ToastProvider>,
     );
     expect(
-      screen.getByRole("button", { name: /Seguir mi pedido/i }).hasAttribute("disabled"),
+      screen
+        .getByRole("button", {
+          name: /Seguimiento pendiente de validación/i,
+        })
+        .hasAttribute("disabled"),
     ).toBe(false);
   });
 });
