@@ -1421,13 +1421,52 @@
 }
 
 .waiter-composer__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-areas:
+    "back back"
+    "copy close";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 8px;
   padding: 19px 19px 13px;
   border-bottom: 1px solid var(--line);
   background: var(--paper);
+}
+
+.waiter-composer__back {
+  grid-area: back;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.waiter-composer__back:hover {
+  border-color: var(--line-strong);
+  background: var(--paper-2);
+  color: var(--red);
+}
+
+.waiter-composer__head-copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+.waiter-composer__head > .icon-button {
+  grid-area: close;
+  flex: 0 0 auto;
 }
 
 .waiter-composer__head h2 {
