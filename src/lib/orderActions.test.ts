@@ -3,6 +3,7 @@ import type { Order, OrderItem, Product } from "../types";
 import {
   buildCartForRepeatOrder,
   deliveryStatusAfterRouteAction,
+  hasUnavailableRepeatOrderItems,
   getAdminOrderNotificationSummary,
 } from "./orderActions";
 
@@ -32,6 +33,44 @@ describe("buildCartForRepeatOrder", () => {
         [{ id: "pastor", available: false }],
       ),
     ).toEqual([]);
+  });
+
+  it("merges identical product and note lines to keep cart entries unique", () => {
+    expect(
+      buildCartForRepeatOrder(
+        [
+          { productId: "pastor", quantity: 1, notes: "sin cebolla" },
+          { productId: "pastor", quantity: 2, notes: "sin cebolla" },
+        ],
+        [{ id: "pastor", available: true }],
+      ),
+    ).toEqual([
+      { productId: "pastor", quantity: 3, notes: "sin cebolla" },
+    ]);
+  });
+
+  it("does not report merged duplicate lines as unavailable", () => {
+    expect(
+      hasUnavailableRepeatOrderItems(
+        [
+          { productId: "pastor", quantity: 1, notes: "" },
+          { productId: "pastor", quantity: 2, notes: "" },
+        ],
+        [{ id: "pastor", available: true }],
+      ),
+    ).toBe(false);
+  });
+
+  it("reports when any original order item is no longer available", () => {
+    expect(
+      hasUnavailableRepeatOrderItems(
+        [
+          { productId: "pastor", quantity: 1, notes: "" },
+          { productId: "agua", quantity: 1, notes: "" },
+        ],
+        [{ id: "pastor", available: true }],
+      ),
+    ).toBe(true);
   });
 });
 
