@@ -82,6 +82,11 @@ import {
   buildGeneralWhatsAppLink,
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
+import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import {
+  buildCartForRepeatOrder,
+  hasUnavailableRepeatOrderItems,
+} from "../lib/orderActions";
 
 const categories: Array<"Todos" | Category> = [
   "Todos",
@@ -244,7 +249,7 @@ function flyProductToCart(product: Product, anchor: HTMLElement) {
 }
 
 export default function ClientApp() {
-  const { state, activeOrder, cartItems, addToCart } = useApp();
+  const { state, activeOrder, cartItems, addToCart, ready } = useApp();
   const { notify } = useToast();
   const [page, setPage] = useState<ClientPage>(() =>
     window.history.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home",
@@ -302,6 +307,20 @@ export default function ClientApp() {
     window.addEventListener("popstate", restorePage);
     return () => window.removeEventListener("popstate", restorePage);
   }, []);
+
+  useEffect(() => {
+    if (!ready || page !== "tracking" || activeOrder) return;
+    setPage("home");
+    const current =
+      window.history.state && typeof window.history.state === "object"
+        ? window.history.state
+        : {};
+    window.history.replaceState(
+      { ...current, [CLIENT_HISTORY_KEY]: "home" },
+      "",
+      window.location.href,
+    );
+  }, [ready, page, activeOrder]);
 
   const filteredProducts = useMemo(() => {
     return state.products.filter((product) => {
@@ -379,6 +398,19 @@ export default function ClientApp() {
   };
 
   const openTracking = () => {
+    if (
+      !activeOrder ||
+      !isWhatsappConfirmationVerified({
+        confirmedAt: activeOrder.whatsappConfirmedAt,
+        confirmedBy: activeOrder.whatsappConfirmedBy,
+      })
+    ) {
+      notify(
+        "El seguimiento estará disponible cuando el equipo valide el mensaje recibido.",
+        "info",
+      );
+      return;
+    }
     if (page !== "tracking") {
       const current =
         window.history.state && typeof window.history.state === "object"
@@ -1624,22 +1656,27 @@ function CheckoutFlow({
   const [summaryOpen, setSummaryOpen] = useState(() =>
     window.matchMedia("(min-width: 761px)").matches,
   );
+  const liveSuccessOrder = successOrder
+    ? state.orders.find((item) => item.id === successOrder.id) ?? successOrder
+    : null;
   const successConfirmed = Boolean(
-    successOrder &&
-      state.orders.find((item) => item.id === successOrder.id)?.whatsappConfirmedAt,
+    liveSuccessOrder &&
+      isWhatsappConfirmationVerified({
+        confirmedAt: liveSuccessOrder.whatsappConfirmedAt,
+        confirmedBy: liveSuccessOrder.whatsappConfirmedBy,
+      }),
   );
   const needsWhatsAppConfirmation = Boolean(
     successOrder && !successConfirmed && !skippedVerification,
   );
 
-  const requireWhatsAppConfirmation = (
-    message = "Confirma tu pedido por WhatsApp para continuar",
-  ) => {
+  const guardedTrack = () => {
     if (needsWhatsAppConfirmation) {
       notify(message, "info");
       setVerifyNudge((value) => value + 1);
       return false;
     }
+    onTrack();
     return true;
   };
 
@@ -2436,7 +2473,11 @@ export function OrderSuccess({
           aria-describedby={!canContinue ? "order-actions-hint" : undefined}
           title={!canContinue ? "Verifica tu pedido por WhatsApp para continuar" : undefined}
         >
-          {dineIn ? "Ver estado en mesa" : "Seguir mi pedido"}
+          {confirmed
+            ? dineIn
+              ? "Ver estado en mesa"
+              : "Seguir mi pedido"
+            : "Seguimiento pendiente de validación"}
           <ArrowRight size={17} />
         </button>
         <button
@@ -2515,7 +2556,7 @@ function TrackingPage({
   onMenu: () => void;
   onOpenCart: () => void;
 }) {
-  const { addToCart, addReview, state } = useApp();
+  const { addReview, replaceCart, state } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
@@ -2859,12 +2900,23 @@ function TrackingPage({
                 type="button"
                 className="btn btn--outline btn--full"
                 onClick={() => {
-                  order.items.forEach((item) => {
-                    if (stateHasProduct(item.productId)) {
-                      addToCart(item.productId, item.quantity, item.notes);
-                    }
-                  });
-                  notify("Tu pedido anterior está de nuevo en el carrito");
+                  const repeatedItems = buildCartForRepeatOrder(
+                    order.items,
+                    state.products,
+                  );
+                  const skippedUnavailableItem = hasUnavailableRepeatOrderItems(
+                    order.items,
+                    state.products,
+                  );
+                  replaceCart(repeatedItems);
+                  notify(
+                    repeatedItems.length
+                      ? skippedUnavailableItem
+                        ? "Repetimos los productos disponibles; algunos ya no están en el menú."
+                        : "Tu pedido anterior está de nuevo en el carrito."
+                      : "Los productos de ese pedido ya no están disponibles.",
+                    repeatedItems.length ? "info" : "error",
+                  );
                   onOpenCart();
                 }}
               >
@@ -2877,10 +2929,6 @@ function TrackingPage({
       </div>
     </main>
   );
-
-  function stateHasProduct(id: string) {
-    return Boolean(order?.items.find((item) => item.productId === id));
-  }
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {

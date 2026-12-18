@@ -48,6 +48,9 @@ import {
   timeAgo,
   type TablePaymentSummary,
 } from "../lib";
+import {
+  isWhatsappConfirmationVerified,
+} from "../lib/whatsappConfirmation";
 
 const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
 
@@ -80,7 +83,9 @@ export default function MeseroApp() {
   const {
     state,
     staffSession,
+    canConfirmOrderWhatsApp,
     updateOrderStatus,
+    confirmOrderWhatsApp,
     releaseTable,
     payTable,
     reopenTable,
@@ -202,6 +207,20 @@ export default function MeseroApp() {
     notify(
       `Mesa ${order.tableNumber} · ${order.code} servida. ¡Buen provecho!`,
     );
+  };
+
+  const confirmWhatsApp = async (orderId: string) => {
+    try {
+      await confirmOrderWhatsApp(orderId);
+      notify("Validación de WhatsApp registrada", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    }
   };
 
   const release = async (tableNumber: number) => {
@@ -664,6 +683,8 @@ export default function MeseroApp() {
           group={selectedGroup}
           onClose={() => setTableOpen(null)}
           onServe={serve}
+          canConfirmWhatsapp={canConfirmOrderWhatsApp}
+          onWhatsAppConfirm={confirmWhatsApp}
           onComposer={(round) => openComposer(selectedGroup.table.number, round)}
           onRelease={() => release(selectedGroup.table.number)}
           onPay={(method) => pay(selectedGroup.table.number, method)}
@@ -744,6 +765,8 @@ function TableDrawer({
   group,
   onClose,
   onServe,
+  canConfirmWhatsapp: canVerifyWhatsApp,
+  onWhatsAppConfirm,
   onComposer,
   onRelease,
   onPay,
@@ -752,17 +775,30 @@ function TableDrawer({
   group: TableGroup;
   onClose: () => void;
   onServe: (order: Order) => void;
+  canConfirmWhatsapp: boolean;
+  onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onComposer: (round: boolean) => void;
   onRelease: () => void;
   onPay: (method: PaymentMethod) => void;
   onReopen: () => void;
 }) {
+  const { state, staffSession } = useApp();
   const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
+  const [confirmingOrderId, setConfirmingOrderId] = useState<string | null>(null);
   const allServed =
     group.orders.length > 0 &&
     group.orders.every((order) => order.status === "delivered");
   const canRelease = allServed && group.bill.dueTotal === 0;
   const ready = group.ready.length;
+
+  const confirmOrder = async (orderId: string) => {
+    setConfirmingOrderId(orderId);
+    try {
+      await onWhatsAppConfirm(orderId);
+    } finally {
+      setConfirmingOrderId(null);
+    }
+  };
 
   return (
     <Modal
@@ -966,6 +1002,52 @@ function TableDrawer({
                       <Clock3 size={12} />
                       {minutesAgo(order.updatedAt)} min en cocina
                     </span>
+                  )}
+                </div>
+                <div
+                  className={`waiter-order__whatsapp ${
+                    isWhatsappConfirmationVerified({
+                      confirmedAt: order.whatsappConfirmedAt,
+                      confirmedBy: order.whatsappConfirmedBy,
+                    })
+                      ? "is-confirmed"
+                      : "is-pending"
+                  }`}
+                >
+                  {isWhatsappConfirmationVerified({
+                    confirmedAt: order.whatsappConfirmedAt,
+                    confirmedBy: order.whatsappConfirmedBy,
+                  }) ? (
+                    <span>
+                      Validó{" "}
+                      {state.staff.find(
+                        (member) =>
+                          member.profileId === order.whatsappConfirmedBy,
+                      )?.name ??
+                        (staffSession &&
+                        staffSession.id === order.whatsappConfirmedBy
+                          ? staffSession.fullName
+                          : "personal autorizado")}{" "}
+                      ·{" "}
+                      {formatClock(order.whatsappConfirmedAt!)}
+                    </span>
+                  ) : (
+                    <>
+                      <span>Validar mensaje recibido</span>
+                      {canVerifyWhatsApp && (
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => void confirmOrder(order.id)}
+                          disabled={confirmingOrderId === order.id}
+                          aria-busy={confirmingOrderId === order.id}
+                        >
+                          {confirmingOrderId === order.id
+                            ? "Registrando…"
+                            : "Confirmar WhatsApp"}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </article>

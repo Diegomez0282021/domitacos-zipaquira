@@ -13,7 +13,10 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261205000100_ordering_and_reviews.sql` | Propina, confirmación por WhatsApp, imágenes en ítems, reseñas, RPCs de pedidos/cobros y Realtime. |
 | `supabase/migrations/20261209000100_staff_status_realtime.sql` | Permisos admin para agregar/actualizar personal y Realtime del roster. |
 | `supabase/migrations/20261211000100_payment_methods.sql` | Habilita Nequi, Daviplata, Bancolombia y Llaves en el enum de pago del checkout. |
+| `supabase/migrations/20261212000100_whatsapp_verification_gate.sql` | Confirmación manual con actor, permisos por rol y bloqueo del seguimiento hasta validar. |
+| `supabase/migrations/20261218000100_staff_shift_management.sql` | Check-in automático para Mesero y retiro seguro de integrantes con revocación del rol de personal. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
+| `supabase/tests/staff_shift_and_removal.test.sql` | Pruebas pgTAP de check-in, baja segura y protección del último administrador. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
 
@@ -79,11 +82,13 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000100_ordering_and_reviews.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000100_staff_status_realtime.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261211000100_payment_methods.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261212000100_whatsapp_verification_gate.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_staff_shift_management.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
-O, si prefieres no usar `psql`, pega el contenido de los cinco archivos en
-**SQL Editor** del dashboard, en ese orden.
+O, si prefieres no usar `psql`, pega las siete migraciones y luego `seed.sql`
+en **SQL Editor** del dashboard (ocho archivos en total).
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
 > `SUPABASE_DB_URL` es para las migraciones y no debe quedar en ningún archivo
@@ -108,8 +113,9 @@ where p.id = u.id
   and u.email = 'admin@domitacos.co';
 ```
 
-3. Opcional: enlaza la cuenta con la ficha de personal para que aparezca en
-   “Equipo” con su nombre y teléfono:
+3. En **Administración → Equipo → Editar turno**, vincula la cuenta de Auth con
+   la ficha de personal. Esto permite el check-in automático del Mesero al
+   iniciar sesión. También puedes hacerlo desde SQL Editor:
 
 ```sql
 update public.staff s
@@ -117,8 +123,17 @@ set profile_id = p.id
 from public.profiles p
 join auth.users u on u.id = p.id
 where u.email = 'admin@domitacos.co'
-  and s.name = 'Valentina Ruiz';
+   and s.name = 'Valentina Ruiz';
 ```
+
+Un mesero inicia su turno automáticamente al iniciar sesión si la ficha tiene
+su `profile_id` vinculado. La app no adivina la cuenta por nombre. Administración
+puede editar el horario/estado, vincular la cuenta y cerrar el turno desde
+**Equipo**.
+
+Al quitar a alguien del equipo, la ficha se elimina y el perfil vinculado se
+degrada a `client`; no se borra la cuenta Auth ni el historial de pedidos. La
+app protege contra quitar al último perfil administrador.
 
 El trigger de `profiles` solo permite cambiar roles a un administrador
 autenticado, pero deja pasar los cambios hechos desde el **SQL Editor** (donde
@@ -133,8 +148,9 @@ no hay `auth.uid()`). Eso permite el arranque inicial sin cuentas previas.
 
 En modo `supabase`:
 
-- El cliente recibe una **sesión anónima** automáticamente y solo ve sus
-  pedidos.
+- El cliente recibe una **sesión anónima** automáticamente. Ve el recibo
+  inmediato; el pedido, sus artículos y su historial solo quedan disponibles
+  para seguimiento después de la validación del equipo.
 - El personal entra por la pantalla **Ingreso del personal** con correo y
   contraseña. La vista disponible depende de su rol.
 - Los cambios del roster (`staff`) se sincronizan por Realtime entre sesiones
@@ -153,9 +169,11 @@ En modo `supabase`:
 | Cambiar estado | `update` sobre `orders` (RLS exige personal). |
 | Cobrar mesa / pedido | RPC `pay_table` / `pay_order` (atómicas). |
 | Liberar / reabrir mesa | RPC `release_table` / `reopen_table`. |
-| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`. |
-| Menú, personal, reseñas | `select`/`insert`/`update`/`delete` con RLS. |
-| Cocina y mesero en vivo | Realtime sobre `orders`, `order_items`, `products` y `reviews`. |
+| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
+| Gestionar turnos del equipo | `update` en `staff` para admin; RPC `start_mesero_shift` activa solo la ficha vinculada al perfil Mesero autenticado. |
+| Retirar un miembro | RPC `remove_staff_member`: elimina la ficha, degrada el perfil vinculado a `client` y conserva la cuenta Auth y pedidos anteriores. |
+| Menú y reseñas | `select`/`insert`/`update`/`delete` con RLS. |
+| Sincronización en vivo | Realtime sobre `orders`, `order_items`, `products`, `reviews` y `staff`. |
 
 El código `DT-####` lo genera una secuencia de Postgres, no el navegador. La
 secuencia arranca en 1049 para continuar el historial del prototipo. Puedes
@@ -170,14 +188,26 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | Rol | Puede |
 | --- | --- |
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
-| `client` (anónimo con sesión) | Crear su pedido, ver **solo** sus pedidos e ítems, confirmar su pedido y dejar reseña. |
+| `client` (anónimo con sesión) | Crear un pedido y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede confirmar pedidos. |
 | `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cambiar estado, cobrar y liberar mesas. |
 | `admin`, `superadmin` | Todo lo anterior + menú, personal, configuración y borrar. |
 
 Reglas importantes:
 
-- El rol vive en `profiles.role` y **solo un admin puede cambiarlo** (trigger
-  `prevent_role_escalation`).
+- Solo `admin`, `mesero` y `delivery` pueden validar manualmente un mensaje de
+  WhatsApp. `kitchen`, `client` y `superadmin` no tienen ese permiso. Abrir el
+  enlace `wa.me` no confirma el envío ni la recepción del mensaje.
+- La confirmación se guarda con el perfil y la hora del primer verificador;
+  las fechas antiguas sin perfil no habilitan el seguimiento. Los campos de
+  confirmación no se pueden actualizar directamente por REST.
+- Un mesero inicia turno al autenticarse. La RPC requiere perfil `mesero` y
+  actualiza exclusivamente la ficha con `profile_id = auth.uid()`; no adivina
+  la cuenta usando un nombre editable.
+- Retirar a alguien no borra su usuario Auth ni el historial, pero el perfil
+  deja de tener permisos de personal. No se permite retirar al último admin.
+- El rol vive en `profiles.role`; cuentas autenticadas solo pueden cambiar roles
+  los administradores. El SQL Editor conserva el acceso de bootstrap, pero el
+  último perfil admin/superadmin no puede degradarse por ninguna de las dos vías.
 - El precio y el nombre se copian a `order_items` al crear el pedido
   (snapshot). Cambiar el menú no altera recibos pasados.
 - Los totales de un pedido se calculan dentro de `place_order`; el navegador
