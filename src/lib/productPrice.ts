@@ -1,4 +1,5 @@
 export const MAX_COP_PRODUCT_PRICE = 10_000_000;
+export const DEFAULT_NEW_PRODUCT_PRICE = 0;
 
 export function sanitizeCopPriceInput(value: string): string {
   return value.replace(/\D/g, "");

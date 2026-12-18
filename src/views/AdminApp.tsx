@@ -92,6 +92,7 @@ import {
 } from "../lib/whatsappConfirmation";
 import {
   canonicalizeCopPriceInput,
+  DEFAULT_NEW_PRODUCT_PRICE,
   isValidCopProductPrice,
   MAX_COP_PRODUCT_PRICE,
   parseCopPriceInput,
@@ -3020,7 +3021,7 @@ function emptyProduct(): Product {
     id: `product-${Date.now()}`,
     name: "",
     description: "",
-    price: 15900,
+    price: DEFAULT_NEW_PRODUCT_PRICE,
     category: "Tacos",
     image: imageOptions[0],
     spicy: 0,
