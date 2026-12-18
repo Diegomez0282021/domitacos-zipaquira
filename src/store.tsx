@@ -25,6 +25,7 @@ import type {
   Product,
   Review,
   Role,
+  StaffAccountProfile,
   ServiceType,
   StaffMember,
   StoreInfo,
@@ -36,6 +37,7 @@ import {
   canConfirmWhatsapp,
   isWhatsappConfirmationVerified,
 } from "./lib/whatsappConfirmation";
+import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
@@ -45,11 +47,13 @@ import {
   fetchOrders,
   fetchProducts,
   fetchReviews,
+  fetchStaffAccountProfilesRemote,
   fetchStaff,
   getCustomerSession,
   getStaffSession,
   insertReviewRemote,
   insertStaffRemote,
+  removeStaffMemberRemote,
   payOrderRemote,
   payTableRemote,
   placeOrderRemote,
@@ -60,6 +64,7 @@ import {
   roleCanAccess,
   setProductAvailabilityRemote,
   setStaffStatusRemote,
+  startMeseroShiftRemote,
   signInCustomerRemote,
   signInStaff,
   signInUnifiedRemote,
@@ -67,6 +72,7 @@ import {
   signUpCustomerRemote,
   updateBusinessSettingsRemote,
   updateOrderStatusRemote,
+  updateStaffMemberRemote,
   updatePasswordRemote,
   upsertProductRemote,
   type CustomerSession,
@@ -114,6 +120,7 @@ interface AppContextValue {
   updateStoreInfo: (info: StoreInfo) => Promise<void>;
   staffSession: StaffSession | null;
   canConfirmOrderWhatsApp: boolean;
+  fetchStaffAccountProfiles: () => Promise<StaffAccountProfile[]>;
   customerSession: CustomerSession | null;
   authBusy: boolean;
   authOpen: boolean;
@@ -166,6 +173,8 @@ interface AppContextValue {
   deleteProduct: (id: string) => Promise<void>;
   toggleProductAvailability: (id: string) => Promise<void>;
   addStaffMember: (member: StaffMember) => Promise<void>;
+  updateStaffMember: (member: StaffMember) => Promise<void>;
+  removeStaffMember: (id: string) => Promise<void>;
   toggleStaffStatus: (id: string) => Promise<void>;
   addReview: (review: Omit<Review, "id" | "createdAt">) => Promise<void>;
   resetDemo: () => void;
@@ -188,6 +197,26 @@ function reportDbError(error: unknown): void {
     window.dispatchEvent(
       new CustomEvent<string>(DB_ERROR_EVENT, { detail: messageFrom(error) }),
     );
+  }
+}
+
+async function startMeseroShiftAfterLogin(
+  session: StaffSession,
+): Promise<void> {
+  if (dataMode !== "supabase" || !shouldAutoStartMeseroShift(session.role)) {
+    return;
+  }
+  try {
+    const started = await startMeseroShiftRemote();
+    if (!started) {
+      reportDbError(
+        new Error(
+          "Vincula la cuenta del mesero con su ficha del equipo para iniciar el turno automáticamente.",
+        ),
+      );
+    }
+  } catch (error) {
+    reportDbError(error);
   }
 }
 
@@ -535,6 +564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCustomerSession(null);
       setStaffSession(session);
       setState((prev) => ({ ...prev, role: session.role }));
+      await startMeseroShiftAfterLogin(session);
       const [staff, orders, products, reviews] = await Promise.all([
         fetchStaff(),
         fetchOrders(),
@@ -636,6 +666,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setStaffSession(result.staff);
           setAuthOpen(false);
           setState((prev) => ({ ...prev, role: result.staff.role }));
+          await startMeseroShiftAfterLogin(result.staff);
           try {
             const [staff, orders, products, reviews] = await Promise.all([
               fetchStaff(),
@@ -821,6 +852,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ...prev, activeOrderId: orderId, role: "client" };
     });
   }, []);
+
+  const fetchStaffAccountProfiles =
+    useCallback(async (): Promise<StaffAccountProfile[]> => {
+      if (dataMode !== "supabase") return [];
+      return fetchStaffAccountProfilesRemote();
+    }, []);
 
   const setServiceMode = useCallback((serviceType: ServiceType) => {
     setState((prev) => ({
@@ -1411,10 +1448,59 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return;
         } catch (error) {
           reportDbError(error);
-          return;
+          throw error instanceof Error ? error : new Error(messageFrom(error));
         }
       }
       setState((prev) => ({ ...prev, staff: [member, ...prev.staff] }));
+    },
+    [refreshStaff],
+  );
+
+  const updateStaffMember = useCallback(
+    async (member: StaffMember) => {
+      const updated: StaffMember = {
+        ...member,
+        name: member.name.trim(),
+        phone: member.phone.trim(),
+        shift: member.shift.trim(),
+      };
+      if (dataMode === "supabase") {
+        try {
+          await updateStaffMemberRemote(updated);
+          await refreshStaff();
+        } catch (error) {
+          reportDbError(error);
+          throw error instanceof Error ? error : new Error(messageFrom(error));
+        }
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        staff: prev.staff.map((current) =>
+          current.id === updated.id ? updated : current,
+        ),
+      }));
+    },
+    [refreshStaff],
+  );
+
+  const removeStaffMember = useCallback(
+    async (id: string) => {
+      if (dataMode === "supabase") {
+        try {
+          const removed = await removeStaffMemberRemote(id);
+          if (!removed) throw new Error("No se encontró la ficha del equipo.");
+          await refreshStaff();
+        } catch (error) {
+          reportDbError(error);
+          throw error instanceof Error ? error : new Error(messageFrom(error));
+        }
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        staff: prev.staff.filter((member) => member.id !== id),
+      }));
     },
     [refreshStaff],
   );
@@ -1535,6 +1621,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateStoreInfo,
       staffSession,
       canConfirmOrderWhatsApp,
+      fetchStaffAccountProfiles,
       customerSession,
       authBusy,
       authOpen,
@@ -1572,6 +1659,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteProduct,
       toggleProductAvailability,
       addStaffMember,
+      updateStaffMember,
+      removeStaffMember,
       toggleStaffStatus,
       addReview,
       resetDemo,
@@ -1584,6 +1673,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateStoreInfo,
       staffSession,
       canConfirmOrderWhatsApp,
+      fetchStaffAccountProfiles,
       customerSession,
       authBusy,
       authOpen,
@@ -1620,6 +1710,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteProduct,
       toggleProductAvailability,
       addStaffMember,
+      updateStaffMember,
+      removeStaffMember,
       toggleStaffStatus,
       addReview,
       resetDemo,

@@ -142,6 +142,12 @@ export interface StaffMember {
   rating?: number;
 }
 
+export interface StaffAccountProfile {
+  id: string;
+  fullName: string;
+  role: Role;
+}
+
 export interface StoreInfo {
   name: string;
   address: string;

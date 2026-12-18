@@ -49,6 +49,52 @@
   }
 }
 
+@media (hover: hover) {
+  .role-option {
+    transition:
+      background-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 160ms ease;
+  }
+
+  .role-option:not(.is-active):hover {
+    background: var(--paper-2);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    transform: translateX(2px);
+  }
+
+  .role-option.is-active:hover {
+    background: var(--charcoal-2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+}
+
+.role-option:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.team-card__admin-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.team-card__admin-actions .btn {
+  min-width: 0;
+  gap: 5px;
+}
+
+.team-card__admin-actions .team-card__remove {
+  color: var(--red);
+}
+
+.staff-modal select:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 /* New waiter orders/products use theme-aware text against their own cards. */
 .waiter-order,
 .waiter-product,

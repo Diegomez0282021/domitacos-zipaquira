@@ -65,6 +65,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  StaffAccountProfile,
   StaffMember,
   StaffStatus,
 } from "../types";
@@ -98,6 +99,7 @@ import {
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "../lib/productPrice";
+import { appRoleForStaffRole } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
@@ -294,6 +296,8 @@ export default function AdminApp() {
     saveProduct,
     trackOrder,
     addStaffMember,
+    updateStaffMember,
+    removeStaffMember,
     toggleStaffStatus,
     payTable,
     payOrder,
@@ -325,6 +329,11 @@ export default function AdminApp() {
   const [storeOpen, setStoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [editingTeamMember, setEditingTeamMember] =
+    useState<StaffMember | null>(null);
+  const [removingTeamMember, setRemovingTeamMember] =
+    useState<StaffMember | null>(null);
+  const [removingTeamMemberBusy, setRemovingTeamMemberBusy] = useState(false);
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
   const orderNotifications = useMemo(
@@ -427,6 +436,37 @@ export default function AdminApp() {
     void deleteProduct(deletingProduct.id);
     notify(`${deletingProduct.name} eliminado del menú`, "info");
     setDeletingProduct(null);
+  };
+
+  const saveTeamMember = async (member: StaffMember) => {
+    if (editingTeamMember) {
+      await updateStaffMember(member);
+      notify(`Turno de ${member.name} actualizado`);
+    } else {
+      await addStaffMember(member);
+      notify(`${member.name} agregado al equipo`);
+    }
+    setTeamModalOpen(false);
+    setEditingTeamMember(null);
+  };
+
+  const confirmRemoveTeamMember = async () => {
+    if (!removingTeamMember || removingTeamMemberBusy) return;
+    setRemovingTeamMemberBusy(true);
+    try {
+      await removeStaffMember(removingTeamMember.id);
+      notify(`${removingTeamMember.name} fue retirado del equipo`);
+      setRemovingTeamMember(null);
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo retirar a la persona del equipo.",
+        "error",
+      );
+    } finally {
+      setRemovingTeamMemberBusy(false);
+    }
   };
 
   const handlePayTable = async (tableNumber: number, method: PaymentMethod) => {
@@ -860,7 +900,15 @@ export default function AdminApp() {
             <TeamView
               staff={state.staff}
               onToggleStatus={toggleStaffStatus}
-              onAdd={() => setTeamModalOpen(true)}
+              onAdd={() => {
+                setEditingTeamMember(null);
+                setTeamModalOpen(true);
+              }}
+              onEdit={(member) => {
+                setEditingTeamMember(member);
+                setTeamModalOpen(true);
+              }}
+              onRemove={setRemovingTeamMember}
             />
           )}
           {view === "reports" && (
@@ -986,13 +1034,54 @@ export default function AdminApp() {
 
       <StaffModal
         open={teamModalOpen}
-        onClose={() => setTeamModalOpen(false)}
-        onSave={(member) => {
-          void addStaffMember(member);
-          notify(`${member.name} agregado al equipo`);
+        member={editingTeamMember}
+        onClose={() => {
           setTeamModalOpen(false);
+          setEditingTeamMember(null);
         }}
+        onSave={saveTeamMember}
       />
+
+      <Modal
+        open={Boolean(removingTeamMember)}
+        onClose={() => {
+          if (!removingTeamMemberBusy) setRemovingTeamMember(null);
+        }}
+        className="confirm-modal"
+        label="Confirmar retiro de personal"
+      >
+        {removingTeamMember && (
+          <>
+            <span className="confirm-modal__icon">
+              <Trash2 size={22} />
+            </span>
+            <h2>¿Quitar a {removingTeamMember.name} del equipo?</h2>
+            <p>
+              Se eliminará su ficha del roster y, si tiene una cuenta vinculada,
+              perderá los permisos de personal. La cuenta de acceso no se borra y
+              el historial de pedidos se conserva.
+            </p>
+            <div className="confirm-modal__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setRemovingTeamMember(null)}
+                disabled={removingTeamMemberBusy}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={() => void confirmRemoveTeamMember()}
+                disabled={removingTeamMemberBusy}
+              >
+                {removingTeamMemberBusy ? "Retirando…" : "Quitar del equipo"}
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
 
       <ProductEditor
         open={editorOpen}
@@ -1044,10 +1133,14 @@ function TeamView({
   staff,
   onToggleStatus,
   onAdd,
+  onEdit,
+  onRemove,
 }: {
   staff: StaffMember[];
   onToggleStatus: (id: string) => void;
   onAdd: () => void;
+  onEdit: (member: StaffMember) => void;
+  onRemove: (member: StaffMember) => void;
 }) {
   const statusLabel: Record<StaffStatus, string> = {
     active: "En turno",
@@ -1126,6 +1219,24 @@ function TeamView({
             <button type="button" className="btn btn--outline btn--sm team-card__action" onClick={() => onToggleStatus(member.id)}>
               {member.status === "active" ? "Poner en descanso" : member.status === "break" ? "Cerrar turno" : "Iniciar turno"}
             </button>
+            <div className="team-card__admin-actions">
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => onEdit(member)}
+              >
+                <Pencil size={13} />
+                Editar turno
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm team-card__remove"
+                onClick={() => onRemove(member)}
+              >
+                <Trash2 size={13} />
+                Quitar
+              </button>
+            </div>
           </article>
         ))}
       </div>
@@ -1514,54 +1625,130 @@ function StoreSettingsModal({
 
 function StaffModal({
   open,
+  member,
   onClose,
   onSave,
 }: {
   open: boolean;
+  member: StaffMember | null;
   onClose: () => void;
-  onSave: (member: StaffMember) => void;
+  onSave: (member: StaffMember) => Promise<void>;
 }) {
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<StaffMember["role"]>("Mesero");
-  const [phone, setPhone] = useState("");
-  const [shift, setShift] = useState("12:00 p.m. – 8:00 p.m.");
+  const { state, fetchStaffAccountProfiles } = useApp();
+  const [name, setName] = useState(member?.name ?? "");
+  const [role, setRole] = useState<StaffMember["role"]>(
+    member?.role ?? "Mesero",
+  );
+  const [phone, setPhone] = useState(member?.phone ?? "");
+  const [shift, setShift] = useState(
+    member?.shift ?? "12:00 p.m. – 8:00 p.m.",
+  );
+  const [status, setStatus] = useState<StaffStatus>(
+    member?.status ?? "active",
+  );
+  const [profileId, setProfileId] = useState(member?.profileId ?? "");
+  const [staffProfiles, setStaffProfiles] = useState<StaffAccountProfile[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) {
-      setName("");
-      setRole("Mesero");
-      setPhone("");
-      setShift("12:00 p.m. – 8:00 p.m.");
-    }
-  }, [open]);
+    if (!open) return;
+    setName(member?.name ?? "");
+    setRole(member?.role ?? "Mesero");
+    setPhone(member?.phone ?? "");
+    setShift(member?.shift ?? "12:00 p.m. – 8:00 p.m.");
+    setStatus(member?.status ?? "active");
+    setProfileId(member?.profileId ?? "");
+    setBusy(false);
+    setError("");
+  }, [open, member]);
 
-  const submit = (event: FormEvent) => {
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setProfilesLoading(true);
+    void fetchStaffAccountProfiles()
+      .then((profiles) => {
+        if (active) setStaffProfiles(profiles);
+      })
+      .catch(() => {
+        if (active) setStaffProfiles([]);
+      })
+      .finally(() => {
+        if (active) setProfilesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, fetchStaffAccountProfiles]);
+
+  const appRole = appRoleForStaffRole(role);
+  const assignedProfileIds = new Set(
+    state.staff
+      .filter((staffMember) => staffMember.id !== member?.id)
+      .map((staffMember) => staffMember.profileId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const linkedProfile =
+    staffProfiles.find((profile) => profile.id === profileId) ?? null;
+  const profileOptions = staffProfiles.filter(
+    (profile) =>
+      profile.role === appRole &&
+      (!assignedProfileIds.has(profile.id) || profile.id === member?.profileId),
+  );
+  if (
+    linkedProfile &&
+    !profileOptions.some((profile) => profile.id === linkedProfile.id)
+  ) {
+    profileOptions.unshift(linkedProfile);
+  }
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (name.trim().length < 3) return;
-    onSave({
-      id: `staff-${Date.now()}`,
-      name: name.trim(),
-      role,
-      phone: phone.trim() || "300 000 0000",
-      shift,
-      status: "active",
-      deliveries: 0,
-      rating: 5,
-    });
+    if (busy || name.trim().length < 3) return;
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({
+        id: member?.id ?? `staff-${Date.now()}`,
+        profileId: profileId || undefined,
+        name: name.trim(),
+        role,
+        phone: phone.trim() || "300 000 0000",
+        shift: shift.trim(),
+        status,
+        deliveries: member?.deliveries ?? 0,
+        rating: member?.rating ?? 5,
+      });
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "No se pudo guardar la ficha del equipo.",
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <Modal open={open} onClose={onClose} className="staff-modal" label="Agregar integrante del equipo">
+    <Modal
+      open={open}
+      onClose={onClose}
+      className="staff-modal"
+      label={member ? "Editar ficha del equipo" : "Agregar integrante del equipo"}
+    >
       <form onSubmit={submit}>
         <div className="staff-modal__head">
           <span className="confirm-modal__icon">
             <Users size={22} />
           </span>
-          <h2>Agregar al equipo</h2>
+          <h2>{member ? "Editar ficha del equipo" : "Agregar al equipo"}</h2>
           <p>
-            Registra a la persona y su turno. Esta ficha organiza el equipo, pero
-            no crea credenciales de acceso: la cuenta se crea en Supabase y allí
-            se le asigna su rol.
+            {member
+              ? "Actualiza el horario, estado y cuenta vinculada. Para cambiar el rol de acceso, usa la administración de usuarios."
+              : "Registra a la persona y su turno. Esta ficha no crea credenciales; vincula la cuenta de Supabase para habilitar el check-in automático del Mesero."}
           </p>
         </div>
         <label className="form-field">
@@ -1571,7 +1758,14 @@ function StaffModal({
         <div className="form-row">
           <label className="form-field">
             <span>Rol</span>
-            <select value={role} onChange={(event) => setRole(event.target.value as StaffMember["role"])}>
+            <select
+              value={role}
+              disabled={Boolean(member)}
+              onChange={(event) => {
+                setRole(event.target.value as StaffMember["role"]);
+                setProfileId("");
+              }}
+            >
               {["Administradora", "Taquero", "Cocina", "Mesero", "Domiciliario"].map((item) => (
                 <option key={item} value={item}>{item}</option>
               ))}
@@ -1583,14 +1777,69 @@ function StaffModal({
           </label>
         </div>
         <label className="form-field">
-          <span>Turno</span>
-          <input value={shift} onChange={(event) => setShift(event.target.value)} placeholder="12:00 p.m. – 8:00 p.m." />
+          <span>Cuenta de acceso Supabase</span>
+          <select
+            value={profileId}
+            onChange={(event) => setProfileId(event.target.value)}
+            disabled={profilesLoading}
+          >
+            <option value="">
+              {profilesLoading ? "Cargando cuentas…" : "Sin vincular"}
+            </option>
+            {profileOptions.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.fullName} · {profile.role}
+              </option>
+            ))}
+          </select>
+          <small>
+            {role === "Mesero"
+              ? "Vincular la cuenta permite activar el turno al iniciar sesión."
+              : "Vincula la cuenta de Supabase que corresponde a esta ficha."}
+          </small>
         </label>
+        <label className="form-field">
+          <span>Horario asignado</span>
+          <input
+            value={shift}
+            onChange={(event) => setShift(event.target.value)}
+            placeholder="12:00 p.m. – 8:00 p.m."
+          />
+        </label>
+        {member && (
+          <label className="form-field">
+            <span>Estado del turno</span>
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value as StaffStatus)}
+            >
+              <option value="active">En turno</option>
+              <option value="break">En descanso</option>
+              <option value="off">Fuera de turno</option>
+            </select>
+          </label>
+        )}
+        {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="staff-modal__actions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn btn--primary" disabled={name.trim().length < 3}>
-            <Plus size={15} />
-            Agregar al equipo
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={name.trim().length < 3 || busy}
+          >
+            {member ? <Pencil size={15} /> : <Plus size={15} />}
+            {busy
+              ? "Guardando…"
+              : member
+                ? "Guardar cambios"
+                : "Agregar al equipo"}
           </button>
         </div>
       </form>
