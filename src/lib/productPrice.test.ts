@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   canonicalizeCopPriceInput,
+  DEFAULT_NEW_PRODUCT_PRICE,
   isValidCopProductPrice,
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "./productPrice";
 
 describe("COP price input", () => {
+  it("starts a newly-created product at zero", () => {
+    expect(DEFAULT_NEW_PRODUCT_PRICE).toBe(0);
+  });
+
   it("keeps the editor value numeric while accepting pasted separators", () => {
     expect(sanitizeCopPriceInput("$20.000 COP")).toBe("20000");
     expect(parseCopPriceInput("$20.000 COP")).toBe(20_000);
