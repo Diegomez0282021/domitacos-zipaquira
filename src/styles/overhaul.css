@@ -3191,7 +3191,7 @@ h3 {
     display: none;
   }
 
-  /* Seis acciones del admin caben en una fila compacta. */
+  /* Siete acciones del admin caben en una fila compacta. */
   .admin-mobile-nav button {
     flex-direction: column;
     gap: 2px;
@@ -6085,7 +6085,7 @@ body {
   }
 }
 
-/* ---------- Horarios m�ltiples del local ---------- */
+/* ---------- Horarios m�ltiples del local ---------- */
 .store-schedule {
   margin-top: 6px;
   padding: 12px;
@@ -6153,5 +6153,773 @@ body {
 
   .store-schedule__row .form-field:nth-child(2) {
     grid-column: 1 / -1;
+  }
+}
+
+/* ---------- 21. Observaciones por producto ---------- */
+.line-note-add,
+.line-note-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--orange-dark);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.line-note-add {
+  margin-top: 5px;
+}
+
+.line-note-add:hover,
+.line-note-edit:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.line-note-edit {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--red);
+  font-size: 8.5px;
+}
+
+.cart-line__notes > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.line-note-editor textarea {
+  width: 100%;
+  min-height: 48px;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.line-note-editor textarea:focus {
+  border-color: rgba(232, 75, 47, 0.45);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(232, 75, 47, 0.08);
+}
+
+.line-note-editor__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.line-note-editor__save,
+.line-note-editor__cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 27px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.line-note-editor__save {
+  border: 1px solid var(--red);
+  background: var(--red);
+  color: #fff;
+}
+
+.line-note-editor__cancel {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.line-note-editor--compact {
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.line-note-editor--compact textarea {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 10px;
+}
+
+.line-note-editor--compact .line-note-editor__save,
+.line-note-editor--compact .line-note-editor__cancel {
+  min-height: 24px;
+  padding: 3px 7px;
+  font-size: 8px;
+}
+
+.line-note-add--compact,
+.cart-line__notes--compact {
+  font-size: 8.5px;
+}
+
+/* ---------- 22. Reseñas en administración ---------- */
+.reviews-admin__summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reviews-admin-card__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.reviews-admin-card__stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--orange);
+}
+
+.reviews-admin-card__comment {
+  flex: 1;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.reviews-admin-card__meta {
+  margin-top: auto;
+}
+
+.reviews-admin-card__delete {
+  border-color: rgba(199, 71, 50, 0.3);
+  color: var(--red);
+}
+
+.reviews-admin-card__delete:hover {
+  background: var(--red-soft);
+}
+
+.reviews-admin__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 46px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 15px;
+  background: var(--white);
+  color: var(--muted);
+  text-align: center;
+}
+
+.reviews-admin__empty svg {
+  color: var(--orange);
+}
+
+.reviews-admin__empty strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.reviews-admin__empty p {
+  margin: 0;
+  font-size: 11px;
+}
+
+/* ---------- 23. Campanita de cocina ---------- */
+.kitchen-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-3);
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.kitchen-bell:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.kitchen-bell.has-pending {
+  color: var(--red);
+}
+
+.kitchen-bell__badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.kitchen-bell.is-ringing svg {
+  transform-origin: 50% 10%;
+  animation: kitchen-bell-ring 0.85s ease-in-out 2;
+}
+
+@keyframes kitchen-bell-ring {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-5deg);
+  }
+}
+
+.kitchen-bell-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+}
+
+.kitchen-bell__popover {
+  position: absolute;
+  top: 74px;
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(70dvh, 540px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  animation: modal-in 0.2s ease both;
+}
+
+.kitchen-bell__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 15px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+}
+
+.kitchen-bell__head > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kitchen-bell__head strong {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.kitchen-bell__head small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.kitchen-bell__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink-3);
+}
+
+.kitchen-bell__close:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.kitchen-bell__sound {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.kitchen-bell__sound > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.kitchen-bell__sound > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kitchen-bell__toggle,
+.kitchen-bell__test {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink-3);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kitchen-bell__toggle.is-on {
+  border-color: rgba(199, 71, 50, 0.35);
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.kitchen-bell__toggle:hover,
+.kitchen-bell__test:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.kitchen-bell__list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 6px;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.kitchen-bell__list::-webkit-scrollbar {
+  display: none;
+}
+
+.kitchen-bell__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kitchen-bell__item:hover {
+  background: var(--paper-2);
+}
+
+.kitchen-bell__code {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--red);
+  color: var(--cream);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.kitchen-bell__info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.kitchen-bell__info strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kitchen-bell__info small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kitchen-bell__notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.kitchen-bell__empty {
+  margin: 18px 10px;
+  color: var(--muted);
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.kitchen-bell__hint {
+  display: block;
+  padding: 8px 15px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 8.5px;
+  text-align: center;
+}
+
+.kds-card {
+  scroll-margin-top: 86px;
+}
+
+@media (max-width: 760px) {
+  .kitchen-bell__popover {
+    top: 68px;
+    right: 10px;
+    width: calc(100vw - 20px);
+    max-height: min(72dvh, 520px);
+  }
+}
+
+@media (max-width: 480px) {
+  /* La campanita conserva el control de sonido en su panel. */
+  .kitchen-sound {
+    display: none;
+  }
+}
+
+/* El detalle de producto no debe desbordar el ancho del modal en móvil. */
+@media (max-width: 760px) {
+  .product-modal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-modal__media,
+  .product-modal__body,
+  .product-modal__content {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .product-modal__actions {
+    flex-wrap: wrap;
+  }
+
+  .product-modal__actions .btn {
+    flex: 1 0 100%;
+  }
+}
+
+/* ---------- 24. Verificación cuasi obligatoria por WhatsApp ---------- */
+.order-success__verify {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(520px, 100%);
+  margin: 0 auto;
+}
+
+.order-success__verify .order-success__whatsapp {
+  width: 100%;
+  margin: 0;
+}
+
+.order-success__verify.is-attention .order-success__whatsapp {
+  border-color: var(--orange);
+  animation: whatsapp-nudge 0.55s ease 2;
+}
+
+@keyframes whatsapp-nudge {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--orange) 26%, transparent);
+  }
+}
+
+.order-success__verify-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed color-mix(in srgb, var(--green) 36%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--green-soft) 55%, var(--white));
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.order-success__verify-step > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.order-success__verify-step svg {
+  flex: 0 0 auto;
+  color: var(--green);
+}
+
+.order-success__verify-step.is-ready {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  color: var(--ink);
+}
+
+.order-success__verify-step .btn {
+  flex: 0 0 auto;
+}
+
+.order-success__skip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, 100%);
+  margin: 0 auto;
+}
+
+.order-success__skip-box {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--orange) 42%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--orange-soft);
+  text-align: left;
+}
+
+.order-success__skip-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.order-success__skip-copy > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--orange-dark);
+}
+
+.order-success__skip-copy > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.order-success__skip-copy strong {
+  font-weight: 700;
+}
+
+.order-success__skip-copy small {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.order-success__skip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.whatsapp-verify-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--orange) 38%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--orange-soft);
+  color: var(--ink);
+}
+
+.whatsapp-verify-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--orange-dark);
+}
+
+.whatsapp-verify-card__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.whatsapp-verify-card__copy strong {
+  font-size: 14px;
+}
+
+.whatsapp-verify-card__copy p {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.whatsapp-verify-card__copy b {
+  color: var(--ink);
+}
+
+.whatsapp-verify-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.order-success__security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(520px, 100%);
+  margin: 2px auto 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.order-success__security-note > svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--green);
+}
+
+.order-success__security-note strong {
+  color: var(--ink);
+}
+
+.order-success__actions-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px auto 0;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.order-success__actions-hint > svg {
+  flex: 0 0 auto;
+  color: var(--orange-dark);
+}
+
+.order-success__actions-hint + .order-success__actions {
+  margin-top: 10px;
+}
+
+@media (max-width: 480px) {
+  .order-success__verify-step {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .order-success__verify-step .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .order-success__skip-actions {
+    flex-direction: column;
+  }
+
+  .order-success__skip-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .whatsapp-verify-card {
+    padding: 12px;
   }
 }

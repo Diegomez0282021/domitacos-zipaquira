@@ -204,7 +204,7 @@ export async function fetchReviews(): Promise<Review[]> {
     .from("reviews")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(12);
+    .limit(200);
   if (error) fail(error);
   return ((data ?? []) as ReviewRow[]).map(reviewFromRow);
 }
@@ -538,10 +538,12 @@ export async function updateOrderStatusRemote(
   orderId: string,
   status: OrderStatus,
   courier?: string,
+  paidAt?: number,
 ): Promise<void> {
   const supabase = requireSupabase();
   const patch: Record<string, unknown> = { status };
   if (courier !== undefined) patch.courier = courier;
+  if (paidAt !== undefined) patch.paid_at = new Date(paidAt).toISOString();
   const { error } = await supabase
     .from("orders")
     .update(patch)
@@ -768,5 +770,11 @@ export async function insertReviewRemote(review: {
     comment: review.comment,
     order_id: review.orderId ?? null,
   });
+  if (error) fail(error);
+}
+
+export async function deleteReviewRemote(reviewId: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
   if (error) fail(error);
 }
