@@ -828,7 +828,14 @@ export default function AdminApp() {
               </button>
             )}
             {view === "team" && (
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => setTeamModalOpen(true)}>
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => {
+                  setEditingTeamMember(null);
+                  setTeamModalOpen(true);
+                }}
+              >
                 <Plus size={16} />
                 Agregar al equipo
               </button>
@@ -900,10 +907,6 @@ export default function AdminApp() {
             <TeamView
               staff={state.staff}
               onToggleStatus={toggleStaffStatus}
-              onAdd={() => {
-                setEditingTeamMember(null);
-                setTeamModalOpen(true);
-              }}
               onEdit={(member) => {
                 setEditingTeamMember(member);
                 setTeamModalOpen(true);
@@ -1129,16 +1132,9 @@ export default function AdminApp() {
   );
 }
 
-function TeamView({
-  staff,
-  onToggleStatus,
-  onAdd,
-  onEdit,
-  onRemove,
-}: {
+function TeamView({ staff, onToggleStatus, onEdit, onRemove }: {
   staff: StaffMember[];
   onToggleStatus: (id: string) => void;
-  onAdd: () => void;
   onEdit: (member: StaffMember) => void;
   onRemove: (member: StaffMember) => void;
 }) {
@@ -1176,10 +1172,6 @@ function TeamView({
             <strong>{rating.toFixed(1)}</strong>
           </span>
         </div>
-        <button type="button" className="team-summary__add" onClick={onAdd}>
-          <Plus size={18} />
-          Agregar
-        </button>
       </div>
 
       <div className="team-grid">

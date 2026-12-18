@@ -890,7 +890,6 @@
 
 .products-summary > div,
 .team-summary > div,
-.team-summary__add,
 .report-kpi {
   border-color: var(--line-strong);
   border-radius: 5px;
