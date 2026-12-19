@@ -363,7 +363,6 @@ export default function AdminApp() {
     toggleProductAvailability,
     deleteProduct,
     saveProduct,
-    trackOrder,
     addStaffMember,
     updateStaffMember,
     removeStaffMember,
@@ -389,9 +388,14 @@ export default function AdminApp() {
     window.scrollTo({ top: 0, behavior: "instant" });
   };
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
   const selectedOrder = useMemo(
     () => state.orders.find((order) => order.id === selectedOrderId) ?? null,
     [state.orders, selectedOrderId],
+  );
+  const trackingOrder = useMemo(
+    () => state.orders.find((order) => order.id === trackingOrderId) ?? null,
+    [state.orders, trackingOrderId],
   );
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -1038,10 +1042,13 @@ export default function AdminApp() {
         onPay={handlePayOrder}
         onWhatsAppConfirm={confirmWhatsApp}
         onTrack={(order) => {
-          trackOrder(order.id);
+          setTrackingOrderId(order.id);
           setSelectedOrderId(null);
-          notify(`Siguiendo el pedido ${order.code}`, "info");
         }}
+      />
+      <AdminTrackingModal
+        order={trackingOrder}
+        onClose={() => setTrackingOrderId(null)}
       />
 
       <Modal
@@ -3204,6 +3211,89 @@ function AdminMobileNav({
   );
 }
 
+function AdminTrackingModal({
+  order,
+  onClose,
+}: {
+  order: Order | null;
+  onClose: () => void;
+}) {
+  if (!order) return null;
+
+  const currentStep = adminStatusStep(order);
+  const steps = [
+    { label: "En preparación", icon: <ChefHat size={17} /> },
+    { label: "Preparado", icon: <Check size={17} /> },
+    { label: "En camino", icon: <Bike size={17} /> },
+    {
+      label: order.serviceType === "dine_in" ? "Servido" : "Entregado",
+      icon: <Check size={17} />,
+    },
+  ];
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      position="right"
+      className="admin-tracking-modal"
+      label={`Seguimiento del pedido ${order.code}`}
+    >
+      <div className="order-drawer__head">
+        <div>
+          <span className="eyebrow eyebrow--small">Seguimiento</span>
+          <h2>{order.code}</h2>
+          <span>{order.customerName}</span>
+        </div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          aria-label="Cerrar seguimiento"
+        >
+          <X size={19} />
+        </button>
+      </div>
+
+      <div className="admin-tracking-modal__summary">
+        <StatusBadge
+          status={order.status}
+          serviceType={order.serviceType}
+          label={adminStatusLabel(order)}
+        />
+        <strong>{money(order.total)}</strong>
+      </div>
+
+      <ol className="admin-tracking-modal__steps">
+        {steps.map((step, index) => (
+          <li
+            key={step.label}
+            className={index <= currentStep ? "is-done" : ""}
+          >
+            <span>{step.icon}</span>
+            <strong>{step.label}</strong>
+          </li>
+        ))}
+      </ol>
+
+      <div className="admin-tracking-modal__details">
+        <span>Cliente</span>
+        <strong>{order.customerName}</strong>
+        <span>{order.serviceType === "dine_in" ? "Mesa" : "Dirección"}</span>
+        <strong>
+          {order.serviceType === "dine_in"
+            ? `${order.tableNumber} · ${order.tableZone}`
+            : order.address}
+        </strong>
+      </div>
+
+      <button type="button" className="btn btn--outline btn--full" onClick={onClose}>
+        Volver al pedido
+      </button>
+    </Modal>
+  );
+}
+
 function OrderDetailDrawer({
   order,
   onClose,
@@ -3504,7 +3594,7 @@ function OrderDetailDrawer({
         {whatsappConfirmed && (
           <button type="button" className="btn btn--primary" onClick={() => onTrack(order)}>
             <ExternalLink size={15} />
-            Seguimiento
+            Ver seguimiento
           </button>
         )}
       </div>
