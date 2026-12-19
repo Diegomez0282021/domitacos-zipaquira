@@ -1043,7 +1043,7 @@ export default function AdminApp() {
         onWhatsAppConfirm={confirmWhatsApp}
         onTrack={(order) => {
           setTrackingOrderId(order.id);
-          setSelectedOrderId(null);
+          setSelectedOrderId(order.id);
         }}
       />
       <AdminTrackingModal
