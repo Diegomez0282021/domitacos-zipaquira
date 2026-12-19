@@ -2291,7 +2291,7 @@ export function OrderSuccess({
   onHome: () => void;
   onSkip: () => void;
 }) {
-  const { state, confirmOrderWhatsApp } = useApp();
+  const { state } = useApp();
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
@@ -2301,6 +2301,7 @@ export function OrderSuccess({
   });
   const canContinue = confirmed || skipped;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
+  const [messageSent, setMessageSent] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
   const [attention, setAttention] = useState(false);
   const verifyRef = useRef<HTMLDivElement>(null);
@@ -2319,17 +2320,9 @@ export function OrderSuccess({
   }, [nudge]);
 
   const markSent = () => {
-    if (confirmed) return;
-    void confirmOrderWhatsApp(liveOrder.id)
-      .then(() => notify("Pedido verificado por WhatsApp"))
-      .catch((error: unknown) =>
-        notify(
-          error instanceof Error
-            ? error.message
-            : "No se pudo verificar el pedido por WhatsApp.",
-          "error",
-        ),
-      );
+    if (confirmed || messageSent) return;
+    setMessageSent(true);
+    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
   };
 
   return (
@@ -2443,9 +2436,12 @@ export function OrderSuccess({
                   type="button"
                   className="btn btn--primary btn--sm"
                   onClick={markSent}
+                  disabled={messageSent}
                 >
                   <Check size={15} />
-                  Ya envié mi mensaje
+                  {messageSent
+                    ? "Mensaje enviado · esperando validación"
+                    : "Ya envié mi mensaje"}
                 </button>
               </>
             ) : (
@@ -2944,9 +2940,9 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
-  const { confirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
+  const [messageSent, setMessageSent] = useState(false);
 
   return (
     <div className="whatsapp-verify-card" role="region" aria-label="Verificación por WhatsApp">
@@ -2975,12 +2971,18 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
               type="button"
               className="btn btn--outline btn--sm"
               onClick={() => {
-                void confirmOrderWhatsApp(order.id);
-                notify("Pedido verificado por WhatsApp");
+                setMessageSent(true);
+                notify(
+                  "Mensaje enviado. El equipo validará tu pedido por WhatsApp.",
+                  "info",
+                );
               }}
+              disabled={messageSent}
             >
               <Check size={15} />
-              Ya envié el mensaje
+              {messageSent
+                ? "Mensaje enviado · esperando validación"
+                : "Ya envié el mensaje"}
             </button>
           )}
         </div>
