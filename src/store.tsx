@@ -148,6 +148,7 @@ interface AppContextValue {
   setRole: (role: Role) => void;
   setTheme: (theme: Theme) => void;
   trackOrder: (orderId: string) => void;
+  clearTrackingRequest: () => void;
   setServiceMode: (serviceType: ServiceType) => void;
   addToCart: (productId: string, quantity?: number, notes?: string) => void;
   setCartQuantity: (productId: string, quantity: number, notes?: string) => void;
@@ -286,6 +287,7 @@ interface UiSnapshot {
   cart: AppState["cart"];
   customer: CustomerDetails;
   activeOrderId: string | null;
+  trackingRequested: boolean;
   role: Role;
   theme: Theme;
 }
@@ -303,6 +305,7 @@ function blankState(): AppState {
       addressNotes: "",
     },
     activeOrderId: null,
+    trackingRequested: false,
     role: "client",
     theme: "light",
     staff: [],
@@ -325,6 +328,7 @@ function loadUiState(): AppState {
           : base.customer,
       activeOrderId:
         typeof parsed.activeOrderId === "string" ? parsed.activeOrderId : null,
+      trackingRequested: parsed.trackingRequested === true,
       role: isRole(parsed.role) ? parsed.role : "client",
       theme: parsed.theme === "dark" ? "dark" : "light",
     };
@@ -372,6 +376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           cart: state.cart,
           customer: state.customer,
           activeOrderId: state.activeOrderId,
+          trackingRequested: state.trackingRequested,
           role: state.role,
           theme: state.theme,
         };
@@ -864,8 +869,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })) {
         return prev;
       }
-      return { ...prev, activeOrderId: orderId, role: "client" };
+      return {
+        ...prev,
+        activeOrderId: orderId,
+        trackingRequested: true,
+        role: "client",
+      };
     });
+  }, []);
+
+  const clearTrackingRequest = useCallback(() => {
+    setState((prev) =>
+      prev.trackingRequested ? { ...prev, trackingRequested: false } : prev,
+    );
   }, []);
 
   const fetchStaffAccountProfiles =
@@ -1710,6 +1726,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRole,
       setTheme,
       trackOrder,
+      clearTrackingRequest,
       setServiceMode,
       addToCart,
       setCartQuantity,
@@ -1763,6 +1780,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setRole,
       setTheme,
       trackOrder,
+      clearTrackingRequest,
       setServiceMode,
       addToCart,
       setCartQuantity,

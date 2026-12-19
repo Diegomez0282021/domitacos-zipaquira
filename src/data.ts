@@ -523,6 +523,7 @@ export function createInitialState(): AppState {
       addressNotes: "Barrio El Prado · Torre B · Dejar en portería",
     },
     activeOrderId: "ord-1043",
+    trackingRequested: false,
     role: "client",
     theme: "light",
     staff: seedStaff,

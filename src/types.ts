@@ -162,6 +162,7 @@ export interface AppState {
   cart: CartLine[];
   customer: CustomerDetails;
   activeOrderId: string | null;
+  trackingRequested: boolean;
   role: Role;
   theme: Theme;
   staff: StaffMember[];

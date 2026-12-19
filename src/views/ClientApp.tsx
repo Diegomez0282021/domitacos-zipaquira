@@ -249,7 +249,14 @@ function flyProductToCart(product: Product, anchor: HTMLElement) {
 }
 
 export default function ClientApp() {
-  const { state, activeOrder, cartItems, addToCart, ready } = useApp();
+  const {
+    state,
+    activeOrder,
+    cartItems,
+    addToCart,
+    ready,
+    clearTrackingRequest,
+  } = useApp();
   const { notify } = useToast();
   const [page, setPage] = useState<ClientPage>(() =>
     window.history.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home",
@@ -431,6 +438,12 @@ export default function ClientApp() {
     setPage("tracking");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  useEffect(() => {
+    if (!state.trackingRequested) return;
+    clearTrackingRequest();
+    openTracking();
+  }, [state.trackingRequested, clearTrackingRequest, activeOrder?.id]);
 
   const quickAdd = (product: Product, anchor?: HTMLElement) => {
     addToCart(product.id, 1);
@@ -2406,14 +2419,14 @@ export function OrderSuccess({
           <span className="order-success__whatsapp-copy">
             <strong>
               {confirmed
-                ? "Confirmación enviada por WhatsApp"
+                ? "Pedido verificado por WhatsApp"
                 : openedWhatsApp
                   ? "Paso 2 · envía el mensaje en WhatsApp"
                   : "Verifica tu pedido por WhatsApp"}
             </strong>
             <small>
               {confirmed
-                ? "Nuestro equipo validará el pedido con tu número y tu código."
+                ? "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones."
                 : openedWhatsApp
                   ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
                   : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}

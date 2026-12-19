@@ -169,6 +169,12 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
 
     const trackButton = screen.getByRole("button", { name: /Seguir mi pedido/i });
     expect(trackButton.hasAttribute("disabled")).toBe(false);
+    expect(screen.getByText("Pedido verificado por WhatsApp")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones.",
+      ),
+    ).toBeTruthy();
     fireEvent.click(trackButton);
     expect(onTrack).toHaveBeenCalledOnce();
   });

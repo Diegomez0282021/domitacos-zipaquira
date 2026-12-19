@@ -953,7 +953,7 @@ blockquote {
   position: fixed;
   left: 20px;
   bottom: 22px;
-  z-index: 180;
+  z-index: 400;
   display: flex;
   width: min(360px, calc(100vw - 32px));
   flex-direction: column;
