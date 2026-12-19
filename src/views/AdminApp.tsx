@@ -509,6 +509,20 @@ export default function AdminApp() {
     setDeletingProduct(null);
   };
 
+  const confirmWhatsApp = async (orderId: string) => {
+    try {
+      await confirmOrderWhatsApp(orderId);
+      notify("Validación de WhatsApp registrada", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No se pudo registrar la validación. Inténtalo de nuevo.",
+        "error",
+      );
+    }
+  };
+
   const handleDeleteReview = () => {
     if (!deletingReview) return;
     void deleteReview(deletingReview.id);
@@ -1022,7 +1036,7 @@ export default function AdminApp() {
         onClose={() => setSelectedOrderId(null)}
         productImage={(id) => productById(id)?.image ?? ""}
         onPay={handlePayOrder}
-        onWhatsAppConfirm={confirmOrderWhatsApp}
+        onWhatsAppConfirm={confirmWhatsApp}
         onTrack={(order) => {
           trackOrder(order.id);
           setSelectedOrderId(null);
