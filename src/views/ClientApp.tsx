@@ -2406,14 +2406,14 @@ export function OrderSuccess({
           <span className="order-success__whatsapp-copy">
             <strong>
               {confirmed
-                ? "Confirmación enviada por WhatsApp"
+                ? "Pedido verificado por WhatsApp"
                 : openedWhatsApp
                   ? "Paso 2 · envía el mensaje en WhatsApp"
                   : "Verifica tu pedido por WhatsApp"}
             </strong>
             <small>
               {confirmed
-                ? "Nuestro equipo validará el pedido con tu número y tu código."
+                ? "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones."
                 : openedWhatsApp
                   ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
                   : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}
