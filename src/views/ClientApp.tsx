@@ -249,7 +249,14 @@ function flyProductToCart(product: Product, anchor: HTMLElement) {
 }
 
 export default function ClientApp() {
-  const { state, activeOrder, cartItems, addToCart, ready } = useApp();
+  const {
+    state,
+    activeOrder,
+    cartItems,
+    addToCart,
+    ready,
+    clearTrackingRequest,
+  } = useApp();
   const { notify } = useToast();
   const [page, setPage] = useState<ClientPage>(() =>
     window.history.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home",
@@ -431,6 +438,12 @@ export default function ClientApp() {
     setPage("tracking");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  useEffect(() => {
+    if (!state.trackingRequested) return;
+    clearTrackingRequest();
+    openTracking();
+  }, [state.trackingRequested, clearTrackingRequest, activeOrder?.id]);
 
   const quickAdd = (product: Product, anchor?: HTMLElement) => {
     addToCart(product.id, 1);
