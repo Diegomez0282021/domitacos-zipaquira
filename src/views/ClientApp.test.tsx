@@ -86,7 +86,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(onHome).not.toHaveBeenCalled();
   });
 
-  it("asks for explicit confirmation after opening WhatsApp before enabling actions", () => {
+  it("records that the customer sent the WhatsApp message without confirming it", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     mockOrderState(pendingOrder);
     renderSuccess(pendingOrder);
@@ -98,7 +98,44 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
 
     const confirmButton = screen.getByRole("button", { name: /Ya envié mi mensaje/i });
     fireEvent.click(confirmButton);
-    expect(mockedUseApp().confirmOrderWhatsApp).toHaveBeenCalledWith(pendingOrder.id);
+    expect(mockedUseApp().confirmOrderWhatsApp).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", {
+        name: /Mensaje enviado · esperando validación/i,
+      }),
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("acknowledges the WhatsApp message without pretending the customer confirmed it", () => {
+    const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
+    const confirmOrderWhatsApp = vi.fn().mockRejectedValue(
+      new Error("Tu perfil no puede validar pedidos por WhatsApp."),
+    );
+    mockedUseApp.mockReturnValue({
+      state: { orders: [pendingOrder] },
+      confirmOrderWhatsApp,
+    } as unknown as ReturnType<typeof useApp>);
+    renderSuccess(pendingOrder);
+
+    fireEvent.click(
+      screen.getByRole("link", { name: /Verifica tu pedido por WhatsApp/i }),
+    );
+    const sendButton = screen.getByRole("button", {
+      name: /Ya envié mi mensaje/i,
+    });
+    fireEvent.click(sendButton);
+
+    expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", {
+        name: /Mensaje enviado · esperando validación/i,
+      }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      screen.getByRole("button", {
+        name: /Seguimiento pendiente de validación/i,
+      }),
+    ).toHaveProperty("disabled", true);
   });
 
   it("enables actions after the order gains WhatsApp confirmation", () => {
