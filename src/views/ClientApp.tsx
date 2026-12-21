@@ -2304,7 +2304,7 @@ export function OrderSuccess({
   onHome: () => void;
   onSkip: () => void;
 }) {
-  const { state, confirmOrderWhatsApp } = useApp();
+  const { state } = useApp();
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
@@ -2315,7 +2315,6 @@ export function OrderSuccess({
   const canContinue = confirmed || skipped;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
   const [attention, setAttention] = useState(false);
   const verifyRef = useRef<HTMLDivElement>(null);
@@ -2333,24 +2332,10 @@ export function OrderSuccess({
     };
   }, [nudge]);
 
-  const markSent = async () => {
-    if (confirmed || messageSent || confirming) return;
-    setConfirming(true);
-    try {
-      await confirmOrderWhatsApp(liveOrder.id);
-      setMessageSent(true);
-      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
-      onHome();
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
-        "error",
-      );
-    } finally {
-      setConfirming(false);
-    }
+  const markSent = () => {
+    if (confirmed || messageSent) return;
+    setMessageSent(true);
+    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
   };
 
   return (
@@ -2387,7 +2372,7 @@ export function OrderSuccess({
           ? dineIn
             ? `Estamos preparando todo para servirte en la mesa ${liveOrder.tableNumber} (${liveOrder.tableZone}).`
             : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."
-          : "Para validarlo y evitar fraudes, confirma tu pedido por WhatsApp. Es casi obligatorio."}
+          : "Para validarlo y evitar fraudes, envía el resumen por WhatsApp. Nuestro equipo lo revisará antes de prepararlo."}
       </p>
       <div className="order-success__card">
         <div>
@@ -2444,7 +2429,7 @@ export function OrderSuccess({
                 ? "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones."
                 : openedWhatsApp
                   ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
-                  : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}
+                  : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen para que nuestro equipo lo revise."}
             </small>
           </span>
           <span className="order-success__whatsapp-cta">
@@ -2463,21 +2448,19 @@ export function OrderSuccess({
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
-                  onClick={() => void markSent()}
-                  disabled={messageSent || confirming}
+                  onClick={markSent}
+                  disabled={messageSent}
                 >
                   <Check size={15} />
-                  {confirming
-                    ? "Confirmando pedido..."
-                    : messageSent
-                      ? "Pedido confirmado"
-                      : "Ya envié mi mensaje"}
+                  {messageSent
+                    ? "Mensaje enviado · esperando validación"
+                    : "Ya envié mi mensaje"}
                 </button>
               </>
             ) : (
               <span>
                 <ShieldCheck size={15} />
-                Paso 1: abre WhatsApp y envía el mensaje. Después podrás confirmarlo aquí.
+                Paso 1: abre WhatsApp y envía el mensaje. Después nuestro equipo podrá validarlo.
               </span>
             )}
           </div>
@@ -2970,29 +2953,14 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
-  const { confirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
-  const [confirming, setConfirming] = useState(false);
 
-  const markSent = async () => {
-    if (messageSent || confirming) return;
-    setConfirming(true);
-    try {
-      await confirmOrderWhatsApp(order.id);
-      setMessageSent(true);
-      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
-        "error",
-      );
-    } finally {
-      setConfirming(false);
-    }
+  const markSent = () => {
+    if (messageSent) return;
+    setMessageSent(true);
+    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
   };
 
   return (
@@ -3021,15 +2989,13 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
             <button
               type="button"
               className="btn btn--outline btn--sm"
-              onClick={() => void markSent()}
-              disabled={messageSent || confirming}
+              onClick={markSent}
+              disabled={messageSent}
             >
               <Check size={15} />
-              {confirming
-                ? "Confirmando pedido..."
-                : messageSent
-                  ? "Pedido confirmado"
-                  : "Ya envié el mensaje"}
+              {messageSent
+                ? "Mensaje enviado · esperando validación"
+                : "Ya envié el mensaje"}
             </button>
           )}
         </div>

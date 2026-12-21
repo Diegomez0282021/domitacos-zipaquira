@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/UI";
 import { createInitialState } from "../data";
@@ -86,7 +86,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(onHome).not.toHaveBeenCalled();
   });
 
-  it("confirms the order automatically and returns home after the customer sent the WhatsApp message", async () => {
+  it("does not let the customer confirm the order or leave the receipt", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     const confirmOrderWhatsApp = vi.fn().mockResolvedValue(undefined);
     mockedUseApp.mockReturnValue({
@@ -103,18 +103,16 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     const confirmButton = screen.getByRole("button", { name: /Ya envié mi mensaje/i });
     fireEvent.click(confirmButton);
 
-    await waitFor(() => {
-      expect(confirmOrderWhatsApp).toHaveBeenCalledWith(pendingOrder.id);
-      expect(onHome).toHaveBeenCalledOnce();
-    });
+    expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
+    expect(onHome).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
-        name: /Pedido confirmado/i,
+        name: /Mensaje enviado · esperando validación/i,
       }),
     ).toHaveProperty("disabled", true);
   });
 
-  it("keeps the customer on the receipt when automatic confirmation fails", async () => {
+  it("keeps the customer on the receipt while staff verification is pending", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     const confirmOrderWhatsApp = vi.fn().mockRejectedValue(
       new Error("No puedes validar este pedido por WhatsApp."),
@@ -133,9 +131,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     });
     fireEvent.click(sendButton);
 
-    await waitFor(() => {
-      expect(confirmOrderWhatsApp).toHaveBeenCalledWith(pendingOrder.id);
-    });
+    expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
     expect(onHome).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
