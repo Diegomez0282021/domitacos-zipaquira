@@ -71,7 +71,10 @@ export function ZipaquiraAddressPicker({
           return;
         }
         const position = { lat: location.lat(), lng: location.lng() };
-        if (!isWithinZipaquira(position)) {
+        if (
+          !isWithinZipaquira(position) ||
+          !/zipaquirá|zipaquira/i.test(place.formatted_address)
+        ) {
           setMessage("Solo hacemos domicilios dentro de Zipaquirá.");
           return;
         }
@@ -93,11 +96,26 @@ export function ZipaquiraAddressPicker({
             setMessage("El punto debe permanecer dentro de Zipaquirá.");
             return;
           }
-          onChange({
-            address: value || place.formatted_address || "",
-            latitude: moved.lat,
-            longitude: moved.lng,
-          });
+          new google.maps.Geocoder().geocode(
+            { location: moved },
+            (results, status) => {
+              const address = results?.[0]?.formatted_address;
+              if (
+                status !== "OK" ||
+                !address ||
+                !/zipaquirá|zipaquira/i.test(address)
+              ) {
+                setMessage("El punto debe estar dentro de Zipaquirá.");
+                return;
+              }
+              onChange({
+                address,
+                latitude: moved.lat,
+                longitude: moved.lng,
+              });
+              setMessage("Ubicación válida dentro de Zipaquirá.");
+            },
+          );
         });
       });
     };
