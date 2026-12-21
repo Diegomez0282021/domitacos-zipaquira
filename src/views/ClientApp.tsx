@@ -2304,7 +2304,7 @@ export function OrderSuccess({
   onHome: () => void;
   onSkip: () => void;
 }) {
-  const { state } = useApp();
+  const { state, confirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
@@ -2315,6 +2315,7 @@ export function OrderSuccess({
   const canContinue = confirmed || skipped;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
   const [attention, setAttention] = useState(false);
   const verifyRef = useRef<HTMLDivElement>(null);
@@ -2332,10 +2333,24 @@ export function OrderSuccess({
     };
   }, [nudge]);
 
-  const markSent = () => {
-    if (confirmed || messageSent) return;
-    setMessageSent(true);
-    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
+  const markSent = async () => {
+    if (confirmed || messageSent || confirming) return;
+    setConfirming(true);
+    try {
+      await confirmOrderWhatsApp(liveOrder.id);
+      setMessageSent(true);
+      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
+      onHome();
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
+        "error",
+      );
+    } finally {
+      setConfirming(false);
+    }
   };
 
   return (
@@ -2448,13 +2463,15 @@ export function OrderSuccess({
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
-                  onClick={markSent}
-                  disabled={messageSent}
+                  onClick={() => void markSent()}
+                  disabled={messageSent || confirming}
                 >
                   <Check size={15} />
-                  {messageSent
-                    ? "Mensaje enviado · esperando validación"
-                    : "Ya envié mi mensaje"}
+                  {confirming
+                    ? "Confirmando pedido..."
+                    : messageSent
+                      ? "Pedido confirmado"
+                      : "Ya envié mi mensaje"}
                 </button>
               </>
             ) : (
@@ -2953,9 +2970,30 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
+  const { confirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const markSent = async () => {
+    if (messageSent || confirming) return;
+    setConfirming(true);
+    try {
+      await confirmOrderWhatsApp(order.id);
+      setMessageSent(true);
+      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
+        "error",
+      );
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   return (
     <div className="whatsapp-verify-card" role="region" aria-label="Verificación por WhatsApp">
@@ -2983,19 +3021,15 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
             <button
               type="button"
               className="btn btn--outline btn--sm"
-              onClick={() => {
-                setMessageSent(true);
-                notify(
-                  "Mensaje enviado. El equipo validará tu pedido por WhatsApp.",
-                  "info",
-                );
-              }}
-              disabled={messageSent}
+              onClick={() => void markSent()}
+              disabled={messageSent || confirming}
             >
               <Check size={15} />
-              {messageSent
-                ? "Mensaje enviado · esperando validación"
-                : "Ya envié el mensaje"}
+              {confirming
+                ? "Confirmando pedido..."
+                : messageSent
+                  ? "Pedido confirmado"
+                  : "Ya envié el mensaje"}
             </button>
           )}
         </div>

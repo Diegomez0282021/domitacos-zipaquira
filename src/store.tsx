@@ -40,6 +40,7 @@ import {
 import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
 import { dataMode, supabase } from "./db/client";
 import {
+  confirmCustomerWhatsappRemote,
   confirmWhatsappRemote,
   deleteProductRemote,
   deleteReviewRemote,
@@ -1151,16 +1152,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const confirmOrderWhatsApp = useCallback(
     async (orderId: string) => {
       const role = dataMode === "supabase" ? staffSession?.role : state.role;
-      if (!canConfirmWhatsapp(role)) {
+      const customerConfirmation =
+        role === "client" && (dataMode !== "supabase" || !staffSession);
+      if (!customerConfirmation && !canConfirmWhatsapp(role)) {
         throw new Error("Tu perfil no puede validar pedidos por WhatsApp.");
       }
 
       if (dataMode === "supabase") {
-        if (!staffSession) {
-          throw new Error("Inicia sesión con un perfil autorizado para validar.");
-        }
         try {
-          const confirmation = await confirmWhatsappRemote(orderId);
+          const confirmation = customerConfirmation
+            ? await confirmCustomerWhatsappRemote(orderId)
+            : staffSession
+              ? await confirmWhatsappRemote(orderId)
+              : null;
+          if (!confirmation) {
+            throw new Error("Inicia sesión con un perfil autorizado para validar.");
+          }
           setState((prev) => ({
             ...prev,
             orders: prev.orders.map((order) =>
@@ -1185,21 +1192,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       const confirmedAt = Date.now();
+      const confirmedBy = customerConfirmation
+        ? (customerSession?.id ?? "client")
+        : (staffSession?.id ?? role);
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
           order.id === orderId
             ? {
                 ...order,
-                whatsappConfirmedAt: confirmedAt,
-                whatsappConfirmedBy: staffSession?.id ?? role,
+                whatsappConfirmedAt: order.whatsappConfirmedAt ?? confirmedAt,
+                whatsappConfirmedBy: order.whatsappConfirmedBy ?? confirmedBy,
                 updatedAt: confirmedAt,
               }
             : order,
         ),
       }));
     },
-    [refreshOrders, staffSession, state.role],
+    [customerSession?.id, refreshOrders, staffSession, state.role],
   );
 
   const placeTableOrder = useCallback(

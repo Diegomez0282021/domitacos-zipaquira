@@ -556,21 +556,7 @@ export interface WhatsappConfirmationResult {
   confirmedBy: string;
 }
 
-export async function confirmWhatsappRemote(
-  orderId: string,
-): Promise<WhatsappConfirmationResult> {
-  const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("confirm_order_whatsapp", {
-    p_order_id: orderId,
-  });
-  if (error) {
-    if (error.code === "42501") {
-      throw new Error(
-        "Tu perfil no está autorizado para validar pedidos por WhatsApp.",
-      );
-    }
-    fail(error);
-  }
+function parseWhatsappConfirmation(data: unknown): WhatsappConfirmationResult {
   const row = Array.isArray(data) ? data[0] : data;
   if (
     !row ||
@@ -586,6 +572,43 @@ export async function confirmWhatsappRemote(
     throw new Error("Supabase devolvió datos de confirmación inválidos.");
   }
   return { confirmedAt, confirmedBy };
+}
+
+export async function confirmWhatsappRemote(
+  orderId: string,
+): Promise<WhatsappConfirmationResult> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("confirm_order_whatsapp", {
+    p_order_id: orderId,
+  });
+  if (error) {
+    if (error.code === "42501") {
+      throw new Error(
+        "Tu perfil no está autorizado para validar pedidos por WhatsApp.",
+      );
+    }
+    fail(error);
+  }
+  return parseWhatsappConfirmation(data);
+}
+
+export async function confirmCustomerWhatsappRemote(
+  orderId: string,
+): Promise<WhatsappConfirmationResult> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("confirm_order_whatsapp_customer", {
+    p_order_id: orderId,
+  });
+  if (error) {
+    if (error.code === "42501") {
+      throw new Error("No puedes validar este pedido por WhatsApp.");
+    }
+    if (error.code === "28000") {
+      throw new Error("Necesitas una sesión activa para validar el pedido.");
+    }
+    fail(error);
+  }
+  return parseWhatsappConfirmation(data);
 }
 
 export async function payTableRemote(

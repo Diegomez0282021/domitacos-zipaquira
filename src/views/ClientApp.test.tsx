@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/UI";
 import { createInitialState } from "../data";
@@ -86,9 +86,13 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(onHome).not.toHaveBeenCalled();
   });
 
-  it("records that the customer sent the WhatsApp message without confirming it", () => {
+  it("confirms the order automatically and returns home after the customer sent the WhatsApp message", async () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
-    mockOrderState(pendingOrder);
+    const confirmOrderWhatsApp = vi.fn().mockResolvedValue(undefined);
+    mockedUseApp.mockReturnValue({
+      state: { orders: [pendingOrder] },
+      confirmOrderWhatsApp,
+    } as unknown as ReturnType<typeof useApp>);
     renderSuccess(pendingOrder);
 
     const whatsappLink = screen.getByRole("link", {
@@ -98,18 +102,22 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
 
     const confirmButton = screen.getByRole("button", { name: /Ya envié mi mensaje/i });
     fireEvent.click(confirmButton);
-    expect(mockedUseApp().confirmOrderWhatsApp).not.toHaveBeenCalled();
+
+    await waitFor(() => {
+      expect(confirmOrderWhatsApp).toHaveBeenCalledWith(pendingOrder.id);
+      expect(onHome).toHaveBeenCalledOnce();
+    });
     expect(
       screen.getByRole("button", {
-        name: /Mensaje enviado · esperando validación/i,
+        name: /Pedido confirmado/i,
       }),
     ).toHaveProperty("disabled", true);
   });
 
-  it("acknowledges the WhatsApp message without pretending the customer confirmed it", () => {
+  it("keeps the customer on the receipt when automatic confirmation fails", async () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     const confirmOrderWhatsApp = vi.fn().mockRejectedValue(
-      new Error("Tu perfil no puede validar pedidos por WhatsApp."),
+      new Error("No puedes validar este pedido por WhatsApp."),
     );
     mockedUseApp.mockReturnValue({
       state: { orders: [pendingOrder] },
@@ -125,12 +133,10 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     });
     fireEvent.click(sendButton);
 
-    expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", {
-        name: /Mensaje enviado · esperando validación/i,
-      }),
-    ).toHaveProperty("disabled", true);
+    await waitFor(() => {
+      expect(confirmOrderWhatsApp).toHaveBeenCalledWith(pendingOrder.id);
+    });
+    expect(onHome).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", {
         name: /Seguimiento pendiente de validación/i,
