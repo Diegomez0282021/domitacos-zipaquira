@@ -1,0 +1,13 @@
+.zipaquirá-address-picker {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+
+.zipaquirá-address-picker__map {
+  min-height: 230px;
+  overflow: hidden;
+  border: 1px solid rgba(33, 22, 17, 0.14);
+  border-radius: 16px;
+  background: #dce8df;
+}

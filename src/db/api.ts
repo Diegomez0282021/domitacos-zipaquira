@@ -474,6 +474,8 @@ export interface PlaceOrderInput {
   phone: string;
   address: string;
   addressNotes: string;
+  addressLatitude?: number;
+  addressLongitude?: number;
   paymentMethod: PaymentMethod;
   tip: number;
   etaMinutes: number;
@@ -490,6 +492,8 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
     p_phone: input.phone,
     p_address: input.address,
     p_address_notes: input.addressNotes,
+    p_address_latitude: input.addressLatitude ?? null,
+    p_address_longitude: input.addressLongitude ?? null,
     p_payment_method: input.paymentMethod,
     p_tip: Math.max(0, Math.round(input.tip)),
     p_eta_minutes: input.etaMinutes,

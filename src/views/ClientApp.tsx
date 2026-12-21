@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -83,6 +91,7 @@ import {
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
 import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
   buildCartForRepeatOrder,
   hasUnavailableRepeatOrderItems,
@@ -1781,9 +1790,38 @@ function CheckoutFlow({
       next.address =
         "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
     }
+    if (
+      details.serviceType === "delivery" &&
+      (typeof details.addressLatitude !== "number" ||
+        typeof details.addressLongitude !== "number")
+    ) {
+      next.address =
+        "Selecciona una dirección de las sugerencias de Google Maps.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
+
+  const handleAddressChange = useCallback(
+    (selection: {
+      address: string;
+      latitude: number;
+      longitude: number;
+    }) => {
+      setDetails((prev) => ({
+        ...prev,
+        address: selection.address,
+        addressLatitude: selection.latitude,
+        addressLongitude: selection.longitude,
+      }));
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.address;
+        return next;
+      });
+    },
+    [],
+  );
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -1994,36 +2032,11 @@ function CheckoutFlow({
                     )}
                   </label>
 
-                  <label className={`form-field form-field--wide ${errors.address ? "has-error" : ""}`}>
-                    <span>Dirección de entrega</span>
-                    <div className="input-with-icon">
-                      <MapPin size={16} />
-                      <input
-                        value={details.address}
-                        onChange={(event) =>
-                          setDetails((prev) => ({ ...prev, address: event.target.value }))
-                        }
-                        placeholder="Ej. Calle 4 # 6-12, Centro"
-                        autoComplete="street-address"
-                        list="direcciones-zipa"
-                        required
-                      />
-                    </div>
-                    {errors.address ? (
-                      <small>{errors.address}</small>
-                    ) : (
-                      <small className="field-hint">
-                        Escribe calle o carrera, número y barrio. Así Maps y Waze
-                        llegarán a la dirección correcta.
-                      </small>
-                    )}
-                  </label>
-                  <datalist id="direcciones-zipa">
-                    <option value="Calle 4 # 6-12, Centro" />
-                    <option value="Carrera 9 # 12-40, La Pradera" />
-                    <option value="Calle 15 # 8-21, Barrio El Prado" />
-                    <option value="Carrera 6 # 4-33, Terraza" />
-                  </datalist>
+                  <ZipaquiraAddressPicker
+                    value={details.address}
+                    onChange={handleAddressChange}
+                    error={errors.address}
+                  />
                   <label className="form-field form-field--wide">
                     <span>
                       Indicaciones para el domiciliario <em>Opcional</em>

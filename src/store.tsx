@@ -1021,6 +1021,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             addressNotes: dineIn
               ? "Servicio en mesa · Local físico"
               : customer.addressNotes,
+            addressLatitude: dineIn ? undefined : customer.addressLatitude,
+            addressLongitude: dineIn ? undefined : customer.addressLongitude,
             paymentMethod: payment,
             tip: tipAmount,
             etaMinutes: dineIn ? 22 : 38,
@@ -1090,6 +1092,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addressNotes: dineIn
           ? "Servicio en mesa · Local físico"
           : customer.addressNotes,
+        addressLatitude: dineIn ? undefined : customer.addressLatitude,
+        addressLongitude: dineIn ? undefined : customer.addressLongitude,
         paymentMethod: payment,
         paymentNotes: customer.paymentNotes?.trim() ?? "",
         items,

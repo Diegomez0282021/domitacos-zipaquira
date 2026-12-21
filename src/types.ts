@@ -68,6 +68,8 @@ export interface Order {
   phone: string;
   address: string;
   addressNotes: string;
+  addressLatitude?: number;
+  addressLongitude?: number;
   paymentMethod: PaymentMethod;
   /** Notas del cliente para el pago o la entrega. */
   paymentNotes?: string;
@@ -124,6 +126,8 @@ export interface CustomerDetails {
   tableZone?: TableZone;
   address: string;
   addressNotes: string;
+  addressLatitude?: number;
+  addressLongitude?: number;
   paymentNotes?: string;
 }
 
