@@ -45,6 +45,8 @@ export interface OrderRow {
   phone: string;
   address: string;
   address_notes: string;
+  address_latitude?: number | null;
+  address_longitude?: number | null;
   payment_method: PaymentMethod;
   subtotal: number;
   delivery_fee: number;
@@ -194,6 +196,10 @@ export function orderFromRows(
     phone: row.phone ?? "",
     address: row.address ?? "",
     addressNotes: row.address_notes ?? "",
+    addressLatitude:
+      row.address_latitude == null ? undefined : Number(row.address_latitude),
+    addressLongitude:
+      row.address_longitude == null ? undefined : Number(row.address_longitude),
     paymentMethod: row.payment_method,
     items: items.map((item) =>
       "order_id" in item ? orderItemFromRow(item) : orderItemFromPayload(item),

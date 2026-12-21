@@ -474,6 +474,8 @@ export interface PlaceOrderInput {
   phone: string;
   address: string;
   addressNotes: string;
+  addressLatitude?: number;
+  addressLongitude?: number;
   paymentMethod: PaymentMethod;
   tip: number;
   etaMinutes: number;
@@ -490,6 +492,8 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
     p_phone: input.phone,
     p_address: input.address,
     p_address_notes: input.addressNotes,
+    p_address_latitude: input.addressLatitude ?? null,
+    p_address_longitude: input.addressLongitude ?? null,
     p_payment_method: input.paymentMethod,
     p_tip: Math.max(0, Math.round(input.tip)),
     p_eta_minutes: input.etaMinutes,
@@ -586,25 +590,6 @@ export async function confirmWhatsappRemote(
       throw new Error(
         "Tu perfil no está autorizado para validar pedidos por WhatsApp.",
       );
-    }
-    fail(error);
-  }
-  return parseWhatsappConfirmation(data);
-}
-
-export async function confirmCustomerWhatsappRemote(
-  orderId: string,
-): Promise<WhatsappConfirmationResult> {
-  const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("confirm_order_whatsapp_customer", {
-    p_order_id: orderId,
-  });
-  if (error) {
-    if (error.code === "42501") {
-      throw new Error("No puedes validar este pedido por WhatsApp.");
-    }
-    if (error.code === "28000") {
-      throw new Error("Necesitas una sesión activa para validar el pedido.");
     }
     fail(error);
   }

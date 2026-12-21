@@ -40,7 +40,6 @@ import {
 import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
 import { dataMode, supabase } from "./db/client";
 import {
-  confirmCustomerWhatsappRemote,
   confirmWhatsappRemote,
   deleteProductRemote,
   deleteReviewRemote,
@@ -1022,6 +1021,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             addressNotes: dineIn
               ? "Servicio en mesa · Local físico"
               : customer.addressNotes,
+            addressLatitude: dineIn ? undefined : customer.addressLatitude,
+            addressLongitude: dineIn ? undefined : customer.addressLongitude,
             paymentMethod: payment,
             tip: tipAmount,
             etaMinutes: dineIn ? 22 : 38,
@@ -1091,6 +1092,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addressNotes: dineIn
           ? "Servicio en mesa · Local físico"
           : customer.addressNotes,
+        addressLatitude: dineIn ? undefined : customer.addressLatitude,
+        addressLongitude: dineIn ? undefined : customer.addressLongitude,
         paymentMethod: payment,
         paymentNotes: customer.paymentNotes?.trim() ?? "",
         items,
@@ -1152,22 +1155,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const confirmOrderWhatsApp = useCallback(
     async (orderId: string) => {
       const role = dataMode === "supabase" ? staffSession?.role : state.role;
-      const customerConfirmation =
-        role === "client" && (dataMode !== "supabase" || !staffSession);
-      if (!customerConfirmation && !canConfirmWhatsapp(role)) {
+      if (!canConfirmWhatsapp(role)) {
         throw new Error("Tu perfil no puede validar pedidos por WhatsApp.");
       }
 
       if (dataMode === "supabase") {
+        if (!staffSession) {
+          throw new Error("Inicia sesión con un perfil autorizado para validar.");
+        }
         try {
-          const confirmation = customerConfirmation
-            ? await confirmCustomerWhatsappRemote(orderId)
-            : staffSession
-              ? await confirmWhatsappRemote(orderId)
-              : null;
-          if (!confirmation) {
-            throw new Error("Inicia sesión con un perfil autorizado para validar.");
-          }
+          const confirmation = await confirmWhatsappRemote(orderId);
           setState((prev) => ({
             ...prev,
             orders: prev.orders.map((order) =>
@@ -1192,9 +1189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       const confirmedAt = Date.now();
-      const confirmedBy = customerConfirmation
-        ? (customerSession?.id ?? "client")
-        : (staffSession?.id ?? role);
+      const confirmedBy = staffSession?.id ?? role;
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
@@ -1209,7 +1204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ),
       }));
     },
-    [customerSession?.id, refreshOrders, staffSession, state.role],
+    [refreshOrders, staffSession, state.role],
   );
 
   const placeTableOrder = useCallback(

@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -83,6 +91,7 @@ import {
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
 import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
   buildCartForRepeatOrder,
   hasUnavailableRepeatOrderItems,
@@ -1781,9 +1790,38 @@ function CheckoutFlow({
       next.address =
         "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
     }
+    if (
+      details.serviceType === "delivery" &&
+      (typeof details.addressLatitude !== "number" ||
+        typeof details.addressLongitude !== "number")
+    ) {
+      next.address =
+        "Selecciona una dirección de las sugerencias de Google Maps.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
+
+  const handleAddressChange = useCallback(
+    (selection: {
+      address: string;
+      latitude: number;
+      longitude: number;
+    }) => {
+      setDetails((prev) => ({
+        ...prev,
+        address: selection.address,
+        addressLatitude: selection.latitude,
+        addressLongitude: selection.longitude,
+      }));
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next.address;
+        return next;
+      });
+    },
+    [],
+  );
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -1994,36 +2032,11 @@ function CheckoutFlow({
                     )}
                   </label>
 
-                  <label className={`form-field form-field--wide ${errors.address ? "has-error" : ""}`}>
-                    <span>Dirección de entrega</span>
-                    <div className="input-with-icon">
-                      <MapPin size={16} />
-                      <input
-                        value={details.address}
-                        onChange={(event) =>
-                          setDetails((prev) => ({ ...prev, address: event.target.value }))
-                        }
-                        placeholder="Ej. Calle 4 # 6-12, Centro"
-                        autoComplete="street-address"
-                        list="direcciones-zipa"
-                        required
-                      />
-                    </div>
-                    {errors.address ? (
-                      <small>{errors.address}</small>
-                    ) : (
-                      <small className="field-hint">
-                        Escribe calle o carrera, número y barrio. Así Maps y Waze
-                        llegarán a la dirección correcta.
-                      </small>
-                    )}
-                  </label>
-                  <datalist id="direcciones-zipa">
-                    <option value="Calle 4 # 6-12, Centro" />
-                    <option value="Carrera 9 # 12-40, La Pradera" />
-                    <option value="Calle 15 # 8-21, Barrio El Prado" />
-                    <option value="Carrera 6 # 4-33, Terraza" />
-                  </datalist>
+                  <ZipaquiraAddressPicker
+                    value={details.address}
+                    onChange={handleAddressChange}
+                    error={errors.address}
+                  />
                   <label className="form-field form-field--wide">
                     <span>
                       Indicaciones para el domiciliario <em>Opcional</em>
@@ -2304,7 +2317,7 @@ export function OrderSuccess({
   onHome: () => void;
   onSkip: () => void;
 }) {
-  const { state, confirmOrderWhatsApp } = useApp();
+  const { state } = useApp();
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
   const dineIn = liveOrder.serviceType === "dine_in";
@@ -2315,7 +2328,6 @@ export function OrderSuccess({
   const canContinue = confirmed || skipped;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
   const [attention, setAttention] = useState(false);
   const verifyRef = useRef<HTMLDivElement>(null);
@@ -2333,24 +2345,10 @@ export function OrderSuccess({
     };
   }, [nudge]);
 
-  const markSent = async () => {
-    if (confirmed || messageSent || confirming) return;
-    setConfirming(true);
-    try {
-      await confirmOrderWhatsApp(liveOrder.id);
-      setMessageSent(true);
-      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
-      onHome();
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
-        "error",
-      );
-    } finally {
-      setConfirming(false);
-    }
+  const markSent = () => {
+    if (confirmed || messageSent) return;
+    setMessageSent(true);
+    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
   };
 
   return (
@@ -2387,7 +2385,7 @@ export function OrderSuccess({
           ? dineIn
             ? `Estamos preparando todo para servirte en la mesa ${liveOrder.tableNumber} (${liveOrder.tableZone}).`
             : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."
-          : "Para validarlo y evitar fraudes, confirma tu pedido por WhatsApp. Es casi obligatorio."}
+          : "Para validarlo y evitar fraudes, envía el resumen por WhatsApp. Nuestro equipo lo revisará antes de prepararlo."}
       </p>
       <div className="order-success__card">
         <div>
@@ -2444,7 +2442,7 @@ export function OrderSuccess({
                 ? "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones."
                 : openedWhatsApp
                   ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
-                  : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen."}
+                  : "Es casi obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen para que nuestro equipo lo revise."}
             </small>
           </span>
           <span className="order-success__whatsapp-cta">
@@ -2463,21 +2461,19 @@ export function OrderSuccess({
                 <button
                   type="button"
                   className="btn btn--primary btn--sm"
-                  onClick={() => void markSent()}
-                  disabled={messageSent || confirming}
+                  onClick={markSent}
+                  disabled={messageSent}
                 >
                   <Check size={15} />
-                  {confirming
-                    ? "Confirmando pedido..."
-                    : messageSent
-                      ? "Pedido confirmado"
-                      : "Ya envié mi mensaje"}
+                  {messageSent
+                    ? "Mensaje enviado · esperando validación"
+                    : "Ya envié mi mensaje"}
                 </button>
               </>
             ) : (
               <span>
                 <ShieldCheck size={15} />
-                Paso 1: abre WhatsApp y envía el mensaje. Después podrás confirmarlo aquí.
+                Paso 1: abre WhatsApp y envía el mensaje. Después nuestro equipo podrá validarlo.
               </span>
             )}
           </div>
@@ -2970,29 +2966,14 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
-  const { confirmOrderWhatsApp } = useApp();
   const { notify } = useToast();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
-  const [confirming, setConfirming] = useState(false);
 
-  const markSent = async () => {
-    if (messageSent || confirming) return;
-    setConfirming(true);
-    try {
-      await confirmOrderWhatsApp(order.id);
-      setMessageSent(true);
-      notify("Pedido confirmado. Ya puedes seguir el estado de tu pedido.", "success");
-    } catch (error) {
-      notify(
-        error instanceof Error
-          ? error.message
-          : "No pudimos confirmar tu pedido. Inténtalo de nuevo.",
-        "error",
-      );
-    } finally {
-      setConfirming(false);
-    }
+  const markSent = () => {
+    if (messageSent) return;
+    setMessageSent(true);
+    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
   };
 
   return (
@@ -3021,15 +3002,13 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
             <button
               type="button"
               className="btn btn--outline btn--sm"
-              onClick={() => void markSent()}
-              disabled={messageSent || confirming}
+              onClick={markSent}
+              disabled={messageSent}
             >
               <Check size={15} />
-              {confirming
-                ? "Confirmando pedido..."
-                : messageSent
-                  ? "Pedido confirmado"
-                  : "Ya envié el mensaje"}
+              {messageSent
+                ? "Mensaje enviado · esperando validación"
+                : "Ya envié el mensaje"}
             </button>
           )}
         </div>
