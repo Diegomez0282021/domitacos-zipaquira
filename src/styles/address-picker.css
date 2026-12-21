@@ -11,3 +11,12 @@
   border-radius: 16px;
   background: #dce8df;
 }
+
+.zipaquirá-address-picker__input {
+  width: 100%;
+}
+
+.zipaquirá-address-picker__input > gmp-place-autocomplete {
+  display: block;
+  width: 100%;
+}
