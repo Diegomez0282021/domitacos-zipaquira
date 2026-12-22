@@ -22,11 +22,15 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261221000200_zipaquira_delivery_locations.sql` | Coordenadas verificadas de entrega dentro de Zipaquirá. |
 | `supabase/migrations/20261221000300_allow_delivery_payment_update.sql` | El domiciliario registra `paid_at` al entregar (luego reemplazado por la RPC de estado). |
 | `supabase/migrations/20261222000100_order_integrity_and_recovery.sql` | Máquina de estados, `update_order_status`, idempotencia de `place_order`, recuperación de pedido pendiente y cierre de escrituras directas sobre `orders`. |
+| `supabase/migrations/20261222000200_role_security_guard.sql` | Impide que un admin asigne `superadmin`, modifique cuentas `superadmin` o cambie su propio rol/permisos. |
+| `supabase/migrations/20261222000300_product_images_storage.sql` | Bucket público `product-images` en Supabase Storage con escritura limitada a `admin`/`superadmin`. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
 | `supabase/tests/whatsapp_verification_gate.test.sql` | Pruebas pgTAP de la validación por WhatsApp y transiciones de estado. |
 | `supabase/tests/staff_shift_and_removal.test.sql` | Pruebas pgTAP de check-in, baja segura y protección del último administrador. |
+| `supabase/tests/role_security.test.sql` | Pruebas pgTAP de las reglas de seguridad de roles. |
+| `supabase/tests/product_images_storage.test.sql` | Pruebas pgTAP del bucket y las políticas de imágenes de productos. |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -102,11 +106,14 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000200_zipaquira_delivery_locations.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000300_allow_delivery_payment_update.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_order_integrity_and_recovery.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_role_security_guard.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_product_images_storage.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
-O, si prefieres no usar `psql`, pega las catorce migraciones en orden y luego
-`seed.sql` en **SQL Editor** del dashboard (quince archivos en total).
+O, si prefieres no usar `psql`, pega las migraciones en orden (incluidas las
+dos nuevas de seguridad de roles e imágenes) y luego `seed.sql` en **SQL
+Editor** del dashboard.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
 > `SUPABASE_DB_URL` es para las migraciones y no debe quedar en ningún archivo
@@ -160,6 +167,39 @@ gestionar permisos de superadministración. Los cambios hechos desde el
 **SQL Editor** (donde no hay `auth.uid()`) siguen permitidos para el arranque
 inicial, incluida la asignación de `superadmin`.
 
+### 6. Imágenes de productos (Supabase Storage)
+
+Las fotos reales del menú se guardan en **Supabase Storage**, no dentro del
+repositorio. La migración `20261222000300_product_images_storage.sql` crea el
+bucket público `product-images` con estas reglas:
+
+- Lectura pública para mostrar el menú a clientes anónimos.
+- Escritura (subir, reemplazar y eliminar) solo para cuentas autenticadas con
+  rol `admin` o `superadmin` (`public.is_admin()` cubre ambos).
+- Límite de 5 MB por archivo y formatos JPG, PNG o WebP.
+
+Desde **Administración → Menú → Editar/Agregar producto**, el botón **Subir
+foto** permite elegir una fotografía del dispositivo. El navegador la optimiza
+(la reduce a un máximo de 1600 px y la convierte a JPEG) antes de subirla; la
+URL pública resultante se guarda en `products.image` y se ve de inmediato en
+el menú. La galería de imágenes de ejemplo se conserva como alternativa. Un
+`superadmin` puede entrar a **Ver como → Administración** para usar el mismo
+editor.
+
+En modo `local` la foto optimizada se guarda como `data:` URL en
+`localStorage` para que la demo siga funcionando sin Supabase. En producción
+usa `VITE_DATA_MODE=supabase` para que las fotos queden en el bucket.
+
+Notas de administración:
+
+- Las imágenes se organizan como `products/<id-producto>/<uuid>.<ext>`; cada
+  subida usa un nombre nuevo para no pisar fotos anteriores.
+- Si reemplazas una foto, la anterior puede quedar en el bucket; puedes
+  eliminarla desde **Storage → product-images** en el dashboard cuando ya no
+  se use. No se borra automáticamente porque un producto duplicado puede
+  compartir la misma URL.
+- El bucket está incluido en el plan Free de Supabase (1 GB de Storage).
+
 ## Cómo funciona el frontend
 
 | `VITE_DATA_MODE` | Comportamiento |
@@ -194,6 +234,7 @@ En modo `supabase`:
 | Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
 | Gestionar turnos del equipo | `update` en `staff` para admin; RPC `start_mesero_shift` activa solo la ficha vinculada al perfil Mesero autenticado. |
 | Retirar un miembro | RPC `remove_staff_member`: elimina la ficha, degrada el perfil vinculado a `client` y conserva la cuenta Auth y pedidos anteriores. |
+| Subir foto de producto | `storage.from('product-images').upload(...)` con RLS de admin/superadmin; guarda la URL pública en `products.image`. |
 | Menú y reseñas | `select`/`insert`/`update`/`delete` con RLS. |
 | Sincronización en vivo | Realtime sobre `orders`, `order_items`, `products`, `reviews` y `staff`. |
 
@@ -212,7 +253,7 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
 | `client` (anónimo con sesión) | Crear un pedido por RPC y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede actualizar `orders` directamente ni confirmar pedidos. Puede recuperar su pedido propio no entregado con `get_my_pending_order`. |
 | `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cobrar y liberar mesas; cambiar estado solo por `update_order_status` y solo en las transiciones permitidas a su rol. |
-| `admin`, `superadmin` | Todo lo anterior + menú, personal, configuración y borrar. |
+| `admin`, `superadmin` | Todo lo anterior + menú, imágenes de productos, personal, configuración y borrar. |
 
 Reglas importantes:
 
@@ -241,6 +282,10 @@ Reglas importantes:
 - El rol vive en `profiles.role`; cuentas autenticadas solo pueden cambiar roles
   los administradores. El SQL Editor conserva el acceso de bootstrap, pero el
   último perfil admin/superadmin no puede degradarse por ninguna de las dos vías.
+- Las imágenes de productos viven en el bucket público `product-images`. Solo
+  `admin` y `superadmin` autenticados pueden subir, reemplazar o borrar
+  archivos; los clientes solo leen las URLs públicas. La validación de formato
+  y tamaño también la aplica el bucket, no solo el navegador.
 - El precio y el nombre se copian a `order_items` al crear el pedido
   (snapshot). Cambiar el menú no altera recibos pasados.
 - Los totales de un pedido se calculan dentro de `place_order`; el navegador
@@ -287,6 +332,8 @@ select count(*) from restaurant_tables;   -- 12
 select count(*) from staff;               -- 5
 select count(*) from reviews;             -- 3
 select count(*) from pg_policies where schemaname = 'public'; -- 22
+select id, public, file_size_limit from storage.buckets where id = 'product-images';
+select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects';
 select * from daily_sales;                -- vacío hasta que haya pedidos
 ```
 
@@ -322,4 +369,6 @@ por inactividad y tener backups automáticos.
 | `Se requiere una sesión para crear el pedido` | La sesión anónima no se creó; revisa el paso 3. |
 | `password authentication failed` | Usa la cadena del **Session pooler**, no la conexión directa. |
 | El personal no puede entrar | La cuenta existe en Auth pero `profiles.role` sigue en `client`; ejecuta el SQL del paso 5. |
+| No aparece el botón **Subir foto** o falla la subida | Verifica que aplicaste `20261222000300_product_images_storage.sql` y que la cuenta tiene rol `admin` o `superadmin`. |
+| `new row violates row-level security policy` al subir una imagen | La sesión no es de admin/superadmin o la política del bucket `product-images` no está aplicada. |
 | Cambios de menú no se ven en cocina | Revisa que la tabla esté en la publicación `supabase_realtime` (la migración 3 la agrega). |
