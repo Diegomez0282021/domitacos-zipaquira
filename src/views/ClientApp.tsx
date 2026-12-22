@@ -1001,6 +1001,7 @@ function ReviewsSection() {
   const { state, addReview } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
   const [name, setName] = useState("");
   const [comment, setComment] = useState("");
 
@@ -1104,12 +1105,19 @@ function ReviewsSection() {
             <button
               key={value}
               type="button"
-              className={rating >= value ? "is-active" : ""}
+              className={(hoverRating || rating) >= value ? "is-active" : ""}
               onClick={() => setRating(value)}
+              onMouseEnter={() => setHoverRating(value)}
+              onMouseLeave={() => setHoverRating(0)}
+              onFocus={() => setHoverRating(value)}
+              onBlur={() => setHoverRating(0)}
               aria-label={`${value} estrellas`}
               aria-pressed={rating === value}
             >
-              <Star size={21} fill={rating >= value ? "currentColor" : "none"} />
+              <Star
+                size={21}
+                fill={(hoverRating || rating) >= value ? "currentColor" : "none"}
+              />
             </button>
           ))}
         </div>
@@ -2649,6 +2657,7 @@ function TrackingPage({
   const { addReview, replaceCart, state } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSent, setReviewSent] = useState(false);
   const alreadyReviewed = Boolean(
@@ -2870,12 +2879,19 @@ function TrackingPage({
                           <button
                             key={value}
                             type="button"
-                            className={rating >= value ? "is-active" : ""}
+                            className={(hoverRating || rating) >= value ? "is-active" : ""}
                             onClick={() => setRating(value)}
+                            onMouseEnter={() => setHoverRating(value)}
+                            onMouseLeave={() => setHoverRating(0)}
+                            onFocus={() => setHoverRating(value)}
+                            onBlur={() => setHoverRating(0)}
                             aria-label={`${value} estrellas`}
                             aria-pressed={rating === value}
                           >
-                            <Star size={23} fill={rating >= value ? "currentColor" : "none"} />
+                            <Star
+                              size={23}
+                              fill={(hoverRating || rating) >= value ? "currentColor" : "none"}
+                            />
                           </button>
                         ))}
                       </div>
