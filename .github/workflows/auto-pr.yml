@@ -10,7 +10,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  verify:
+  verify-before-merge:
     runs-on: ubuntu-latest
 
     steps:
@@ -26,7 +26,7 @@ jobs:
       - run: npm run build
 
   create-pr:
-    needs: verify
+    needs: verify-before-merge
     runs-on: ubuntu-latest
 
     steps:
@@ -37,6 +37,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.ref_name }}
         run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+
           PR_NUMBER=$(gh pr list \
             --head "$BRANCH" \
             --base main \
@@ -45,6 +47,18 @@ jobs:
             --jq '.[0].number')
 
           if [ -z "$PR_NUMBER" ]; then
+            MERGED_SHA=$(gh pr list \
+              --head "$BRANCH" \
+              --base main \
+              --state merged \
+              --json headRefOid \
+              --jq '.[0].headRefOid // ""')
+
+            if [ "$MERGED_SHA" = "$HEAD_SHA" ]; then
+              echo "Commit $HEAD_SHA is already merged into main. Skipping."
+              exit 0
+            fi
+
             gh pr create \
               --base main \
               --head "$BRANCH" \
@@ -59,4 +73,13 @@ jobs:
               --jq '.[0].number')
           fi
 
-          gh pr merge "$PR_NUMBER" --auto --squash
+          for attempt in 1 2 3 4 5; do
+            if gh pr merge "$PR_NUMBER" --auto --squash; then
+              exit 0
+            fi
+            echo "Auto-merge attempt $attempt failed; retrying..."
+            sleep 5
+          done
+
+          echo "Could not enable auto-merge for PR #$PR_NUMBER"
+          exit 1
