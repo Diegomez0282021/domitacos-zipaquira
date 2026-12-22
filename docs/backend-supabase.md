@@ -14,9 +14,20 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261209000100_staff_status_realtime.sql` | Permisos admin para agregar/actualizar personal y Realtime del roster. |
 | `supabase/migrations/20261211000100_payment_methods.sql` | Habilita Nequi, Daviplata, Bancolombia y Llaves en el enum de pago del checkout. |
 | `supabase/migrations/20261212000100_whatsapp_verification_gate.sql` | Confirmación manual con actor, permisos por rol y bloqueo del seguimiento hasta validar. |
+| `supabase/migrations/20261218000100_review_admin_paid_backfill.sql` | Moderación de reseñas por admin y pedidos a domicilio entregados como pagados. |
 | `supabase/migrations/20261218000100_staff_shift_management.sql` | Check-in automático para Mesero y retiro seguro de integrantes con revocación del rol de personal. |
+| `supabase/migrations/20261218000200_whatsapp_phone_required.sql` | Teléfono obligatorio para pedidos creados por clientes. |
+| `supabase/migrations/20261220000100_client_whatsapp_confirmation.sql` | Confirmación del cliente al enviar el mensaje de WhatsApp. |
+| `supabase/migrations/20261221000100_staff_only_whatsapp_confirmation.sql` | Solo el personal autorizado puede marcar un pedido como verificado por WhatsApp. |
+| `supabase/migrations/20261221000200_zipaquira_delivery_locations.sql` | Coordenadas verificadas de entrega dentro de Zipaquirá. |
+| `supabase/migrations/20261221000300_allow_delivery_payment_update.sql` | El domiciliario registra `paid_at` al entregar (luego reemplazado por la RPC de estado). |
+| `supabase/migrations/20261222000100_order_integrity_and_recovery.sql` | Máquina de estados, `update_order_status`, idempotencia de `place_order`, recuperación de pedido pendiente y cierre de escrituras directas sobre `orders`. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
+| `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
+| `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
+| `supabase/tests/whatsapp_verification_gate.test.sql` | Pruebas pgTAP de la validación por WhatsApp y transiciones de estado. |
 | `supabase/tests/staff_shift_and_removal.test.sql` | Pruebas pgTAP de check-in, baja segura y protección del último administrador. |
+| `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
 
@@ -83,12 +94,19 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000100_staff_status_realtime.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261211000100_payment_methods.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261212000100_whatsapp_verification_gate.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_review_admin_paid_backfill.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_staff_shift_management.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000200_whatsapp_phone_required.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000100_client_whatsapp_confirmation.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000100_staff_only_whatsapp_confirmation.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000200_zipaquira_delivery_locations.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261221000300_allow_delivery_payment_update.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_order_integrity_and_recovery.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
-O, si prefieres no usar `psql`, pega las siete migraciones y luego `seed.sql`
-en **SQL Editor** del dashboard (ocho archivos en total).
+O, si prefieres no usar `psql`, pega las catorce migraciones en orden y luego
+`seed.sql` en **SQL Editor** del dashboard (quince archivos en total).
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
 > `SUPABASE_DB_URL` es para las migraciones y no debe quedar en ningún archivo
@@ -164,9 +182,10 @@ En modo `supabase`:
 
 | Acción en la app | Implementación |
 | --- | --- |
-| Crear pedido (cliente) | RPC `place_order` (calcula precios y total en el servidor). |
-| Crear comanda (mesero) | RPC `place_order` con `waiter`. |
-| Cambiar estado | `update` sobre `orders` (RLS exige personal). |
+| Crear pedido (cliente) | RPC `place_order` con `p_idempotency_key` (calcula precios y total en el servidor; un reintento con la misma clave devuelve el primer pedido). |
+| Crear comanda (mesero) | RPC `place_order` con `waiter` y clave de idempotencia estable por comanda. |
+| Cambiar estado | RPC `update_order_status`: valida rol y transición, bloquea la fila, compara `p_expected_version` y devuelve `{status, version, applied}`. No hay `UPDATE` directo sobre `orders`. |
+| Recuperar pedido pendiente | RPC `get_my_pending_order`: devuelve el último pedido no entregado propio (`customer_id = auth.uid()`) con sus ítems, aunque la RLS de lectura aún lo oculte por falta de verificación. |
 | Cobrar mesa / pedido | RPC `pay_table` / `pay_order` (atómicas). |
 | Liberar / reabrir mesa | RPC `release_table` / `reopen_table`. |
 | Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
@@ -188,8 +207,8 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | Rol | Puede |
 | --- | --- |
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
-| `client` (anónimo con sesión) | Crear un pedido y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede confirmar pedidos. |
-| `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cambiar estado, cobrar y liberar mesas. |
+| `client` (anónimo con sesión) | Crear un pedido por RPC y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede actualizar `orders` directamente ni confirmar pedidos. Puede recuperar su pedido propio no entregado con `get_my_pending_order`. |
+| `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cobrar y liberar mesas; cambiar estado solo por `update_order_status` y solo en las transiciones permitidas a su rol. |
 | `admin`, `superadmin` | Todo lo anterior + menú, personal, configuración y borrar. |
 
 Reglas importantes:
@@ -200,6 +219,17 @@ Reglas importantes:
 - La confirmación se guarda con el perfil y la hora del primer verificador;
   las fechas antiguas sin perfil no habilitan el seguimiento. Los campos de
   confirmación no se pueden actualizar directamente por REST.
+- `orders` no tiene `UPDATE` directo para `public`, `anon` ni `authenticated`
+  (se revocaron permisos de tabla y de columnas y se eliminó la política
+  `orders_update`). Todo cambio de estado pasa por `update_order_status`, que
+  exige sesión, valida el rol contra la máquina de estados y usa
+  `SELECT ... FOR UPDATE` + versión optimista. Ver `docs/order-integrity.md`.
+- `place_order` exige una clave de idempotencia de 8 a 128 caracteres; la
+  restricción única `orders_idempotency_key_key` impide pedidos duplicados y
+  solo el dueño de la clave (`created_by = auth.uid()`) puede recuperar su
+  resultado. La RPC de estado, `place_order` y `get_my_pending_order` solo son
+  ejecutables por `authenticated`; los helpers internos y triggers no son
+  invocables por clientes.
 - Un mesero inicia turno al autenticarse. La RPC requiere perfil `mesero` y
   actualiza exclusivamente la ficha con `profile_id = auth.uid()`; no adivina
   la cuenta usando un nombre editable.

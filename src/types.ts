@@ -91,6 +91,8 @@ export interface Order {
   whatsappConfirmedAt?: number;
   /** Perfil autenticado del miembro del equipo que verificó el mensaje. */
   whatsappConfirmedBy?: string;
+  /** Versión optimista de la fila en Postgres para detectar cambios concurrentes. */
+  version?: number;
 }
 
 export interface TableOrderLineInput {
@@ -106,6 +108,8 @@ export interface TableOrderInput {
   paymentMethod: PaymentMethod;
   waiter: string;
   items: TableOrderLineInput[];
+  /** Clave estable por intento de comanda para que el reintento sea idempotente. */
+  idempotencyKey?: string;
 }
 
 export interface Review {

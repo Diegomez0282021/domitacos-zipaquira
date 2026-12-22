@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -52,6 +52,7 @@ import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
 import { staffShiftLabel } from "../lib/staffManagement";
+import { createIdempotencyKey } from "../lib/orderIdempotency";
 
 const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
 
@@ -1109,6 +1110,14 @@ function OrderComposer({
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  // Una clave por apertura de la comanda: si el envío falla y se reintenta,
+  // el servidor devuelve la misma comanda en lugar de duplicarla.
+  const idempotencyKeyRef = useRef<string | null>(null);
+  if (!idempotencyKeyRef.current) {
+    idempotencyKeyRef.current = createIdempotencyKey();
+  }
 
   const visibleProducts = state.products.filter((product) => {
     if (!product.available) return false;
@@ -1148,30 +1157,40 @@ function OrderComposer({
   };
 
   const submit = async () => {
+    if (submittingRef.current) return;
     if (!selectedLines.length) {
       notify("Agrega al menos un producto a la comanda", "error");
       return;
     }
-    const order = await placeTableOrder({
-      tableNumber,
-      customerName,
-      phone,
-      paymentMethod: "cash",
-      waiter: WAITER_NAME,
-      items: selectedLines.map((line) => ({
-        productId: line.product.id,
-        quantity: line.quantity,
-        notes: line.notes,
-      })),
-    });
-    if (!order) {
-      notify("No pudimos crear la comanda. Revisa el menú.", "error");
-      return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const order = await placeTableOrder({
+        tableNumber,
+        customerName,
+        phone,
+        paymentMethod: "cash",
+        waiter: WAITER_NAME,
+        items: selectedLines.map((line) => ({
+          productId: line.product.id,
+          quantity: line.quantity,
+          notes: line.notes,
+        })),
+        idempotencyKey: idempotencyKeyRef.current ?? undefined,
+      });
+      if (!order) {
+        // La clave se conserva para que el reintento no cree otra comanda.
+        notify("No pudimos crear la comanda. Revisa el menú.", "error");
+        return;
+      }
+      notify(
+        `${order.code} enviada a cocina · Mesa ${tableNumber}${round ? " · nueva ronda" : ""}`,
+      );
+      onBackToTable();
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-    notify(
-      `${order.code} enviada a cocina · Mesa ${tableNumber}${round ? " · nueva ronda" : ""}`,
-    );
-    onBackToTable();
   };
 
   return (
@@ -1345,10 +1364,14 @@ function OrderComposer({
           type="button"
           className="btn btn--primary btn--grow"
           onClick={submit}
-          disabled={!selectedLines.length}
+          disabled={!selectedLines.length || submitting}
         >
           <ChefHat size={16} />
-          {round ? "Enviar ronda a cocina" : "Enviar a cocina"}
+          {submitting
+            ? "Enviando a cocina..."
+            : round
+              ? "Enviar ronda a cocina"
+              : "Enviar a cocina"}
         </button>
       </div>
     </Modal>

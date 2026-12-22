@@ -91,6 +91,11 @@ import {
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
 import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import {
+  checkoutFingerprint,
+  clearCheckoutIdempotencyKey,
+  getCheckoutIdempotencyKey,
+} from "../lib/orderIdempotency";
 import { requiresDeliveryInstructions } from "../lib/deliveryAddress";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
@@ -262,6 +267,7 @@ export default function ClientApp() {
   const {
     state,
     activeOrder,
+    pendingOrder,
     cartItems,
     addToCart,
     ready,
@@ -276,6 +282,8 @@ export default function ClientApp() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // Pedido recuperado que se muestra en modo recibo dentro del checkout.
+  const [recoveryOrder, setRecoveryOrder] = useState<Order | null>(null);
   // El "vuelo" del producto abre el carrito 650 ms después. Si el cliente ya
   // abrió el carrito o pasó al checkout, ese temporizador no debe reabrirlo
   // encima del pago.
@@ -291,6 +299,13 @@ export default function ClientApp() {
   const openCart = () => {
     cancelCartOpenTimer();
     setCartOpen(true);
+  };
+
+  const openRecoveredCheckout = (order: Order) => {
+    cancelCartOpenTimer();
+    setCartOpen(false);
+    setRecoveryOrder(order);
+    setCheckoutOpen(true);
   };
 
   useEffect(() => cancelCartOpenTimer, []);
@@ -495,6 +510,14 @@ export default function ClientApp() {
             <ActiveOrderBanner order={activeOrder} onTrack={openTracking} />
           )}
 
+          {pendingOrder && pendingOrder.id !== activeOrder?.id && (
+            <ActiveOrderBanner
+              order={pendingOrder}
+              recovered
+              onTrack={() => openRecoveredCheckout(pendingOrder)}
+            />
+          )}
+
           <section className="menu-section" id="menu">
             <div className="menu-section__head">
               <div>
@@ -651,6 +674,7 @@ export default function ClientApp() {
         onCheckout={() => {
           cancelCartOpenTimer();
           setCartOpen(false);
+          setRecoveryOrder(null);
           setCheckoutOpen(true);
         }}
         onMenu={() => {
@@ -662,13 +686,19 @@ export default function ClientApp() {
 
       <CheckoutFlow
         open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
+        recoveryOrder={recoveryOrder}
+        onClose={() => {
+          setCheckoutOpen(false);
+          setRecoveryOrder(null);
+        }}
         onTrack={() => {
           setCheckoutOpen(false);
+          setRecoveryOrder(null);
           openTracking();
         }}
         onHome={() => {
           setCheckoutOpen(false);
+          setRecoveryOrder(null);
           goHome();
         }}
       />
@@ -873,7 +903,15 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
   );
 }
 
-function ActiveOrderBanner({ order, onTrack }: { order: Order; onTrack: () => void }) {
+function ActiveOrderBanner({
+  order,
+  onTrack,
+  recovered = false,
+}: {
+  order: Order;
+  onTrack: () => void;
+  recovered?: boolean;
+}) {
   const active = order.status !== "delivered";
   const dineIn = order.serviceType === "dine_in";
   const needsVerification = !order.whatsappConfirmedAt && order.status !== "delivered";
@@ -892,12 +930,20 @@ function ActiveOrderBanner({ order, onTrack }: { order: Order; onTrack: () => vo
         <span className="active-order__copy">
           <small>
             Pedido {order.code} · {dineIn ? orderLocation(order) : "a domicilio"} ·{" "}
-            {needsVerification ? "sin verificar por WhatsApp" : active ? "en curso" : "completado"}
+            {recovered && needsVerification
+              ? "recuperado · sin verificar por WhatsApp"
+              : needsVerification
+                ? "sin verificar por WhatsApp"
+                : active
+                  ? "en curso"
+                  : "completado"}
           </small>
           <strong>
-            {needsVerification
-              ? "Verifica tu pedido por WhatsApp para validarlo y evitar fraudes."
-              : dineIn
+            {recovered && needsVerification
+              ? "Recuperamos tu pedido pendiente. Ábrelo para verificarlo por WhatsApp."
+              : needsVerification
+                ? "Verifica tu pedido por WhatsApp para validarlo y evitar fraudes."
+                : dineIn
                 ? order.status === "delivered"
                   ? "Tu pedido fue servido en la mesa. ¡Buen provecho!"
                   : order.status === "ready"
@@ -919,7 +965,13 @@ function ActiveOrderBanner({ order, onTrack }: { order: Order; onTrack: () => vo
         <span className="active-order__meta">
           <StatusBadge status={order.status} serviceType={order.serviceType} />
           <span>
-            {active ? (dineIn ? "Servicio en mesa" : `Llega en ~${order.etaMinutes} min`) : "Ver detalle"}
+            {recovered && needsVerification
+              ? "Abrir pedido"
+              : active
+                ? dineIn
+                  ? "Servicio en mesa"
+                  : `Llega en ~${order.etaMinutes} min`
+                : "Ver detalle"}
             <ChevronRight size={15} />
           </span>
         </span>
@@ -1661,11 +1713,13 @@ function placeOrderErrorMessage(error: unknown): string {
 
 function CheckoutFlow({
   open,
+  recoveryOrder,
   onClose,
   onTrack,
   onHome,
 }: {
   open: boolean;
+  recoveryOrder?: Order | null;
   onClose: () => void;
   onTrack: () => void;
   onHome: () => void;
@@ -1767,6 +1821,12 @@ function CheckoutFlow({
       setScheduledTime("19:00");
       setAddressAttempts(0);
       setAddressHintShown(false);
+      if (recoveryOrder) {
+        // Recuperación: mostramos el recibo del pedido pendiente guardado en
+        // el servidor sin volver a crearlo.
+        setStep(2);
+        setSuccessOrder(recoveryOrder);
+      }
     }
     // Only reset when the checkout is opened, not on every cart change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1911,21 +1971,46 @@ function CheckoutFlow({
     const addressWithCity = /zipaquir/i.test(address)
       ? address
       : `${address}, ${storeInfo.city}`;
+    const orderCustomer: CustomerDetails = {
+      ...details,
+      serviceType: "delivery",
+      address: addressWithCity,
+      tableNumber: undefined,
+      tableZone: undefined,
+      addressNotes: deliveryNote,
+    };
+
+    // La misma huella produce la misma clave en reintentos y recargas del
+    // mismo intento; el servidor devuelve el primer pedido si ya se creó.
+    const fingerprint = checkoutFingerprint({
+      serviceType: "delivery",
+      tableNumber: null,
+      customerName: orderCustomer.name,
+      phone: orderCustomer.phone,
+      address: orderCustomer.address,
+      addressNotes: orderCustomer.addressNotes,
+      addressLatitude: orderCustomer.addressLatitude,
+      addressLongitude: orderCustomer.addressLongitude,
+      paymentMethod: payment,
+      tip: tipAmount,
+      etaMinutes: 38,
+      items: state.cart.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        notes: line.notes,
+      })),
+    });
+    const idempotencyKey = getCheckoutIdempotencyKey(fingerprint);
 
     try {
       const created = await placeOrder(
-        {
-          ...details,
-          serviceType: "delivery",
-          address: addressWithCity,
-          tableNumber: undefined,
-          tableZone: undefined,
-          addressNotes: deliveryNote,
-        },
+        orderCustomer,
         payment,
         tipAmount,
+        idempotencyKey,
       );
       if (created) {
+        clearCheckoutIdempotencyKey(idempotencyKey);
         setSuccessOrder(created);
         notify("Pedido registrado. Verifícalo por WhatsApp para validarlo", "info");
       } else {

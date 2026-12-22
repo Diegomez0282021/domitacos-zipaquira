@@ -21,11 +21,13 @@
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
     "@types/google.maps": "^3.67.1",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "26.1.0",
+    "pg": "^8.23.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
     "vitest": "4.1.12"

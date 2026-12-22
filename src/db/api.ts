@@ -1,5 +1,9 @@
 import { requireSupabase } from "./client";
 import {
+  createIdempotencyKey,
+  isValidIdempotencyKey,
+} from "../lib/orderIdempotency";
+import {
   orderFromRows,
   productFromRow,
   reviewFromRow,
@@ -481,9 +485,42 @@ export interface PlaceOrderInput {
   etaMinutes: number;
   items: Array<{ productId: string; quantity: number; notes?: string }>;
   waiter?: string;
+  /** Clave estable por intento; el servidor devuelve el primer pedido si se repite. */
+  idempotencyKey: string;
+}
+
+function parseOrderPayload(data: unknown): PlaceOrderPayload | null {
+  let payload = data;
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return null;
+    }
+  }
+  if (Array.isArray(payload)) payload = payload[0] ?? null;
+  if (!payload || typeof payload !== "object" || !("order" in payload)) {
+    return null;
+  }
+  const candidate = payload as {
+    order?: OrderRow | null;
+    items?: unknown;
+  };
+  if (!candidate.order || typeof candidate.order !== "object") return null;
+  return {
+    order: candidate.order,
+    items: Array.isArray(candidate.items)
+      ? (candidate.items as OrderItemPayload[])
+      : [],
+  };
 }
 
 export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
+  const idempotencyKey = input.idempotencyKey?.trim();
+  if (!isValidIdempotencyKey(idempotencyKey)) {
+    throw new Error("El pedido requiere una clave de idempotencia válida.");
+  }
+
   const supabase = requireSupabase();
   const { data, error } = await supabase.rpc("place_order", {
     p_service_type: input.serviceType,
@@ -503,26 +540,30 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
       notes: line.notes ?? "",
     })),
     p_waiter: input.waiter ?? null,
+    p_idempotency_key: idempotencyKey,
   });
-  if (error) fail(error);
+  if (error) {
+    if (error.code === "42501") {
+      throw new Error("La clave de idempotencia no pertenece a esta sesión.");
+    }
+    fail(error);
+  }
 
-  const payload = data as PlaceOrderPayload | null;
-  if (!payload?.order) {
+  const payload = parseOrderPayload(data);
+  if (!payload) {
     throw new Error("La base de datos no devolvió el pedido creado.");
   }
   // Si falla la lectura de mesas, no perdemos el pedido ya creado: la zona
   // se resuelve con el mapa local de respaldo.
   const zones = await fetchTables().catch(() => new Map<number, TableZone>());
-  return orderFromRows(
-    payload.order,
-    (payload.items ?? []) as OrderItemPayload[],
-    zones,
-  );
+  return orderFromRows(payload.order, payload.items, zones);
 }
 
 export async function placeTableOrderRemote(
   input: TableOrderInput,
 ): Promise<Order> {
+  const idempotencyKey =
+    input.idempotencyKey?.trim() || createIdempotencyKey();
   return placeOrderRemote({
     serviceType: "dine_in",
     tableNumber: input.tableNumber,
@@ -535,7 +576,94 @@ export async function placeTableOrderRemote(
     etaMinutes: 22,
     items: input.items,
     waiter: input.waiter,
+    idempotencyKey,
   });
+}
+
+/** Pedido propio no entregado, recuperado aunque la RLS aún no lo exponga. */
+export async function getPendingOrderRemote(): Promise<Order | null> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("get_my_pending_order");
+  if (error) fail(error);
+  const payload = parseOrderPayload(data);
+  if (!payload) return null;
+
+  const zones = await fetchTables().catch(() => new Map<number, TableZone>());
+  return orderFromRows(payload.order, payload.items, zones);
+}
+
+export interface OrderStatusUpdateResult {
+  id: string;
+  status: OrderStatus;
+  courier?: string;
+  paidAt?: number;
+  version: number;
+  updatedAt: number;
+  applied: boolean;
+}
+
+function orderStatusErrorMessage(error: {
+  code?: string | null;
+  message?: string | null;
+}): string | null {
+  switch (error.code) {
+    case "40001":
+      return "El pedido fue modificado por otra persona. Actualiza la lista e inténtalo de nuevo.";
+    case "23514":
+      return "Ese cambio de estado no está permitido para este pedido.";
+    case "42501":
+      return "Tu perfil no está autorizado para cambiar el estado de este pedido.";
+    case "P0002":
+      return "El pedido ya no existe.";
+    case "28000":
+      return "Tu sesión expiró. Inicia sesión de nuevo para actualizar el pedido.";
+    default:
+      return null;
+  }
+}
+
+function parseOrderStatusUpdate(data: unknown): OrderStatusUpdateResult {
+  let payload = data;
+  if (typeof payload === "string") {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      payload = null;
+    }
+  }
+  if (Array.isArray(payload)) payload = payload[0] ?? null;
+  if (!payload || typeof payload !== "object") {
+    throw new Error("Supabase no devolvió el estado actualizado del pedido.");
+  }
+  const row = payload as Record<string, unknown>;
+  const version = Number(row.version);
+  const updatedAt = Date.parse(String(row.updated_at ?? ""));
+  if (
+    typeof row.id !== "string" ||
+    typeof row.status !== "string" ||
+    !Number.isFinite(version) ||
+    !Number.isFinite(updatedAt) ||
+    typeof row.applied !== "boolean"
+  ) {
+    throw new Error("Supabase devolvió datos inválidos del pedido actualizado.");
+  }
+  const paidAt =
+    typeof row.paid_at === "string" && row.paid_at
+      ? Date.parse(row.paid_at)
+      : undefined;
+  return {
+    id: row.id,
+    status: row.status as OrderStatus,
+    courier:
+      typeof row.courier === "string" && row.courier.trim()
+        ? row.courier
+        : undefined,
+    paidAt:
+      paidAt !== undefined && Number.isFinite(paidAt) ? paidAt : undefined,
+    version,
+    updatedAt,
+    applied: row.applied,
+  };
 }
 
 export async function updateOrderStatusRemote(
@@ -543,16 +671,23 @@ export async function updateOrderStatusRemote(
   status: OrderStatus,
   courier?: string,
   paidAt?: number,
-): Promise<void> {
+  expectedVersion?: number,
+): Promise<OrderStatusUpdateResult> {
   const supabase = requireSupabase();
-  const patch: Record<string, unknown> = { status };
-  if (courier !== undefined) patch.courier = courier;
-  if (paidAt !== undefined) patch.paid_at = new Date(paidAt).toISOString();
-  const { error } = await supabase
-    .from("orders")
-    .update(patch)
-    .eq("id", orderId);
-  if (error) fail(error);
+  const { data, error } = await supabase.rpc("update_order_status", {
+    p_order_id: orderId,
+    p_status: status,
+    p_courier: courier ?? null,
+    p_paid_at:
+      paidAt !== undefined ? new Date(paidAt).toISOString() : null,
+    p_expected_version: expectedVersion ?? null,
+  });
+  if (error) {
+    const mapped = orderStatusErrorMessage(error);
+    if (mapped) throw new Error(mapped);
+    fail(error);
+  }
+  return parseOrderStatusUpdate(data);
 }
 
 export interface WhatsappConfirmationResult {

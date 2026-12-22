@@ -59,6 +59,7 @@ export interface OrderRow {
   table_released_at: string | null;
   whatsapp_confirmed_at: string | null;
   whatsapp_confirmed_by: string | null;
+  version?: number | null;
 }
 
 export interface OrderItemRow {
@@ -218,6 +219,10 @@ export function orderFromRows(
       ? timestamp(row.whatsapp_confirmed_at)
       : undefined,
     whatsappConfirmedBy: row.whatsapp_confirmed_by ?? undefined,
+    version:
+      row.version === null || row.version === undefined
+        ? undefined
+        : Number(row.version),
   };
 }
 

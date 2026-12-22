@@ -38,6 +38,14 @@ import {
   isWhatsappConfirmationVerified,
 } from "./lib/whatsappConfirmation";
 import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
+import {
+  clearCheckoutIdempotencyKey,
+  createIdempotencyKey,
+} from "./lib/orderIdempotency";
+import {
+  isRecoverablePendingOrder,
+  mergeRecoveredOrder,
+} from "./lib/orderRecovery";
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
@@ -51,6 +59,7 @@ import {
   fetchStaffAccountProfilesRemote,
   fetchStaff,
   getCustomerSession,
+  getPendingOrderRemote,
   getStaffSession,
   insertReviewRemote,
   insertStaffRemote,
@@ -144,6 +153,8 @@ interface AppContextValue {
   updatePassword: (password: string) => Promise<SignInResult>;
   productById: (id: string) => Product | undefined;
   activeOrder: Order | undefined;
+  /** Pedido propio no entregado recuperado del servidor (aunque no esté verificado). */
+  pendingOrder: Order | undefined;
   cartItems: number;
   setRole: (role: Role) => void;
   setTheme: (theme: Theme) => void;
@@ -164,6 +175,7 @@ interface AppContextValue {
     customer: CustomerDetails,
     payment: PaymentMethod,
     tip?: number,
+    idempotencyKey?: string,
   ) => Promise<Order | null>;
   placeTableOrder: (input: TableOrderInput) => Promise<Order | null>;
   releaseTable: (tableNumber: number) => Promise<boolean>;
@@ -365,6 +377,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const hydrated = useRef(false);
+  const [recoveredOrder, setRecoveredOrder] = useState<Order | null>(null);
+  const recoveredOrderRef = useRef<Order | null>(null);
+  const recoveryRequestRef = useRef(0);
+
+  const storeRecoveredOrder = useCallback((order: Order | null) => {
+    recoveredOrderRef.current = order;
+    setRecoveredOrder(order);
+  }, []);
+
+  const clearRecoveredOrder = useCallback(() => {
+    recoveryRequestRef.current += 1;
+    storeRecoveredOrder(null);
+  }, [storeRecoveredOrder]);
+
+  /**
+   * Recupera del servidor el pedido propio no entregado. La RLS de lectura
+   * directa oculta los pedidos sin verificar; esta RPC solo devuelve pedidos
+   * del usuario autenticado actual. Las respuestas viejas se descartan.
+   */
+  const syncPendingOrder = useCallback(async () => {
+    if (dataMode !== "supabase") return;
+    const requestId = ++recoveryRequestRef.current;
+    try {
+      const pending = await getPendingOrderRemote();
+      if (requestId !== recoveryRequestRef.current) return;
+      const next =
+        pending && isRecoverablePendingOrder(pending) ? pending : null;
+      storeRecoveredOrder(next);
+      if (next) {
+        setState((prev) => ({
+          ...prev,
+          orders: mergeRecoveredOrder(prev.orders, next),
+        }));
+      }
+    } catch (error) {
+      // Un fallo puntual de recuperación no borra el pedido ya recuperado.
+      reportDbError(error);
+    }
+  }, [storeRecoveredOrder]);
 
   // Persistencia: en local se guarda todo; en Supabase solo la interfaz.
   useEffect(() => {
@@ -399,13 +450,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshOrders = useCallback(async () => {
     if (dataMode !== "supabase") return;
+    const ordersPromise = fetchOrders();
+    const recoveryPromise = syncPendingOrder();
     try {
-      const orders = await fetchOrders();
-      setState((prev) => ({ ...prev, orders }));
+      const orders = await ordersPromise;
+      await recoveryPromise;
+      setState((prev) => ({
+        ...prev,
+        orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
+      }));
     } catch (error) {
       reportDbError(error);
     }
-  }, []);
+  }, [syncPendingOrder]);
 
   useEffect(() => {
     if (dataMode !== "supabase" || !ready) return;
@@ -449,9 +506,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchReviews(),
       fetchOrders(),
       session ? fetchStaff() : Promise.resolve([] as StaffMember[]),
+      session ? Promise.resolve() : syncPendingOrder(),
     ]);
-    setState((prev) => ({ ...prev, products, reviews, orders, staff }));
-  }, [staffSession]);
+    setState((prev) => ({
+      ...prev,
+      products,
+      reviews,
+      staff,
+      orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
+    }));
+  }, [staffSession, syncPendingOrder]);
 
   // Carga inicial de Supabase.
   useEffect(() => {
@@ -499,18 +563,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
           fetchReviews(),
           fetchOrders(),
           session ? fetchStaff() : Promise.resolve([] as StaffMember[]),
+          session ? Promise.resolve() : syncPendingOrder(),
         ]);
 
         setState((prev) => {
+          const mergedOrders = mergeRecoveredOrder(
+            orders,
+            recoveredOrderRef.current,
+          );
           // Si el usuario ya pidió algo mientras cargaba, no lo pisamos.
           const pendingRemote = prev.orders.filter(
-            (order) => !orders.some((item) => item.id === order.id),
+            (order) => !mergedOrders.some((item) => item.id === order.id),
           );
           return {
             ...prev,
             products,
             reviews,
-            orders: [...pendingRemote, ...orders],
+            orders: [...pendingRemote, ...mergedOrders],
             staff,
           };
         });
@@ -583,6 +652,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const session = await signInStaff(email, password);
       setCustomerSession(null);
       setStaffSession(session);
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
       setState((prev) => ({ ...prev, role: session.role }));
       await startMeseroShiftAfterLogin(session);
       const [staff, orders, products, reviews] = await Promise.all([
@@ -598,7 +669,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setAuthBusy(false);
     }
-  }, []);
+  }, [clearRecoveredOrder]);
 
   const signOut = useCallback(async () => {
     if (dataMode !== "supabase") return;
@@ -607,34 +678,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await signOutStaff();
       setStaffSession(null);
       setCustomerSession(null);
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
       setState((prev) => ({ ...prev, role: "client", staff: [] }));
       await ensureClientSession();
-      const [orders, reviews] = await Promise.all([fetchOrders(), fetchReviews()]);
-      setState((prev) => ({ ...prev, orders, reviews }));
+      const [orders, reviews] = await Promise.all([
+        fetchOrders(),
+        fetchReviews(),
+        syncPendingOrder(),
+      ]);
+      setState((prev) => ({
+        ...prev,
+        orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
+        reviews,
+      }));
     } catch (error) {
       reportDbError(error);
     } finally {
       setAuthBusy(false);
     }
-  }, []);
+  }, [clearRecoveredOrder, syncPendingOrder]);
 
   const applyCustomerSession = useCallback(
     async (session: CustomerSession) => {
       setCustomerSession(session);
       setStaffSession(null);
       setAuthOpen(false);
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
       try {
         const [orders, products, reviews] = await Promise.all([
           fetchOrders(),
           fetchProducts(),
           fetchReviews(),
+          syncPendingOrder(),
         ]);
+        const mergedOrders = mergeRecoveredOrder(
+          orders,
+          recoveredOrderRef.current,
+        );
         const active =
           orders.find((order) => order.status !== "delivered") ?? orders[0];
         setState((prev) => ({
           ...prev,
           role: "client",
-          orders,
+          orders: mergedOrders,
           products,
           reviews,
           activeOrderId: active?.id ?? null,
@@ -644,7 +732,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setState((prev) => ({ ...prev, role: "client" }));
       }
     },
-    [],
+    [clearRecoveredOrder, syncPendingOrder],
   );
 
   const updateStoreInfo = useCallback(async (info: StoreInfo) => {
@@ -685,6 +773,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setCustomerSession(null);
           setStaffSession(result.staff);
           setAuthOpen(false);
+          clearRecoveredOrder();
+          clearCheckoutIdempotencyKey();
           setState((prev) => ({ ...prev, role: result.staff.role }));
           await startMeseroShiftAfterLogin(result.staff);
           try {
@@ -718,7 +808,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: messageFrom(error) };
       }
     },
-    [applyCustomerSession],
+    [applyCustomerSession, clearRecoveredOrder],
   );
 
   const signInCustomer = useCallback(
@@ -790,6 +880,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await signOutStaff();
       setCustomerSession(null);
       setStaffSession(null);
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
       setState((prev) => ({
         ...prev,
         role: "client",
@@ -798,12 +890,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         cart: [],
       }));
       await ensureClientSession();
-      const [orders, reviews] = await Promise.all([fetchOrders(), fetchReviews()]);
-      setState((prev) => ({ ...prev, orders, reviews }));
+      const [orders, reviews] = await Promise.all([
+        fetchOrders(),
+        fetchReviews(),
+        syncPendingOrder(),
+      ]);
+      setState((prev) => ({
+        ...prev,
+        orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
+        reviews,
+      }));
     } catch (error) {
       reportDbError(error);
     }
-  }, []);
+  }, [clearRecoveredOrder, syncPendingOrder]);
 
   const requestPasswordReset = useCallback(
     async (email: string): Promise<SignInResult> => {
@@ -1003,6 +1103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       customer: CustomerDetails,
       payment: PaymentMethod,
       tip = 0,
+      idempotencyKey?: string,
     ): Promise<Order | null> => {
       if (!state.cart.length) return null;
 
@@ -1011,6 +1112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const tableNumber = dineIn ? (customer.tableNumber ?? 7) : undefined;
         const zone = dineIn ? (customer.tableZone ?? tableZone(tableNumber)) : undefined;
         const tipAmount = Math.max(0, Math.round(tip));
+        const key = idempotencyKey?.trim() || createIdempotencyKey();
         try {
           const order = await placeOrderRemote({
             serviceType: customer.serviceType,
@@ -1031,7 +1133,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
               quantity: line.quantity,
               notes: line.notes,
             })),
+            idempotencyKey: key,
           });
+          // El pedido recién creado es el pendiente propio hasta que el equipo
+          // lo valide o lo entregue; así se puede recuperar sin recargar.
+          recoveryRequestRef.current += 1;
+          storeRecoveredOrder(isRecoverablePendingOrder(order) ? order : null);
           setState((prev) => ({
             ...prev,
             orders: [order, ...prev.orders.filter((item) => item.id !== order.id)],
@@ -1113,7 +1220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       return order;
     },
-    [state.cart, state.orders, state.products],
+    [state.cart, state.orders, state.products, storeRecoveredOrder],
   );
 
   const updateOrderStatus = useCallback(
@@ -1143,7 +1250,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (dataMode !== "supabase") return;
       try {
-        await updateOrderStatusRemote(orderId, status, courier, autoPaidAt);
+        // La RPC valida la transición, bloquea la fila y compara la versión:
+        // si otra persona modificó el pedido, devuelve 40001 y reconciliamos.
+        const result = await updateOrderStatusRemote(
+          orderId,
+          status,
+          courier,
+          autoPaidAt,
+          existing?.version,
+        );
+        setState((prev) => ({
+          ...prev,
+          orders: prev.orders.map((order) =>
+            order.id === orderId
+              ? {
+                  ...order,
+                  status: result.status,
+                  updatedAt: result.updatedAt,
+                  courier: result.courier ?? order.courier,
+                  paidAt: result.paidAt ?? order.paidAt,
+                  version: result.version,
+                }
+              : order,
+          ),
+        }));
       } catch (error) {
         reportDbError(error);
         await refreshOrders();
@@ -1658,6 +1788,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const resetDemo = useCallback(() => {
+    clearRecoveredOrder();
+    clearCheckoutIdempotencyKey();
     if (dataMode === "supabase") {
       setState((prev) => ({
         ...prev,
@@ -1674,7 +1806,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     setState((prev) => ({ ...createInitialState(), role: prev.role }));
-  }, []);
+  }, [clearRecoveredOrder]);
 
   const productById = useCallback(
     (id: string) => state.products.find((product) => product.id === id),
@@ -1699,6 +1831,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [state.orders, state.activeOrderId],
   );
+  const pendingOrder = useMemo(() => {
+    if (!recoveredOrder) return undefined;
+    const live = state.orders.find((item) => item.id === recoveredOrder.id);
+    const current = live ?? recoveredOrder;
+    return isRecoverablePendingOrder(current) ? current : undefined;
+  }, [state.orders, recoveredOrder]);
   const canConfirmOrderWhatsApp = canConfirmWhatsapp(
     dataMode === "supabase" ? staffSession?.role : state.role,
   );
@@ -1727,6 +1865,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatePassword,
       productById,
       activeOrder,
+      pendingOrder,
       cartItems: cartCount(state.cart),
       setRole,
       setTheme,
@@ -1782,6 +1921,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatePassword,
       productById,
       activeOrder,
+      pendingOrder,
       setRole,
       setTheme,
       trackOrder,

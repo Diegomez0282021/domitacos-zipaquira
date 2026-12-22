@@ -92,19 +92,25 @@ select ok(
   'authenticated role cannot update confirmation columns directly'
 );
 select ok(
-  has_column_privilege(
+  not has_column_privilege(
     'authenticated',
     'public.orders',
     'status',
     'UPDATE'
   )
-  and has_column_privilege(
+  and not has_column_privilege(
     'authenticated',
     'public.orders',
     'courier',
     'UPDATE'
+  )
+  and not has_column_privilege(
+    'authenticated',
+    'public.orders',
+    'paid_at',
+    'UPDATE'
   ),
-  'authenticated role retains status and courier column updates'
+  'authenticated role cannot update status, courier or paid_at columns directly'
 );
 
 set local role authenticated;
@@ -211,10 +217,12 @@ select throws_ok(
   'confirmation columns cannot be changed through direct REST updates'
 );
 select lives_ok(
-  $$ update public.orders
-       set status = 'ready', courier = 'Domiciliario de prueba'
-     where id = '72000000-0000-0000-0000-000000000003' $$,
-  'staff can still update operational order fields'
+  $$ select public.update_order_status(
+       '72000000-0000-0000-0000-000000000003',
+       'ready',
+       'Domiciliario de prueba'
+     ) $$,
+  'staff can still update operational order fields through the status RPC'
 );
 
 select set_config('request.jwt.claim.sub', '71000000-0000-0000-0000-000000000001', true);
@@ -230,7 +238,7 @@ select is(
 );
 select is(
   (select count(*)::integer from public.order_status_history where order_id = '72000000-0000-0000-0000-000000000001'),
-  1,
+  2,
   'customer can read status history after staff verification'
 );
 
