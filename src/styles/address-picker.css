@@ -20,7 +20,7 @@
   display: block;
   width: 100%;
   min-height: 54px;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid rgba(33, 22, 17, 0.14);
   border-radius: 14px;
   background: var(--paper);
