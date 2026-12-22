@@ -153,9 +153,12 @@ Al quitar a alguien del equipo, la ficha se elimina y el perfil vinculado se
 degrada a `client`; no se borra la cuenta Auth ni el historial de pedidos. La
 app protege contra quitar al último perfil administrador.
 
-El trigger de `profiles` solo permite cambiar roles a un administrador
-autenticado, pero deja pasar los cambios hechos desde el **SQL Editor** (donde
-no hay `auth.uid()`). Eso permite el arranque inicial sin cuentas previas.
+El trigger de `profiles` permite a un administrador autenticado gestionar roles
+operativos del equipo, pero le impide asignar `superadmin`, modificar cuentas
+`superadmin` o cambiar su propio rol/permisos. Solo un `superadmin` puede
+gestionar permisos de superadministración. Los cambios hechos desde el
+**SQL Editor** (donde no hay `auth.uid()`) siguen permitidos para el arranque
+inicial, incluida la asignación de `superadmin`.
 
 ## Cómo funciona el frontend
 
