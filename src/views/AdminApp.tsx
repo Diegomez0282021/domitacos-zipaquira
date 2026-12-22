@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -101,6 +102,7 @@ import {
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "../lib/productPrice";
+import { PRODUCT_IMAGE_ACCEPT } from "../lib/productImage";
 import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
@@ -3659,27 +3661,65 @@ function ProductEditor({
   onClose: () => void;
   onSave: (product: Product) => void;
 }) {
+  const { uploadProductImage } = useApp();
   const [form, setForm] = useState<Product>(product ?? emptyProduct());
   const [priceInput, setPriceInput] = useState(
     String(product?.price ?? emptyProduct().price),
   );
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadRequestId = useRef(0);
 
   // Reset the form whenever a different product is opened.
   useEffect(() => {
     if (!open) return;
+    uploadRequestId.current += 1;
     const nextProduct = product ? { ...product } : emptyProduct();
     setForm(nextProduct);
     setPriceInput(String(nextProduct.price));
     setError("");
+    setUploading(false);
   }, [open, product]);
 
   const update = <K extends keyof Product>(key: K, value: Product[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const requestId = ++uploadRequestId.current;
+    setError("");
+    setUploading(true);
+    try {
+      const url = await uploadProductImage(form.id, file);
+      if (requestId === uploadRequestId.current) {
+        update("image", url);
+      }
+    } catch (uploadError) {
+      if (requestId === uploadRequestId.current) {
+        setError(
+          uploadError instanceof Error
+            ? uploadError.message
+            : "No se pudo subir la fotografía.",
+        );
+      }
+    } finally {
+      if (requestId === uploadRequestId.current) {
+        setUploading(false);
+      }
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (uploading) {
+      setError("Espera a que termine de subirse la fotografía.");
+      return;
+    }
     if (form.name.trim().length < 3) {
       setError("Agrega un nombre de al menos 3 caracteres.");
       return;
@@ -3811,7 +3851,37 @@ function ProductEditor({
           </label>
 
           <div className="editor-image-picker">
-            <span>Fotografía</span>
+            <div className="editor-image-picker__head">
+              <span>Fotografía</span>
+              <button
+                type="button"
+                className="btn btn--outline btn--sm editor-upload-button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+              >
+                <ImagePlus size={15} />
+                {uploading ? "Subiendo…" : "Subir foto"}
+              </button>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={PRODUCT_IMAGE_ACCEPT}
+              className="editor-image-input"
+              onChange={(event) => void handleImageFile(event)}
+              aria-label="Subir fotografía del producto"
+              disabled={uploading}
+            />
+            <small className="editor-image-hint">
+              JPG, PNG o WebP. Optimizamos la foto antes de guardarla (máx. 1600 px).
+            </small>
+            {form.image && !imageOptions.includes(form.image) && (
+              <div className="editor-image-current">
+                <img src={form.image} alt="Fotografía actual del producto" />
+                <span>Fotografía personalizada</span>
+              </div>
+            )}
+            <span className="editor-image-picker__caption">O elige una imagen de ejemplo</span>
             <div className="editor-image-grid">
               {imageOptions.map((image) => (
                 <button
@@ -3819,6 +3889,7 @@ function ProductEditor({
                   key={image}
                   className={form.image === image ? "is-active" : ""}
                   onClick={() => update("image", image)}
+                  disabled={uploading}
                 >
                   <img src={image} alt="" />
                   {form.image === image && (
@@ -3864,9 +3935,17 @@ function ProductEditor({
 
           <div className="editor-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
-            <button type="submit" className="btn btn--primary">
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={uploading}
+            >
               <Check size={16} />
-              {product ? "Guardar cambios" : "Agregar al menú"}
+              {uploading
+                ? "Subiendo foto…"
+                : product
+                  ? "Guardar cambios"
+                  : "Agregar al menú"}
             </button>
           </div>
         </div>

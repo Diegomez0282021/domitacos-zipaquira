@@ -43,6 +43,10 @@ import {
   createIdempotencyKey,
 } from "./lib/orderIdempotency";
 import {
+  blobToDataUrl,
+  prepareProductImage,
+} from "./lib/productImage";
+import {
   isRecoverablePendingOrder,
   mergeRecoveredOrder,
 } from "./lib/orderRecovery";
@@ -84,6 +88,7 @@ import {
   updateOrderStatusRemote,
   updateStaffMemberRemote,
   updatePasswordRemote,
+  uploadProductImageRemote,
   upsertProductRemote,
   type CustomerSession,
   type StaffSession,
@@ -189,6 +194,7 @@ interface AppContextValue {
     courier?: string,
   ) => Promise<void>;
   saveProduct: (product: Product) => Promise<void>;
+  uploadProductImage: (productId: string, file: File) => Promise<string>;
   deleteProduct: (id: string) => Promise<void>;
   toggleProductAvailability: (id: string) => Promise<void>;
   addStaffMember: (member: StaffMember) => Promise<void>;
@@ -1595,6 +1601,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [refreshProducts],
   );
 
+  const uploadProductImage = useCallback(
+    async (productId: string, file: File) => {
+      const prepared = await prepareProductImage(file);
+      if (dataMode === "supabase") {
+        return uploadProductImageRemote(
+          productId,
+          prepared.blob,
+          prepared.extension,
+        );
+      }
+      return blobToDataUrl(prepared.blob);
+    },
+    [],
+  );
+
   const deleteProduct = useCallback(
     async (id: string) => {
       setState((prev) => ({
@@ -1887,6 +1908,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reopenTable,
       updateOrderStatus,
       saveProduct,
+      uploadProductImage,
       deleteProduct,
       toggleProductAvailability,
       addStaffMember,
@@ -1942,6 +1964,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reopenTable,
       updateOrderStatus,
       saveProduct,
+      uploadProductImage,
       deleteProduct,
       toggleProductAvailability,
       addStaffMember,

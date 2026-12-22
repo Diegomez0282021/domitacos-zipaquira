@@ -4,6 +4,11 @@ import {
   isValidIdempotencyKey,
 } from "../lib/orderIdempotency";
 import {
+  buildProductImagePath,
+  PRODUCT_IMAGE_BUCKET,
+  type ProductImageExtension,
+} from "../lib/productImage";
+import {
   orderFromRows,
   productFromRow,
   reviewFromRow,
@@ -816,6 +821,33 @@ export async function upsertProductRemote(product: Product): Promise<void> {
     { onConflict: "id" },
   );
   if (error) fail(error);
+}
+
+export async function uploadProductImageRemote(
+  productId: string,
+  image: Blob,
+  extension: ProductImageExtension,
+): Promise<string> {
+  const supabase = requireSupabase();
+  const path = buildProductImagePath(productId, extension);
+  const { error } = await supabase.storage
+    .from(PRODUCT_IMAGE_BUCKET)
+    .upload(path, image, {
+      contentType: image.type || "image/jpeg",
+      cacheControl: "31536000",
+      upsert: false,
+    });
+  if (error) {
+    if (
+      String(error.statusCode) === "403" ||
+      /row-level security|not authorized/i.test(error.message ?? "")
+    ) {
+      throw new Error("Solo un administrador puede subir imágenes de productos.");
+    }
+    fail(error);
+  }
+  return supabase.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(path).data
+    .publicUrl;
 }
 
 export async function deleteProductRemote(productId: string): Promise<void> {

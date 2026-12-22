@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, from } = vi.hoisted(() => ({
+const { rpc, from, storageFrom } = vi.hoisted(() => ({
   rpc: vi.fn(),
   from: vi.fn(),
+  storageFrom: vi.fn(),
 }));
 
 vi.mock("./client", () => ({
-  requireSupabase: () => ({ rpc, from }),
+  requireSupabase: () => ({
+    rpc,
+    from,
+    storage: { from: storageFrom },
+  }),
 }));
 
 import {
@@ -15,6 +20,7 @@ import {
   placeOrderRemote,
   placeTableOrderRemote,
   updateOrderStatusRemote,
+  uploadProductImageRemote,
 } from "./api";
 
 const orderRow = {
@@ -355,5 +361,73 @@ describe("updateOrderStatusRemote", () => {
     await expect(
       updateOrderStatusRemote(orderRow.id, "ready", undefined, undefined, 1),
     ).rejects.toThrow("Supabase devolvió datos inválidos del pedido actualizado.");
+  });
+});
+
+describe("uploadProductImageRemote", () => {
+  const upload = vi.fn();
+  const getPublicUrl = vi.fn();
+
+  beforeEach(() => {
+    upload.mockReset();
+    getPublicUrl.mockReset();
+    storageFrom.mockReset();
+    storageFrom.mockReturnValue({ upload, getPublicUrl });
+  });
+
+  it("uploads to the product-images bucket and returns the public URL", async () => {
+    upload.mockResolvedValue({ data: { path: "products/taco-birria/foto.jpg" }, error: null });
+    getPublicUrl.mockReturnValue({
+      data: {
+        publicUrl:
+          "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco-birria/foto.jpg",
+      },
+    });
+    const image = new Blob(["foto"], { type: "image/jpeg" });
+
+    const url = await uploadProductImageRemote("taco-birria", image, "jpg");
+
+    expect(storageFrom).toHaveBeenCalledWith("product-images");
+    expect(upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^products\/taco-birria\/[^/]+\.jpg$/),
+      image,
+      {
+        contentType: "image/jpeg",
+        cacheControl: "31536000",
+        upsert: false,
+      },
+    );
+    expect(getPublicUrl).toHaveBeenCalledWith(
+      expect.stringMatching(/^products\/taco-birria\/[^/]+\.jpg$/),
+    );
+    expect(url).toContain("/storage/v1/object/public/product-images/");
+  });
+
+  it("translates a storage RLS rejection into an actionable message", async () => {
+    upload.mockResolvedValue({
+      data: null,
+      error: {
+        message: "new row violates row-level security policy",
+        statusCode: "403",
+      },
+    });
+    const image = new Blob(["foto"], { type: "image/jpeg" });
+
+    await expect(
+      uploadProductImageRemote("taco-birria", image, "jpg"),
+    ).rejects.toThrow("Solo un administrador puede subir imágenes de productos.");
+    expect(getPublicUrl).not.toHaveBeenCalled();
+  });
+
+  it("propagates other storage errors", async () => {
+    upload.mockResolvedValue({
+      data: null,
+      error: { message: "Payload too large", statusCode: "413" },
+    });
+    const image = new Blob(["foto"], { type: "image/jpeg" });
+
+    await expect(
+      uploadProductImageRemote("taco-birria", image, "jpg"),
+    ).rejects.toThrow("Payload too large");
   });
 });
