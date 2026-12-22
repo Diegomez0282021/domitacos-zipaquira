@@ -18,10 +18,12 @@ const isZipaquiraAddress = (address: string) =>
 export function ZipaquiraAddressPicker({
   value,
   onChange,
+  onInput,
   error,
 }: {
   value: string;
   onChange: (selection: SelectedAddress) => void;
+  onInput?: (value: string) => void;
   error?: string;
 }) {
   const autocompleteRef = useRef<HTMLDivElement>(null);
@@ -72,6 +74,14 @@ export function ZipaquiraAddressPicker({
       autocomplete.setAttribute("aria-label", "Dirección de entrega");
       autocompleteRef.current.appendChild(autocomplete);
 
+      autocomplete.addEventListener(
+        "input",
+        () => {
+          const currentValue = (autocomplete as HTMLElement & { value?: string })
+            .value;
+          onInput?.(currentValue ?? "");
+        },
+      );
       autocomplete.addEventListener(
         "gmp-select",
         async (event: Event) => {
@@ -165,7 +175,7 @@ export function ZipaquiraAddressPicker({
         autocompleteRef.current.removeChild(autocomplete);
       }
     };
-  }, [onChange, value]);
+  }, [onChange, onInput]);
 
   return (
     <div className="zipaquirá-address-picker">
