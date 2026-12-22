@@ -1782,18 +1782,23 @@ function CheckoutFlow({
     if (details.phone.replace(/\D/g, "").length < 7)
       next.phone = "El teléfono es obligatorio para llamarte si hay algún problema.";
     const address = details.address.trim();
-    if (address.length < 8) {
-      next.address =
-        "Escribe la dirección completa: calle o carrera, número y barrio.";
-    } else if (!/\d/.test(address)) {
-      next.address = "Incluye el número de la dirección. Ej: Calle 4 # 6-12.";
-    } else if (
-      !/(calle|cll|carrera|cra|avenida|av\.?|diagonal|transversal|autopista|km|manzana|mz|barrio|vereda|centro)/i.test(
-        address,
-      )
-    ) {
-      next.address =
-        "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
+    const hasVerifiedAddress =
+      Number.isFinite(details.addressLatitude) &&
+      Number.isFinite(details.addressLongitude);
+    if (!hasVerifiedAddress) {
+      if (address.length < 8) {
+        next.address =
+          "Escribe la dirección completa: calle o carrera, número y barrio.";
+      } else if (!/\d/.test(address)) {
+        next.address = "Incluye el número de la dirección. Ej: Calle 4 # 6-12.";
+      } else if (
+        !/(calle|cll|carrera|cra|avenida|av\.?|diagonal|transversal|autopista|km|manzana|mz|barrio|vereda|centro)/i.test(
+          address,
+        )
+      ) {
+        next.address =
+          "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
+      }
     }
     if (
       details.serviceType === "delivery" &&
