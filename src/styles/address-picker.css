@@ -19,20 +19,11 @@
 .zipaquirá-address-picker__input > gmp-place-autocomplete {
   display: block;
   width: 100%;
-  min-height: 54px;
   overflow: visible;
-  border: 1px solid rgba(33, 22, 17, 0.14);
-  border-radius: 14px;
-  background: var(--paper);
-  color: var(--ink);
   font-family: var(--font-body);
   font-size: 16px;
   font-weight: 500;
   --gmpx-font-family-base: var(--font-body);
-  --gmpx-font-size-base: 16px;
-  --gmpx-color-surface: var(--paper);
-  --gmpx-color-on-surface: var(--ink);
-  --gmpx-color-on-surface-variant: var(--muted);
 }
 
 .zipaquirá-address-picker__hint {
