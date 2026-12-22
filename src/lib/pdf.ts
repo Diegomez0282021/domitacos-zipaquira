@@ -271,6 +271,17 @@ export function downloadOrderPdf(order: Order, store: StoreInfo = STORE): void {
     leftY,
     columnWidth,
   );
+  leftY += 3;
+  leftY = labelValue(
+    doc,
+    order.serviceType === "dine_in" ? "Mesero" : "Domiciliario",
+    order.serviceType === "dine_in"
+      ? order.waiter || "Sin asignar"
+      : order.courier || "Sin asignar",
+    leftX,
+    leftY,
+    columnWidth,
+  );
 
   rightY = labelValue(
     doc,

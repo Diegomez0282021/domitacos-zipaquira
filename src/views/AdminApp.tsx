@@ -610,6 +610,8 @@ export default function AdminApp() {
         "Cliente",
         "Teléfono",
         "Dirección",
+        "Mesero",
+        "Domiciliario",
         "Estado",
         "Ítems",
         "Subtotal",
@@ -626,6 +628,8 @@ export default function AdminApp() {
         order.customerName,
         order.phone,
         orderLocation(order),
+        order.waiter ?? "",
+        order.courier ?? "",
         adminStatusLabel(order),
         orderItemsCount(order),
         order.subtotal,
@@ -3537,8 +3541,12 @@ function OrderDetailDrawer({
         <div>
           {dineIn ? <UtensilsCrossed size={15} /> : <Bike size={15} />}
           <span>
-            <small>{dineIn ? "Servicio" : "Domiciliario"}</small>
-            <strong>{dineIn ? `${orderLocation(order)} · Local físico` : order.courier || "Asignación pendiente"}</strong>
+            <small>{dineIn ? "Mesero" : "Domiciliario"}</small>
+            <strong>
+              {dineIn
+                ? order.waiter || "Asignación pendiente"
+                : order.courier || "Asignación pendiente"}
+            </strong>
           </span>
         </div>
       </div>
