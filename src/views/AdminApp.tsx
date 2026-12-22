@@ -9,6 +9,8 @@ import {
 } from "react";
 import {
   ArrowDownRight,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Banknote,
   BarChart3,
@@ -39,6 +41,7 @@ import {
   Phone,
   Plus,
   Printer,
+  RefreshCw,
   Search,
   ShoppingBag,
   SlidersHorizontal,
@@ -67,6 +70,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  ProductImage,
   Review,
   StaffAccountProfile,
   StaffMember,
@@ -102,7 +106,13 @@ import {
   parseCopPriceInput,
   sanitizeCopPriceInput,
 } from "../lib/productPrice";
-import { PRODUCT_IMAGE_ACCEPT } from "../lib/productImage";
+import {
+  newProductImageId,
+  PRODUCT_IMAGE_ACCEPT,
+  PRODUCT_IMAGE_MAX_GALLERY,
+  productGallery,
+  productImageStoragePath,
+} from "../lib/productImage";
 import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
@@ -3650,6 +3660,22 @@ function emptyProduct(): Product {
   };
 }
 
+function initialProductGallery(product: Product | null): ProductImage[] {
+  if (product) {
+    const gallery = productGallery(product);
+    if (gallery.length > 0) return gallery;
+  }
+  return [{ id: newProductImageId(), url: imageOptions[0] }];
+}
+
+function uploadedProductImage(url: string): ProductImage {
+  return {
+    id: newProductImageId(),
+    url,
+    storagePath: productImageStoragePath(url) ?? undefined,
+  };
+}
+
 function ProductEditor({
   open,
   product,
@@ -3663,44 +3689,97 @@ function ProductEditor({
 }) {
   const { uploadProductImage } = useApp();
   const [form, setForm] = useState<Product>(product ?? emptyProduct());
+  const [gallery, setGallery] = useState<ProductImage[]>(() =>
+    initialProductGallery(product),
+  );
   const [priceInput, setPriceInput] = useState(
     String(product?.price ?? emptyProduct().price),
   );
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadProgress, setUploadProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceIndexRef = useRef<number | null>(null);
   const uploadRequestId = useRef(0);
 
   // Reset the form whenever a different product is opened.
   useEffect(() => {
-    if (!open) return;
     uploadRequestId.current += 1;
+    replaceIndexRef.current = null;
+    if (!open) {
+      setUploading(false);
+      setUploadProgress(null);
+      return;
+    }
     const nextProduct = product ? { ...product } : emptyProduct();
     setForm(nextProduct);
+    setGallery(initialProductGallery(product));
     setPriceInput(String(nextProduct.price));
     setError("");
     setUploading(false);
+    setUploadProgress(null);
   }, [open, product]);
 
   const update = <K extends keyof Product>(key: K, value: Product[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  // En un producto nuevo, la primera tanda de fotos reemplaza la imagen de
+  // ejemplo inicial para que la primera foto subida sea la portada.
+  const appendUploaded = (
+    prev: ProductImage[],
+    uploaded: ProductImage[],
+  ): ProductImage[] => {
+    const replacePlaceholder =
+      !product && prev.length === 1 && imageOptions.includes(prev[0].url);
+    const base = replacePlaceholder ? [] : prev;
+    return [...base, ...uploaded].slice(0, PRODUCT_IMAGE_MAX_GALLERY);
+  };
 
+  const handleAddFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+
+    const availableSlots = PRODUCT_IMAGE_MAX_GALLERY - gallery.length;
+    if (availableSlots <= 0) {
+      setError(
+        `Puedes guardar hasta ${PRODUCT_IMAGE_MAX_GALLERY} fotos por producto.`,
+      );
+      return;
+    }
+
+    const selected = files.slice(0, availableSlots);
     const requestId = ++uploadRequestId.current;
-    setError("");
+    setError(
+      files.length > availableSlots
+        ? `Solo se agregaron ${availableSlots} fotos; el máximo es ${PRODUCT_IMAGE_MAX_GALLERY}.`
+        : "",
+    );
     setUploading(true);
+    setUploadProgress({ done: 0, total: selected.length });
+    const uploaded: ProductImage[] = [];
+
     try {
-      const url = await uploadProductImage(form.id, file);
+      for (const file of selected) {
+        const url = await uploadProductImage(form.id, file);
+        uploaded.push(uploadedProductImage(url));
+        if (requestId === uploadRequestId.current) {
+          setUploadProgress({ done: uploaded.length, total: selected.length });
+        }
+      }
       if (requestId === uploadRequestId.current) {
-        update("image", url);
+        setGallery((prev) => appendUploaded(prev, uploaded));
       }
     } catch (uploadError) {
       if (requestId === uploadRequestId.current) {
+        if (uploaded.length > 0) {
+          setGallery((prev) => appendUploaded(prev, uploaded));
+        }
         setError(
           uploadError instanceof Error
             ? uploadError.message
@@ -3710,14 +3789,98 @@ function ProductEditor({
     } finally {
       if (requestId === uploadRequestId.current) {
         setUploading(false);
+        setUploadProgress(null);
       }
     }
+  };
+
+  const handleReplaceFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    const targetIndex = replaceIndexRef.current;
+    replaceIndexRef.current = null;
+    if (!file || targetIndex === null) return;
+
+    const requestId = ++uploadRequestId.current;
+    setError("");
+    setUploading(true);
+    setUploadProgress({ done: 0, total: 1 });
+    try {
+      const url = await uploadProductImage(form.id, file);
+      if (requestId === uploadRequestId.current) {
+        setGallery((prev) =>
+          prev.map((image, index) =>
+            index === targetIndex ? uploadedProductImage(url) : image,
+          ),
+        );
+      }
+    } catch (uploadError) {
+      if (requestId === uploadRequestId.current) {
+        setError(
+          uploadError instanceof Error
+            ? uploadError.message
+            : "No se pudo reemplazar la fotografía.",
+        );
+      }
+    } finally {
+      if (requestId === uploadRequestId.current) {
+        setUploading(false);
+        setUploadProgress(null);
+      }
+    }
+  };
+
+  const markAsCover = (index: number) => {
+    setGallery((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      const [selected] = next.splice(index, 1);
+      return [selected, ...next];
+    });
+  };
+
+  const moveImage = (index: number, direction: -1 | 1) => {
+    setGallery((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const removeImage = (index: number) => {
+    if (gallery.length <= 1) {
+      setError("El producto necesita al menos una fotografía.");
+      return;
+    }
+    setGallery((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const addStockImage = (url: string) => {
+    setError("");
+    const existingIndex = gallery.findIndex((image) => image.url === url);
+    if (existingIndex >= 0) {
+      if (existingIndex > 0) markAsCover(existingIndex);
+      return;
+    }
+    if (gallery.length >= PRODUCT_IMAGE_MAX_GALLERY) {
+      setError(
+        `Puedes guardar hasta ${PRODUCT_IMAGE_MAX_GALLERY} fotos por producto.`,
+      );
+      return;
+    }
+    setGallery((prev) => [...prev, { id: newProductImageId(), url }]);
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (uploading) {
       setError("Espera a que termine de subirse la fotografía.");
+      return;
+    }
+    if (gallery.length === 0) {
+      setError("Agrega al menos una fotografía para el producto.");
       return;
     }
     if (form.name.trim().length < 3) {
@@ -3734,8 +3897,21 @@ function ProductEditor({
       );
       return;
     }
-    onSave({ ...form, name: form.name.trim(), description: form.description.trim() });
+    onSave({
+      ...form,
+      name: form.name.trim(),
+      description: form.description.trim(),
+      image: gallery[0].url,
+      images: gallery,
+    });
   };
+
+  const coverImage = gallery[0]?.url ?? form.image;
+  const uploadLabel = uploadProgress
+    ? uploadProgress.total > 1
+      ? `Subiendo ${uploadProgress.done}/${uploadProgress.total}…`
+      : "Subiendo…"
+    : "Subir fotos";
 
   return (
     <Modal
@@ -3758,7 +3934,7 @@ function ProductEditor({
         </div>
 
         <div className="editor-preview">
-          <img src={form.image} alt="Vista previa del producto" />
+          <img src={coverImage} alt="Vista previa del producto" />
           <div>
             <span className="product-card__category">{form.category}</span>
             <strong>{form.name || "Nombre del producto"}</strong>
@@ -3852,51 +4028,161 @@ function ProductEditor({
 
           <div className="editor-image-picker">
             <div className="editor-image-picker__head">
-              <span>Fotografía</span>
+              <span>
+                Fotos del producto{" "}
+                <em>{gallery.length}/{PRODUCT_IMAGE_MAX_GALLERY}</em>
+              </span>
               <button
                 type="button"
                 className="btn btn--outline btn--sm editor-upload-button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                onClick={() => addInputRef.current?.click()}
+                disabled={uploading || gallery.length >= PRODUCT_IMAGE_MAX_GALLERY}
               >
                 <ImagePlus size={15} />
-                {uploading ? "Subiendo…" : "Subir foto"}
+                {uploadLabel}
               </button>
             </div>
             <input
-              ref={fileInputRef}
+              ref={addInputRef}
+              type="file"
+              accept={PRODUCT_IMAGE_ACCEPT}
+              multiple
+              className="editor-image-input"
+              onChange={(event) => void handleAddFiles(event)}
+              aria-label="Subir fotografías del producto"
+              disabled={uploading}
+            />
+            <input
+              ref={replaceInputRef}
               type="file"
               accept={PRODUCT_IMAGE_ACCEPT}
               className="editor-image-input"
-              onChange={(event) => void handleImageFile(event)}
-              aria-label="Subir fotografía del producto"
+              onChange={(event) => void handleReplaceFile(event)}
+              aria-label="Reemplazar fotografía del producto"
               disabled={uploading}
             />
             <small className="editor-image-hint">
-              JPG, PNG o WebP. Optimizamos la foto antes de guardarla (máx. 1600 px).
+              JPG, PNG o WebP. Puedes subir varias a la vez; la primera es la
+              portada. Máximo {PRODUCT_IMAGE_MAX_GALLERY} fotos por producto.
             </small>
-            {form.image && !imageOptions.includes(form.image) && (
-              <div className="editor-image-current">
-                <img src={form.image} alt="Fotografía actual del producto" />
-                <span>Fotografía personalizada</span>
+
+            {gallery.length > 0 && (
+              <div className="editor-gallery">
+                {gallery.map((image, index) => (
+                  <article
+                    className={`editor-gallery__item ${index === 0 ? "is-cover" : ""}`}
+                    key={image.id}
+                  >
+                    <div className="editor-gallery__thumb">
+                      <img
+                        src={image.url}
+                        alt={`Foto ${index + 1} de ${form.name || "producto"}`}
+                      />
+                      {index === 0 && (
+                        <span className="editor-gallery__cover-badge">
+                          <Star size={10} fill="currentColor" /> Portada
+                        </span>
+                      )}
+                    </div>
+                    <div className="editor-gallery__actions">
+                      <div className="editor-gallery__cover-row">
+                        {index === 0 ? (
+                          <span className="editor-gallery__cover-label">
+                            <Check size={12} /> Portada del menú
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="editor-gallery__cover-button"
+                            onClick={() => markAsCover(index)}
+                            disabled={uploading}
+                          >
+                            <Star size={12} /> Usar como portada
+                          </button>
+                        )}
+                      </div>
+                      <div className="editor-gallery__controls">
+                        <button
+                          type="button"
+                          onClick={() => moveImage(index, -1)}
+                          disabled={uploading || index === 0}
+                          aria-label={`Mover foto ${index + 1} a la izquierda`}
+                          title="Mover antes"
+                        >
+                          <ArrowLeft size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveImage(index, 1)}
+                          disabled={uploading || index === gallery.length - 1}
+                          aria-label={`Mover foto ${index + 1} a la derecha`}
+                          title="Mover después"
+                        >
+                          <ArrowRight size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            replaceIndexRef.current = index;
+                            replaceInputRef.current?.click();
+                          }}
+                          disabled={uploading}
+                          aria-label={`Reemplazar foto ${index + 1}`}
+                        >
+                          <RefreshCw size={13} /> Reemplazar
+                        </button>
+                        <button
+                          type="button"
+                          className="is-danger"
+                          onClick={() => removeImage(index)}
+                          disabled={uploading || gallery.length <= 1}
+                          aria-label={`Eliminar foto ${index + 1}`}
+                          title={
+                            gallery.length <= 1
+                              ? "El producto necesita al menos una foto"
+                              : "Eliminar foto"
+                          }
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
-            <span className="editor-image-picker__caption">O elige una imagen de ejemplo</span>
+
+            <span className="editor-image-picker__caption">
+              O elige una imagen de ejemplo (se agrega a la galería)
+            </span>
             <div className="editor-image-grid">
-              {imageOptions.map((image) => (
-                <button
-                  type="button"
-                  key={image}
-                  className={form.image === image ? "is-active" : ""}
-                  onClick={() => update("image", image)}
-                  disabled={uploading}
-                >
-                  <img src={image} alt="" />
-                  {form.image === image && (
-                    <span><Check size={13} /></span>
-                  )}
-                </button>
-              ))}
+              {imageOptions.map((image) => {
+                const isCover = coverImage === image;
+                const isIncluded = gallery.some((item) => item.url === image);
+                return (
+                  <button
+                    type="button"
+                    key={image}
+                    className={
+                      isCover ? "is-active" : isIncluded ? "is-included" : ""
+                    }
+                    onClick={() => addStockImage(image)}
+                    disabled={uploading}
+                    title={
+                      isCover
+                        ? "Portada actual"
+                        : isIncluded
+                          ? "Usar como portada"
+                          : "Agregar a la galería"
+                    }
+                  >
+                    <img src={image} alt="" />
+                    {isCover && (
+                      <span><Check size={13} /></span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

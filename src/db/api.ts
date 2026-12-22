@@ -6,6 +6,7 @@ import {
 import {
   buildProductImagePath,
   PRODUCT_IMAGE_BUCKET,
+  productImageStoragePath,
   type ProductImageExtension,
 } from "../lib/productImage";
 import {
@@ -17,6 +18,7 @@ import {
   type OrderItemRow,
   type OrderRow,
   type PlaceOrderPayload,
+  type ProductImageRow,
   type ProductRow,
   type ProfileRow,
   type ReviewRow,
@@ -27,6 +29,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   Product,
+  ProductImage,
   Review,
   Role,
   StaffAccountProfile,
@@ -146,7 +149,30 @@ export async function fetchProducts(): Promise<Product[]> {
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   if (error) fail(error);
-  return ((data ?? []) as ProductRow[]).map(productFromRow);
+
+  const rows = (data ?? []) as ProductRow[];
+
+  // La galería se consulta aparte para que el menú siga funcionando con
+  // products.image mientras la migración de product_images no esté aplicada.
+  const { data: imageData, error: imageError } = await supabase
+    .from("product_images")
+    .select("id, product_id, image_url, storage_path, sort_order, created_at")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (!imageError && imageData) {
+    const byProduct = new Map<string, ProductImageRow[]>();
+    for (const image of imageData as ProductImageRow[]) {
+      const list = byProduct.get(image.product_id) ?? [];
+      list.push(image);
+      byProduct.set(image.product_id, list);
+    }
+    for (const row of rows) {
+      row.product_images = byProduct.get(row.id) ?? [];
+    }
+  }
+
+  return rows.map(productFromRow);
 }
 
 export async function fetchOrders(): Promise<Order[]> {
@@ -784,14 +810,47 @@ export async function reopenTableRemote(tableNumber: number): Promise<boolean> {
 
 export async function upsertProductRemote(product: Product): Promise<void> {
   const supabase = requireSupabase();
+  const gallery = product.images
+    ? product.images.filter((image) => Boolean(image.url?.trim()))
+    : null;
+  const coverImage =
+    gallery && gallery.length > 0 ? gallery[0].url : product.image;
+
   const { data: current, error: readError } = await supabase
     .from("products")
-    .select("sort_order")
+    .select("sort_order, image")
     .eq("id", product.id)
     .maybeSingle();
   if (readError) fail(readError);
 
-  let sortOrder = (current as { sort_order: number } | null)?.sort_order;
+  const previousProduct = current as {
+    sort_order?: number;
+    image?: string | null;
+  } | null;
+  const previousCoverPath = productImageStoragePath(
+    String(previousProduct?.image ?? ""),
+  );
+  let previousPaths: string[] = previousCoverPath ? [previousCoverPath] : [];
+  if (gallery !== null) {
+    const { data: existing, error: existingError } = await supabase
+      .from("product_images")
+      .select("image_url, storage_path")
+      .eq("product_id", product.id);
+    if (existingError) fail(existingError);
+    previousPaths = [
+      ...previousPaths,
+      ...(
+        (existing ?? []) as Array<{
+          image_url: string;
+          storage_path: string | null;
+        }>
+      )
+        .map((row) => row.storage_path ?? productImageStoragePath(row.image_url))
+        .filter((path): path is string => Boolean(path)),
+    ];
+  }
+
+  let sortOrder = previousProduct?.sort_order;
   if (sortOrder === undefined) {
     const { data: last, error: lastError } = await supabase
       .from("products")
@@ -810,7 +869,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
       description: product.description,
       price: Math.max(0, Math.round(product.price)),
       category: product.category,
-      image: product.image,
+      image: coverImage,
       badge: product.badge ?? null,
       spicy: product.spicy,
       available: product.available,
@@ -821,6 +880,102 @@ export async function upsertProductRemote(product: Product): Promise<void> {
     { onConflict: "id" },
   );
   if (error) fail(error);
+
+  if (gallery !== null) {
+    await replaceProductImagesRemote(product.id, gallery);
+    const desiredPaths = new Set(
+      gallery
+        .map((image) => image.storagePath ?? productImageStoragePath(image.url))
+        .filter((path): path is string => Boolean(path)),
+    );
+    await deleteUnusedProductImagesRemote(
+      previousPaths.filter((path) => !desiredPaths.has(path)),
+    );
+  }
+}
+
+export async function replaceProductImagesRemote(
+  productId: string,
+  images: ProductImage[],
+): Promise<void> {
+  const supabase = requireSupabase();
+  const payload = images
+    .filter((image) => Boolean(image.url?.trim()))
+    .map((image, index) => ({
+      image_url: image.url.trim(),
+      storage_path:
+        image.storagePath ?? productImageStoragePath(image.url) ?? null,
+      sort_order: index,
+    }));
+  const { error } = await supabase.rpc("replace_product_images", {
+    p_product_id: productId,
+    p_images: payload,
+  });
+  if (error) {
+    if (
+      String(error.code) === "42501" ||
+      /permission denied|row-level security|not authorized|no autorizado/i.test(
+        error.message ?? "",
+      )
+    ) {
+      throw new Error(
+        "Solo un administrador puede administrar las fotos del producto.",
+      );
+    }
+    fail(error);
+  }
+}
+
+/**
+ * Elimina de Storage solo las rutas que ya no referencia ninguna galería ni
+ * products.image. Se usa tras reemplazar/eliminar fotos o productos.
+ */
+export async function deleteUnusedProductImagesRemote(
+  storagePaths: Array<string | null | undefined>,
+): Promise<void> {
+  const paths = [
+    ...new Set(storagePaths.filter((path): path is string => Boolean(path))),
+  ];
+  if (paths.length === 0) return;
+
+  const supabase = requireSupabase();
+  const storage = supabase.storage.from(PRODUCT_IMAGE_BUCKET);
+
+  for (const path of paths) {
+    try {
+      const publicUrl = storage.getPublicUrl(path).data.publicUrl;
+
+      const { data: galleryByPath, error: galleryByPathError } = await supabase
+        .from("product_images")
+        .select("id")
+        .eq("storage_path", path)
+        .limit(1);
+      if (galleryByPathError) throw galleryByPathError;
+      if (galleryByPath && galleryByPath.length > 0) continue;
+
+      const { data: galleryByUrl, error: galleryByUrlError } = await supabase
+        .from("product_images")
+        .select("id")
+        .eq("image_url", publicUrl)
+        .limit(1);
+      if (galleryByUrlError) throw galleryByUrlError;
+      if (galleryByUrl && galleryByUrl.length > 0) continue;
+
+      const { data: productByUrl, error: productByUrlError } = await supabase
+        .from("products")
+        .select("id")
+        .eq("image", publicUrl)
+        .limit(1);
+      if (productByUrlError) throw productByUrlError;
+      if (productByUrl && productByUrl.length > 0) continue;
+
+      const { error: removeError } = await storage.remove([path]);
+      if (removeError) throw removeError;
+    } catch {
+      // La limpieza es best-effort: el producto ya quedó guardado y nunca se
+      // borra un archivo si falla la verificación de referencias.
+    }
+  }
 }
 
 export async function uploadProductImageRemote(
@@ -852,8 +1007,35 @@ export async function uploadProductImageRemote(
 
 export async function deleteProductRemote(productId: string): Promise<void> {
   const supabase = requireSupabase();
+
+  const { data: productRow, error: productError } = await supabase
+    .from("products")
+    .select("image")
+    .eq("id", productId)
+    .maybeSingle();
+  if (productError) fail(productError);
+
+  const { data: galleryRows, error: galleryError } = await supabase
+    .from("product_images")
+    .select("image_url, storage_path")
+    .eq("product_id", productId);
+  if (galleryError) fail(galleryError);
+
+  const paths = [
+    ...(
+      (galleryRows ?? []) as Array<{
+        image_url: string;
+        storage_path: string | null;
+      }>
+    ).map((row) => row.storage_path ?? productImageStoragePath(row.image_url)),
+    productImageStoragePath(
+      String((productRow as { image?: string } | null)?.image ?? ""),
+    ),
+  ];
+
   const { error } = await supabase.from("products").delete().eq("id", productId);
   if (error) fail(error);
+  await deleteUnusedProductImagesRemote(paths);
 }
 
 export async function setProductAvailabilityRemote(

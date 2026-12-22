@@ -1,4 +1,5 @@
 import { tableZone } from "../data";
+import { productImageStoragePath } from "../lib/productImage";
 import type {
   Category,
   Order,
@@ -17,6 +18,15 @@ import type {
 
 /** Filas tal como las devuelve PostgREST (snake_case). */
 
+export interface ProductImageRow {
+  id: string;
+  product_id: string;
+  image_url: string;
+  storage_path: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface ProductRow {
   id: string;
   name: string;
@@ -30,6 +40,7 @@ export interface ProductRow {
   popular: boolean;
   prep_time: string | null;
   sort_order: number;
+  product_images?: ProductImageRow[] | null;
 }
 
 export interface OrderRow {
@@ -131,6 +142,23 @@ function normalizeStatus(status: OrderStatus): OrderStatus {
 }
 
 export function productFromRow(row: ProductRow): Product {
+  const images = [...(row.product_images ?? [])]
+    .filter((image) => Boolean(image.image_url?.trim()))
+    .sort(
+      (a, b) =>
+        Number(a.sort_order) - Number(b.sort_order) ||
+        String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) ||
+        String(a.id).localeCompare(String(b.id)),
+    )
+    .map((image) => ({
+      id: image.id,
+      url: image.image_url,
+      storagePath:
+        image.storage_path ??
+        productImageStoragePath(image.image_url) ??
+        undefined,
+    }));
+
   return {
     id: row.id,
     name: row.name,
@@ -139,7 +167,8 @@ export function productFromRow(row: ProductRow): Product {
     category: (CATEGORIES.includes(row.category as Category)
       ? row.category
       : "Tacos") as Category,
-    image: row.image ?? "",
+    image: row.image || images[0]?.url || "",
+    images: images.length > 0 ? images : undefined,
     badge: row.badge ?? undefined,
     spicy: (Math.min(3, Math.max(0, Number(row.spicy))) || 0) as 0 | 1 | 2 | 3,
     available: Boolean(row.available),

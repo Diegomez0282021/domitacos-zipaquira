@@ -1579,19 +1579,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const saveProduct = useCallback(
     async (product: Product) => {
+      const gallery = product.images?.filter((image) =>
+        Boolean(image.url?.trim()),
+      );
+      const normalized: Product =
+        gallery && gallery.length > 0
+          ? { ...product, image: gallery[0].url, images: gallery }
+          : { ...product, images: gallery };
+
       setState((prev) => {
-        const exists = prev.products.some((item) => item.id === product.id);
+        const exists = prev.products.some((item) => item.id === normalized.id);
         return {
           ...prev,
           products: exists
-            ? prev.products.map((item) => (item.id === product.id ? product : item))
-            : [...prev.products, product],
+            ? prev.products.map((item) =>
+                item.id === normalized.id ? normalized : item,
+              )
+            : [...prev.products, normalized],
         };
       });
 
       if (dataMode !== "supabase") return;
       try {
-        await upsertProductRemote(product);
+        await upsertProductRemote(normalized);
         await refreshProducts();
       } catch (error) {
         reportDbError(error);

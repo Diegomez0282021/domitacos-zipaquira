@@ -8,13 +8,23 @@ export type ServiceType = "delivery" | "dine_in";
 
 export type TableZone = "Salón" | "Terraza" | "Barra";
 
+export interface ProductImage {
+  id: string;
+  url: string;
+  /** Ruta dentro del bucket product-images, si la foto vive en Supabase Storage. */
+  storagePath?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
   description: string;
   price: number;
   category: Category;
+  /** Portada del producto (primera foto de la galería). */
   image: string;
+  /** Galería ordenada; la primera foto es la portada. */
+  images?: ProductImage[];
   badge?: string;
   spicy: 0 | 1 | 2 | 3;
   available: boolean;
