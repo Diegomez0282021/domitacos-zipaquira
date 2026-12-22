@@ -1214,6 +1214,18 @@
   color: #fff;
 }
 
+.timeline-step.is-delivered .timeline-step__marker {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 0 0 5px rgba(46, 107, 79, 0.12);
+  animation: delivered-marker-in 0.45s ease both;
+}
+
+.timeline-step.is-delivered .timeline-step__copy strong {
+  color: var(--green);
+}
+
 .timeline-step.is-current .timeline-step__marker {
   border-color: var(--red);
   background: var(--red-soft);
@@ -1223,6 +1235,23 @@
 
 .timeline-step.is-current .timeline-step__marker i {
   background: var(--red);
+}
+
+@keyframes delivered-marker-in {
+  from {
+    opacity: 0.65;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-step.is-delivered .timeline-step__marker {
+    animation: none;
+  }
 }
 
 .timeline-step__copy {

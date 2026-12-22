@@ -2919,10 +2919,18 @@ function TrackingPage({
                       key={step.key}
                       className={`timeline-step ${isDone ? "is-done" : ""} ${
                         isCurrent ? "is-current" : ""
+                      } ${
+                        delivered && index === steps.length - 1
+                          ? "is-delivered"
+                          : ""
                       }`}
                     >
                       <span className="timeline-step__marker">
-                        {isDone ? <Check size={12} /> : <i />}
+                        {isDone || (delivered && index === steps.length - 1) ? (
+                          <Check size={12} />
+                        ) : (
+                          <i />
+                        )}
                       </span>
                       <div className="timeline-step__copy">
                         <div>
