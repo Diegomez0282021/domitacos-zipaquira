@@ -172,6 +172,14 @@ function adminStatusKey(order: Order): AdminStatusKey {
 }
 
 function adminStatusLabel(order: Order): string {
+  const whatsappConfirmed = isWhatsappConfirmationVerified({
+    confirmedAt: order.whatsappConfirmedAt,
+    confirmedBy: order.whatsappConfirmedBy,
+  });
+  if (order.status !== "delivered" && !whatsappConfirmed) {
+    return "Pendiente de confirmación";
+  }
+
   const key = adminStatusKey(order);
   if (key === "delivered") {
     return order.serviceType === "dine_in" ? "Servido" : "Entregado";
@@ -3375,7 +3383,9 @@ function OrderDetailDrawer({
             label={adminStatusLabel(order)}
           />
           <span>
-            {order.status === "delivered"
+            {!whatsappConfirmed
+              ? "WhatsApp pendiente de validar"
+              : order.status === "delivered"
               ? dineIn
                 ? "Pedido servido en mesa"
                 : "Pedido completado"
