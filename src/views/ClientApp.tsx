@@ -1800,7 +1800,7 @@ function CheckoutFlow({
         !Number.isFinite(details.addressLongitude))
     ) {
       next.address =
-        "Elige una dirección sugerida para confirmar que está dentro de Zipaquirá.";
+        "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -1841,7 +1841,7 @@ function CheckoutFlow({
   useEffect(() => {
     if (addressAttempts < 2 || addressHintShown) return;
     notify(
-      "Para continuar, selecciona una dirección sugerida dentro de Zipaquirá.",
+      "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.",
       "info",
     );
     setAddressHintShown(true);
