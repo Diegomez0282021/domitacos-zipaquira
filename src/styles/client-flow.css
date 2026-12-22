@@ -1096,6 +1096,20 @@
   border: 0;
   background: transparent;
   color: #d4c8ba;
+  cursor: pointer;
+  transition: color 0.18s ease, transform 0.18s ease, filter 0.18s ease;
+}
+
+.rating-stars button:hover,
+.rating-stars button:focus-visible {
+  color: var(--orange-dark);
+  filter: drop-shadow(0 3px 5px rgba(190, 86, 35, 0.28));
+  transform: translateY(-2px) scale(1.12) rotate(-6deg);
+}
+
+.rating-stars button:hover svg,
+.rating-stars button:focus-visible svg {
+  fill: currentColor;
 }
 
 .rating-stars button.is-active {

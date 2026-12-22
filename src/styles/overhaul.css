@@ -5471,6 +5471,14 @@ body {
 
 .review-form__rating button:hover {
   background: var(--paper-2);
+  color: var(--orange-dark);
+  filter: drop-shadow(0 3px 5px rgba(190, 86, 35, 0.28));
+  transform: translateY(-2px) scale(1.08) rotate(-5deg);
+}
+
+.review-form__rating button:hover svg,
+.review-form__rating button:focus-visible svg {
+  fill: currentColor;
 }
 
 .review-form__rating button:active {
