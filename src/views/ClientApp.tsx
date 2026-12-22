@@ -91,6 +91,7 @@ import {
   buildRestaurantOrderWhatsAppLink,
 } from "../lib/whatsapp";
 import { isWhatsappConfirmationVerified } from "../lib/whatsappConfirmation";
+import { requiresDeliveryInstructions } from "../lib/deliveryAddress";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
   buildCartForRepeatOrder,
@@ -1802,6 +1803,13 @@ function CheckoutFlow({
       next.address =
         "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.";
     }
+    if (
+      requiresDeliveryInstructions(address) &&
+      details.addressNotes.trim().length < 3
+    ) {
+      next.addressNotes =
+        "Agrega torre, apartamento, bloque, piso o una referencia de ingreso.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -2070,9 +2078,18 @@ function CheckoutFlow({
                     onInput={handleAddressInput}
                     error={errors.address}
                   />
-                  <label className="form-field form-field--wide">
+                  <label
+                    className={`form-field form-field--wide ${
+                      errors.addressNotes ? "has-error" : ""
+                    }`}
+                  >
                     <span>
-                      Indicaciones para el domiciliario <em>Opcional</em>
+                      Indicaciones para el domiciliario{" "}
+                      {requiresDeliveryInstructions(details.address) ? (
+                        <em>Necesario</em>
+                      ) : (
+                        <em>Opcional</em>
+                      )}
                     </span>
                     <textarea
                       value={details.addressNotes}
@@ -2082,6 +2099,7 @@ function CheckoutFlow({
                       placeholder="Torre, apartamento, punto de referencia..."
                       rows={3}
                     />
+                    {errors.addressNotes && <small>{errors.addressNotes}</small>}
                   </label>
                 </div>
 
