@@ -1669,6 +1669,8 @@ function CheckoutFlow({
   const [tipPercent, setTipPercent] = useState(0);
   const [deliveryMode, setDeliveryMode] = useState<"asap" | "scheduled">("asap");
   const [scheduledTime, setScheduledTime] = useState("19:00");
+  const [addressAttempts, setAddressAttempts] = useState(0);
+  const [addressHintShown, setAddressHintShown] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
@@ -1754,6 +1756,8 @@ function CheckoutFlow({
       setTipPercent(0);
       setDeliveryMode("asap");
       setScheduledTime("19:00");
+      setAddressAttempts(0);
+      setAddressHintShown(false);
     }
     // Only reset when the checkout is opened, not on every cart change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1796,7 +1800,7 @@ function CheckoutFlow({
         !Number.isFinite(details.addressLongitude))
     ) {
       next.address =
-        "Selecciona una dirección de las sugerencias de Google Maps.";
+        "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -1814,6 +1818,8 @@ function CheckoutFlow({
         addressLatitude: selection.latitude,
         addressLongitude: selection.longitude,
       }));
+      setAddressAttempts(0);
+      setAddressHintShown(false);
       setErrors((prev) => {
         const next = { ...prev };
         delete next.address;
@@ -1832,12 +1838,29 @@ function CheckoutFlow({
     }));
   }, []);
 
+  useEffect(() => {
+    if (addressAttempts < 2 || addressHintShown) return;
+    notify(
+      "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.",
+      "info",
+    );
+    setAddressHintShown(true);
+  }, [addressAttempts, addressHintShown, notify]);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (loading || submittingRef.current) return;
 
     if (step === 1) {
-      if (validateDetails()) setStep(2);
+      if (validateDetails()) {
+        setStep(2);
+      } else if (
+        details.serviceType === "delivery" &&
+        (!Number.isFinite(details.addressLatitude) ||
+          !Number.isFinite(details.addressLongitude))
+      ) {
+        setAddressAttempts((attempts) => attempts + 1);
+      }
       return;
     }
 
