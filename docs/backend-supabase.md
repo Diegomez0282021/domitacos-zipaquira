@@ -24,6 +24,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261222000100_order_integrity_and_recovery.sql` | Máquina de estados, `update_order_status`, idempotencia de `place_order`, recuperación de pedido pendiente y cierre de escrituras directas sobre `orders`. |
 | `supabase/migrations/20261222000200_role_security_guard.sql` | Impide que un admin asigne `superadmin`, modifique cuentas `superadmin` o cambie su propio rol/permisos. |
 | `supabase/migrations/20261222000300_product_images_storage.sql` | Bucket público `product-images` en Supabase Storage con escritura limitada a `admin`/`superadmin`. |
+| `supabase/migrations/20261222000400_product_gallery.sql` | Tabla `product_images`, RLS de lectura/escritura, trigger de portada y RPC `replace_product_images` para la galería por producto. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
@@ -31,6 +32,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/tests/staff_shift_and_removal.test.sql` | Pruebas pgTAP de check-in, baja segura y protección del último administrador. |
 | `supabase/tests/role_security.test.sql` | Pruebas pgTAP de las reglas de seguridad de roles. |
 | `supabase/tests/product_images_storage.test.sql` | Pruebas pgTAP del bucket y las políticas de imágenes de productos. |
+| `supabase/tests/product_gallery.test.sql` | Pruebas pgTAP de la galería, portada sincronizada, RLS y permisos de `replace_product_images`. |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -108,11 +110,12 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000100_order_integrity_and_recovery.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_role_security_guard.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_product_images_storage.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000400_product_gallery.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
 O, si prefieres no usar `psql`, pega las migraciones en orden (incluidas las
-dos nuevas de seguridad de roles e imágenes) y luego `seed.sql` en **SQL
+de seguridad de roles, imágenes y galería) y luego `seed.sql` en **SQL
 Editor** del dashboard.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
@@ -178,13 +181,31 @@ bucket público `product-images` con estas reglas:
   rol `admin` o `superadmin` (`public.is_admin()` cubre ambos).
 - Límite de 5 MB por archivo y formatos JPG, PNG o WebP.
 
-Desde **Administración → Menú → Editar/Agregar producto**, el botón **Subir
-foto** permite elegir una fotografía del dispositivo. El navegador la optimiza
-(la reduce a un máximo de 1600 px y la convierte a JPEG) antes de subirla; la
-URL pública resultante se guarda en `products.image` y se ve de inmediato en
-el menú. La galería de imágenes de ejemplo se conserva como alternativa. Un
-`superadmin` puede entrar a **Ver como → Administración** para usar el mismo
-editor.
+La migración `20261222000400_product_gallery.sql` agrega la tabla
+`product_images` (varias fotos ordenadas por producto), sus políticas RLS, el
+trigger que mantiene `products.image` sincronizado con la portada y la RPC
+`replace_product_images` para guardar la galería completa de forma atómica.
+La portada es siempre la primera foto (`sort_order` menor) y se copia en
+`products.image` para conservar compatibilidad con el menú y los pedidos.
+
+Desde **Administración → Menú → Editar/Agregar producto** puedes:
+
+- Subir varias fotos a la vez (máximo 6 por producto).
+- Marcar cualquiera como **Portada**.
+- Reordenar las fotos con las flechas.
+- Reemplazar una foto por otra subida nueva o eliminarla.
+
+El botón **Guardar cambios** envía la galería a `product_images` y actualiza
+la portada en `products.image`. El navegador optimiza cada foto (máximo
+1600 px, JPEG) antes de subirla; la URL pública se usa en el menú y el detalle
+del producto muestra la galería con miniaturas. Las imágenes de ejemplo siguen
+disponibles y se pueden agregar a la galería. Un `superadmin` puede entrar a
+**Ver como → Administración** para usar el mismo editor.
+
+Al reemplazar o eliminar una foto (o al borrar un producto), la app revisa si
+el archivo de Storage sigue referenciado por otra galería o por
+`products.image`; solo lo borra del bucket cuando ninguna referencia queda.
+La limpieza es *best-effort*: si falla la verificación, conserva el archivo.
 
 En modo `local` la foto optimizada se guarda como `data:` URL en
 `localStorage` para que la demo siga funcionando sin Supabase. En producción
@@ -194,10 +215,9 @@ Notas de administración:
 
 - Las imágenes se organizan como `products/<id-producto>/<uuid>.<ext>`; cada
   subida usa un nombre nuevo para no pisar fotos anteriores.
-- Si reemplazas una foto, la anterior puede quedar en el bucket; puedes
-  eliminarla desde **Storage → product-images** en el dashboard cuando ya no
-  se use. No se borra automáticamente porque un producto duplicado puede
-  compartir la misma URL.
+- Si subes fotos y cancelas el editor antes de guardar, esos archivos pueden
+  quedar en el bucket; puedes eliminarlos desde **Storage → product-images**
+  cuando ya no se usen.
 - El bucket está incluido en el plan Free de Supabase (1 GB de Storage).
 
 ## Cómo funciona el frontend
@@ -234,7 +254,8 @@ En modo `supabase`:
 | Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
 | Gestionar turnos del equipo | `update` en `staff` para admin; RPC `start_mesero_shift` activa solo la ficha vinculada al perfil Mesero autenticado. |
 | Retirar un miembro | RPC `remove_staff_member`: elimina la ficha, degrada el perfil vinculado a `client` y conserva la cuenta Auth y pedidos anteriores. |
-| Subir foto de producto | `storage.from('product-images').upload(...)` con RLS de admin/superadmin; guarda la URL pública en `products.image`. |
+| Subir y gestionar fotos de producto | `storage.from('product-images').upload(...)` con RLS de admin/superadmin; la galería ordenada se guarda en `product_images` vía RPC `replace_product_images` y la portada se sincroniza en `products.image`. |
+| Limpiar fotos de producto | Antes de `storage.remove(...)` se verifica que la ruta ya no esté en `product_images` ni en `products.image` de ningún producto. |
 | Menú y reseñas | `select`/`insert`/`update`/`delete` con RLS. |
 | Sincronización en vivo | Realtime sobre `orders`, `order_items`, `products`, `reviews` y `staff`. |
 
@@ -285,7 +306,11 @@ Reglas importantes:
 - Las imágenes de productos viven en el bucket público `product-images`. Solo
   `admin` y `superadmin` autenticados pueden subir, reemplazar o borrar
   archivos; los clientes solo leen las URLs públicas. La validación de formato
-  y tamaño también la aplica el bucket, no solo el navegador.
+  y tamaño también la aplica el bucket, no solo el navegador. La tabla
+  `product_images` permite leer las fotos de productos disponibles al público
+  (y todas al personal) y solo `admin`/`superadmin` pueden escribir; el
+  trigger copia la portada a `products.image` y `replace_product_images`
+  vuelve a validar `public.is_admin()` dentro de la función.
 - El precio y el nombre se copian a `order_items` al crear el pedido
   (snapshot). Cambiar el menú no altera recibos pasados.
 - Los totales de un pedido se calculan dentro de `place_order`; el navegador
@@ -331,7 +356,9 @@ select count(*) from products;            -- 10
 select count(*) from restaurant_tables;   -- 12
 select count(*) from staff;               -- 5
 select count(*) from reviews;             -- 3
-select count(*) from pg_policies where schemaname = 'public'; -- 22
+select count(*) from product_images;      -- 0 hasta guardar fotos
+select count(*) from pg_policies where schemaname = 'public' and tablename = 'product_images'; -- 2
+select count(*) from pg_trigger where tgname = 'product_images_sync_cover'; -- 1
 select id, public, file_size_limit from storage.buckets where id = 'product-images';
 select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects';
 select * from daily_sales;                -- vacío hasta que haya pedidos
@@ -369,6 +396,8 @@ por inactividad y tener backups automáticos.
 | `Se requiere una sesión para crear el pedido` | La sesión anónima no se creó; revisa el paso 3. |
 | `password authentication failed` | Usa la cadena del **Session pooler**, no la conexión directa. |
 | El personal no puede entrar | La cuenta existe en Auth pero `profiles.role` sigue en `client`; ejecuta el SQL del paso 5. |
-| No aparece el botón **Subir foto** o falla la subida | Verifica que aplicaste `20261222000300_product_images_storage.sql` y que la cuenta tiene rol `admin` o `superadmin`. |
+| No aparece el botón **Subir fotos** o falla la subida | Verifica que aplicaste `20261222000300_product_images_storage.sql` y `20261222000400_product_gallery.sql`, y que la cuenta tiene rol `admin` o `superadmin`. |
 | `new row violates row-level security policy` al subir una imagen | La sesión no es de admin/superadmin o la política del bucket `product-images` no está aplicada. |
+| `Could not find the table 'public.product_images'` o la galería no guarda | Falta aplicar `20261222000400_product_gallery.sql`; ejecútala en **SQL Editor** y recarga el esquema. |
+| `Solo un administrador puede administrar las fotos del producto` | La sesión actual no tiene rol `admin` ni `superadmin`; vuelve a iniciar sesión con una cuenta autorizada. |
 | Cambios de menú no se ven en cocina | Revisa que la tabla esté en la publicación `supabase_realtime` (la migración 3 la agrega). |

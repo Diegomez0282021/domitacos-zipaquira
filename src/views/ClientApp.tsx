@@ -97,6 +97,7 @@ import {
   getCheckoutIdempotencyKey,
 } from "../lib/orderIdempotency";
 import { requiresDeliveryInstructions } from "../lib/deliveryAddress";
+import { productGallery } from "../lib/productImage";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
   buildCartForRepeatOrder,
@@ -1300,15 +1301,39 @@ function ProductModal({
 }) {
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const gallery = useMemo(
+    () => (product ? productGallery(product) : []),
+    [product],
+  );
 
   useEffect(() => {
     if (product) {
       setQuantity(1);
       setNotes("");
+      setActiveImageIndex(0);
     }
   }, [product]);
 
   if (!product) return null;
+
+  const currentImageIndex = gallery.length
+    ? Math.min(activeImageIndex, gallery.length - 1)
+    : 0;
+  const activeImage = gallery[currentImageIndex]?.url ?? product.image;
+  const hasGallery = gallery.length > 1;
+  const showPreviousImage = () => {
+    if (!gallery.length) return;
+    setActiveImageIndex(
+      (current) => (Math.min(current, gallery.length - 1) - 1 + gallery.length) % gallery.length,
+    );
+  };
+  const showNextImage = () => {
+    if (!gallery.length) return;
+    setActiveImageIndex(
+      (current) => (Math.min(current, gallery.length - 1) + 1) % gallery.length,
+    );
+  };
 
   return (
     <Modal
@@ -1320,14 +1345,51 @@ function ProductModal({
       <button type="button" className="modal-close" onClick={onClose} aria-label="Cerrar">
         <X size={18} />
       </button>
-      <div className="product-modal__media">
+      <div className={`product-modal__media ${hasGallery ? "has-gallery" : ""}`}>
         <img
-          src={product.image}
+          src={activeImage}
           alt={product.name}
           decoding="async"
         />
         {product.badge && (
           <span className="product-card__badge">{badgeLabel(product.badge)}</span>
+        )}
+        {hasGallery && (
+          <>
+            <button
+              type="button"
+              className="product-modal__gallery-nav product-modal__gallery-nav--prev"
+              onClick={showPreviousImage}
+              aria-label="Foto anterior"
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <button
+              type="button"
+              className="product-modal__gallery-nav product-modal__gallery-nav--next"
+              onClick={showNextImage}
+              aria-label="Foto siguiente"
+            >
+              <ArrowRight size={18} />
+            </button>
+            <span className="product-modal__gallery-count">
+              {currentImageIndex + 1} / {gallery.length}
+            </span>
+            <div className="product-modal__thumbs" aria-label="Fotos del producto">
+              {gallery.map((image, index) => (
+                <button
+                  type="button"
+                  key={image.id}
+                  className={index === currentImageIndex ? "is-active" : ""}
+                  onClick={() => setActiveImageIndex(index)}
+                  aria-label={`Ver foto ${index + 1} de ${gallery.length}`}
+                  aria-current={index === currentImageIndex ? "true" : undefined}
+                >
+                  <img src={image.url} alt="" />
+                </button>
+              ))}
+            </div>
+          </>
         )}
         <div className="product-modal__media-note">
           <Flame size={14} />

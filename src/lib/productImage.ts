@@ -1,8 +1,11 @@
+import type { Product, ProductImage } from "../types";
+
 export const PRODUCT_IMAGE_BUCKET = "product-images";
 export const PRODUCT_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 export const PRODUCT_IMAGE_MAX_INPUT_BYTES = 20 * 1024 * 1024;
 export const PRODUCT_IMAGE_MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const PRODUCT_IMAGE_MAX_DIMENSION = 1600;
+export const PRODUCT_IMAGE_MAX_GALLERY = 6;
 
 export type ProductImageExtension = "jpg" | "png" | "webp";
 
@@ -17,6 +20,59 @@ const MIME_EXTENSIONS: Record<string, ProductImageExtension> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+
+export function newProductImageId(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `image-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Extrae la ruta del bucket a partir de una URL pública de Supabase Storage.
+ * Devuelve null para rutas relativas del repo o data URLs de modo local.
+ */
+export function productImageStoragePath(url: string): string | null {
+  const marker = `/storage/v1/object/public/${PRODUCT_IMAGE_BUCKET}/`;
+  const index = url.indexOf(marker);
+  if (index === -1) return null;
+  const raw = url.slice(index + marker.length).split("?")[0];
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Devuelve la galería ordenada del producto. Los productos antiguos que solo
+ * tienen products.image se tratan como una galería de una sola foto.
+ */
+export function productGallery(
+  product: Pick<Product, "id" | "image" | "images">,
+): ProductImage[] {
+  const explicit = Array.isArray(product.images)
+    ? product.images
+        .filter((image) => Boolean(image.url?.trim()))
+        .map((image) => ({
+          id: image.id || newProductImageId(),
+          url: image.url,
+          storagePath:
+            image.storagePath ??
+            productImageStoragePath(image.url) ??
+            undefined,
+        }))
+    : [];
+  if (explicit.length > 0) return explicit;
+  if (!product.image?.trim()) return [];
+  return [
+    {
+      id: `cover-${product.id}`,
+      url: product.image,
+      storagePath: productImageStoragePath(product.image) ?? undefined,
+    },
+  ];
+}
 
 export function productImageExtensionForType(
   type: string,

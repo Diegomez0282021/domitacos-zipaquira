@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   blobToDataUrl,
   buildProductImagePath,
+  newProductImageId,
   prepareProductImage,
+  productGallery,
   productImageExtensionForType,
+  productImageStoragePath,
   PRODUCT_IMAGE_MAX_INPUT_BYTES,
   validateProductImageFile,
 } from "./productImage";
@@ -57,5 +60,74 @@ describe("product image helpers", () => {
     await expect(blobToDataUrl(blob)).resolves.toMatch(
       /^data:text\/plain;base64,/,
     );
+  });
+
+  it("extracts the storage path only from product-images public URLs", () => {
+    expect(
+      productImageStoragePath(
+        "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco/foto.jpg?t=1",
+      ),
+    ).toBe("products/taco/foto.jpg");
+    expect(
+      productImageStoragePath(
+        "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco/foto%20uno.jpg",
+      ),
+    ).toBe("products/taco/foto uno.jpg");
+    expect(productImageStoragePath("images/nachos.jpg")).toBeNull();
+    expect(productImageStoragePath("data:image/jpeg;base64,abc")).toBeNull();
+  });
+
+  it("builds a gallery from explicit images or a legacy cover", () => {
+    const explicit = productGallery({
+      id: "taco",
+      image: "https://proyecto.supabase.co/storage/v1/object/public/product-images/cover.jpg",
+      images: [
+        {
+          id: "image-1",
+          url: "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco/1.jpg",
+        },
+        { id: "image-2", url: "images/nachos.jpg", storagePath: "ignored" },
+        { id: "image-3", url: "   " },
+      ],
+    });
+    expect(explicit).toHaveLength(2);
+    expect(explicit[0]).toEqual({
+      id: "image-1",
+      url: "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco/1.jpg",
+      storagePath: "products/taco/1.jpg",
+    });
+    expect(explicit[1]).toEqual({
+      id: "image-2",
+      url: "images/nachos.jpg",
+      storagePath: "ignored",
+    });
+
+    expect(
+      productGallery({ id: "taco", image: "images/taco.jpg" }),
+    ).toEqual([
+      {
+        id: "cover-taco",
+        url: "images/taco.jpg",
+        storagePath: undefined,
+      },
+    ]);
+    expect(
+      productGallery({
+        id: "taco",
+        image: "images/taco.jpg",
+        images: [{ id: "blank", url: "   " }],
+      }),
+    ).toEqual([
+      {
+        id: "cover-taco",
+        url: "images/taco.jpg",
+        storagePath: undefined,
+      },
+    ]);
+    expect(productGallery({ id: "taco", image: "" })).toEqual([]);
+  });
+
+  it("generates unique image identifiers", () => {
+    expect(newProductImageId()).not.toBe(newProductImageId());
   });
 });

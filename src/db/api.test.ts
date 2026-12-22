@@ -16,9 +16,11 @@ vi.mock("./client", () => ({
 
 import {
   confirmWhatsappRemote,
+  deleteUnusedProductImagesRemote,
   getPendingOrderRemote,
   placeOrderRemote,
   placeTableOrderRemote,
+  replaceProductImagesRemote,
   updateOrderStatusRemote,
   uploadProductImageRemote,
 } from "./api";
@@ -429,5 +431,101 @@ describe("uploadProductImageRemote", () => {
     await expect(
       uploadProductImageRemote("taco-birria", image, "jpg"),
     ).rejects.toThrow("Payload too large");
+  });
+});
+
+describe("replaceProductImagesRemote", () => {
+  beforeEach(() => {
+    rpc.mockReset();
+  });
+
+  it("sends the ordered gallery to the transactional RPC", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const coverUrl =
+      "https://proyecto.supabase.co/storage/v1/object/public/product-images/products/taco/a.jpg";
+
+    await replaceProductImagesRemote("taco", [
+      { id: "image-1", url: coverUrl },
+      { id: "image-2", url: "images/nachos.jpg" },
+    ]);
+
+    expect(rpc).toHaveBeenCalledWith("replace_product_images", {
+      p_product_id: "taco",
+      p_images: [
+        {
+          image_url: coverUrl,
+          storage_path: "products/taco/a.jpg",
+          sort_order: 0,
+        },
+        {
+          image_url: "images/nachos.jpg",
+          storage_path: null,
+          sort_order: 1,
+        },
+      ],
+    });
+  });
+
+  it("translates an RLS rejection into an actionable message", async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "permission denied" },
+    });
+
+    await expect(
+      replaceProductImagesRemote("taco", [
+        { id: "image-1", url: "images/taco.jpg" },
+      ]),
+    ).rejects.toThrow(
+      "Solo un administrador puede administrar las fotos del producto.",
+    );
+  });
+});
+
+describe("deleteUnusedProductImagesRemote", () => {
+  const getPublicUrl = vi.fn((path: string) => ({
+    data: {
+      publicUrl: `https://proyecto.supabase.co/storage/v1/object/public/product-images/${path}`,
+    },
+  }));
+  const remove = vi.fn();
+
+  function selectResult(data: unknown[]) {
+    const chain = {
+      select: vi.fn(() => chain),
+      eq: vi.fn(() => chain),
+      limit: vi.fn(() => Promise.resolve({ data, error: null })),
+    };
+    return chain;
+  }
+
+  beforeEach(() => {
+    from.mockReset();
+    storageFrom.mockReset();
+    remove.mockReset();
+    getPublicUrl.mockClear();
+    storageFrom.mockReturnValue({ getPublicUrl, remove });
+  });
+
+  it("keeps a file that is still referenced by another product or gallery", async () => {
+    from.mockReturnValue(selectResult([{ id: "still-used" }]));
+
+    await deleteUnusedProductImagesRemote(["products/taco/a.jpg"]);
+
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("removes a file only after all reference checks return empty", async () => {
+    from.mockReturnValue(selectResult([]));
+    remove.mockResolvedValue({ data: [], error: null });
+
+    await deleteUnusedProductImagesRemote([
+      "products/taco/a.jpg",
+      "products/taco/a.jpg",
+      null,
+    ]);
+
+    expect(from).toHaveBeenCalledTimes(3);
+    expect(remove).toHaveBeenCalledWith(["products/taco/a.jpg"]);
   });
 });
