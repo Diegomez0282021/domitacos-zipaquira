@@ -36,7 +36,7 @@ export function ZipaquiraAddressPicker({
     }
 
     let autocomplete: google.maps.places.PlaceAutocompleteElement | undefined;
-    let marker: google.maps.Marker | undefined;
+    let marker: google.maps.marker.AdvancedMarkerElement | undefined;
     let map: google.maps.Map | undefined;
     let disposed = false;
 
@@ -47,12 +47,17 @@ export function ZipaquiraAddressPicker({
         language: "es",
         region: "CO",
       });
-      await Promise.all([importLibrary("maps"), importLibrary("places")]);
+      await Promise.all([
+        importLibrary("maps"),
+        importLibrary("places"),
+        importLibrary("marker"),
+      ]);
       if (disposed || !autocompleteRef.current || !mapRef.current) return;
 
       map = new google.maps.Map(mapRef.current, {
         center: ZIPAQUIRA_CENTER,
         zoom: 14,
+        mapId: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID",
         restriction: { latLngBounds: ZIPAQUIRA_BOUNDS, strictBounds: true },
         streetViewControl: false,
         mapTypeControl: false,
@@ -96,11 +101,11 @@ export function ZipaquiraAddressPicker({
             return;
           }
 
-          marker?.setMap(null);
-          marker = new google.maps.Marker({
+          if (marker) marker.map = null;
+          marker = new google.maps.marker.AdvancedMarkerElement({
             map,
             position,
-            draggable: true,
+            gmpDraggable: true,
           });
           map?.panTo(position);
           map?.setZoom(17);
@@ -112,9 +117,12 @@ export function ZipaquiraAddressPicker({
           setMessage("Ubicación válida dentro de Zipaquirá.");
 
           marker.addListener("dragend", () => {
-            const next = marker?.getPosition();
+            const next = marker?.position;
             if (!next) return;
-            const moved = { lat: next.lat(), lng: next.lng() };
+            const moved =
+              next instanceof google.maps.LatLng
+                ? { lat: next.lat(), lng: next.lng() }
+                : { lat: next.lat, lng: next.lng };
             if (!isWithinZipaquira(moved)) {
               setMessage("El punto debe permanecer dentro de Zipaquirá.");
               return;
@@ -152,7 +160,7 @@ export function ZipaquiraAddressPicker({
 
     return () => {
       disposed = true;
-      marker?.setMap(null);
+      if (marker) marker.map = null;
       if (autocomplete && autocompleteRef.current?.contains(autocomplete)) {
         autocompleteRef.current.removeChild(autocomplete);
       }
