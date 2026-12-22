@@ -1792,8 +1792,8 @@ function CheckoutFlow({
     }
     if (
       details.serviceType === "delivery" &&
-      (typeof details.addressLatitude !== "number" ||
-        typeof details.addressLongitude !== "number")
+      (!Number.isFinite(details.addressLatitude) ||
+        !Number.isFinite(details.addressLongitude))
     ) {
       next.address =
         "Selecciona una dirección de las sugerencias de Google Maps.";
@@ -1822,6 +1822,15 @@ function CheckoutFlow({
     },
     [],
   );
+
+  const handleAddressInput = useCallback((address: string) => {
+    setDetails((prev) => ({
+      ...prev,
+      address,
+      addressLatitude: undefined,
+      addressLongitude: undefined,
+    }));
+  }, []);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -2035,6 +2044,7 @@ function CheckoutFlow({
                   <ZipaquiraAddressPicker
                     value={details.address}
                     onChange={handleAddressChange}
+                    onInput={handleAddressInput}
                     error={errors.address}
                   />
                   <label className="form-field form-field--wide">
