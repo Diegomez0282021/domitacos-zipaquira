@@ -6,6 +6,8 @@ import { AppProvider, useApp } from "./store";
 import type { Order, Product } from "./types";
 
 const apiMocks = vi.hoisted(() => ({
+  cancelPendingOrderRemote: vi.fn(),
+  cleanupExpiredOrdersRemote: vi.fn(),
   ensureClientSession: vi.fn(),
   fetchBusinessSettings: vi.fn(),
   fetchOrders: vi.fn(),
