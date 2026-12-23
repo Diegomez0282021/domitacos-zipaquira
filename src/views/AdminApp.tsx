@@ -60,6 +60,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../store";
 import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
+import { FormError } from "../components/FormError";
 import {
   buildCustomerOrderWhatsAppLink,
   customerWhatsAppNumber,
@@ -2641,7 +2642,7 @@ function StaffModal({
             </select>
           </label>
         )}
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        <FormError message={error} className="auth-error" />
         <div className="staff-modal__actions">
           <button
             type="button"
@@ -4405,11 +4406,34 @@ function ProductEditor({
     setGallery((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
   };
 
+  const [stockFeedback, setStockFeedback] = useState<{
+    url: string;
+    id: string;
+  } | null>(null);
+  const feedbackTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
+
+  const flashGalleryImage = (url: string, imageId: string) => {
+    setStockFeedback({ url, id: imageId });
+    if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(
+      () => setStockFeedback(null),
+      1400,
+    );
+  };
+
   const addStockImage = (url: string) => {
     setError("");
     const existingIndex = gallery.findIndex((image) => image.url === url);
     if (existingIndex >= 0) {
       if (existingIndex > 0) markAsCover(existingIndex);
+      flashGalleryImage(url, gallery[existingIndex].id);
       return;
     }
     if (gallery.length >= PRODUCT_IMAGE_MAX_GALLERY) {
@@ -4418,7 +4442,9 @@ function ProductEditor({
       );
       return;
     }
-    setGallery((prev) => [...prev, { id: newProductImageId(), url }]);
+    const next: ProductImage = { id: newProductImageId(), url };
+    setGallery((prev) => [...prev, next]);
+    flashGalleryImage(url, next.id);
   };
 
   const submit = (event: FormEvent) => {
@@ -4618,7 +4644,9 @@ function ProductEditor({
               <div className="editor-gallery">
                 {gallery.map((image, index) => (
                   <article
-                    className={`editor-gallery__item ${index === 0 ? "is-cover" : ""}`}
+                    className={`editor-gallery__item ${index === 0 ? "is-cover" : ""} ${
+                      stockFeedback?.id === image.id ? "is-new" : ""
+                    }`}
                     key={image.id}
                   >
                     <div className="editor-gallery__thumb">
@@ -4712,7 +4740,11 @@ function ProductEditor({
                     type="button"
                     key={image}
                     className={
-                      isCover ? "is-active" : isIncluded ? "is-included" : ""
+                      isCover
+                        ? "is-active"
+                        : isIncluded
+                          ? "is-included"
+                          : ""
                     }
                     onClick={() => addStockImage(image)}
                     disabled={uploading}
@@ -4765,7 +4797,7 @@ function ProductEditor({
             </label>
           </div>
 
-          {error && <div className="form-error">{error}</div>}
+          <FormError message={error} />
 
           <div className="editor-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>

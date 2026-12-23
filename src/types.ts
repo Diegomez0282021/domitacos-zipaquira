@@ -105,6 +105,8 @@ export interface Order {
   whatsappConfirmedAt?: number;
   /** Perfil autenticado del miembro del equipo que verificó el mensaje. */
   whatsappConfirmedBy?: string;
+  /** Vence la ventana para confirmar el pedido por WhatsApp. */
+  confirmationExpiresAt?: number;
   /** Versión optimista de la fila en Postgres para detectar cambios concurrentes. */
   version?: number;
 }

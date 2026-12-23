@@ -7,6 +7,8 @@ import { seedBranchNews, seedBranches, NORTH_BRANCH_ID } from "./data";
 import type { Order, Product } from "./types";
 
 const apiMocks = vi.hoisted(() => ({
+  cancelPendingOrderRemote: vi.fn(),
+  cleanupExpiredOrdersRemote: vi.fn(),
   ensureClientSession: vi.fn(),
   fetchBranches: vi.fn(),
   fetchBranchNews: vi.fn(),

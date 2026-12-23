@@ -1,8 +1,9 @@
 -- ============================================================================
 -- DomiTacos · Multi-sucursal (multi-sede)
 --
--- Aplicar en el SQL Editor de Supabase después de 20261223000200.
---
+-- Aplicar en el SQL Editor de Supabase después de 20261223000300
+-- (pending_order_lifecycle). Conserva el ciclo de vida de pedidos pendientes
+-- y añade el aislamiento por sucursal en todas las tablas, políticas y RPCs.
 -- Cambios principales:
 --   · Nuevas tablas public.branches y public.branch_news.
 --   · branch_id en catálogo, mesas, pedidos, personal, reseñas y perfiles.
@@ -1111,6 +1112,11 @@ begin
    where o.customer_id = v_uid
      and o.branch_id = v_branch_id
      and o.status <> 'delivered'
+     and (
+       o.whatsapp_confirmed_by is not null
+       or o.confirmation_expires_at is null
+       or o.confirmation_expires_at > now()
+     )
    order by o.created_at desc
    limit 1;
 
@@ -1154,6 +1160,7 @@ declare
   v_order public.orders;
   v_confirmed_at timestamptz;
   v_confirmed_by uuid;
+  v_expires_at timestamptz;
 begin
   if auth.uid() is null
      or public.my_role() not in ('admin', 'superadmin', 'mesero', 'delivery') then
@@ -1178,6 +1185,14 @@ begin
 
   v_confirmed_at := v_order.whatsapp_confirmed_at;
   v_confirmed_by := v_order.whatsapp_confirmed_by;
+  v_expires_at := v_order.confirmation_expires_at;
+
+  if v_confirmed_by is null
+     and v_expires_at is not null
+     and v_expires_at <= now() then
+    raise exception 'El pedido expiró. Pídele al cliente que lo cree de nuevo.'
+      using errcode = '23514';
+  end if;
 
   if v_confirmed_by is null then
     update public.orders o

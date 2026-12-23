@@ -63,6 +63,8 @@ import {
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
+  cancelPendingOrderRemote,
+  cleanupExpiredOrdersRemote,
   deleteBranchNewsRemote,
   deleteProductRemote,
   deleteReviewRemote,
@@ -224,6 +226,7 @@ interface AppContextValue {
   saveProduct: (product: Product) => Promise<void>;
   uploadProductImage: (productId: string, file: File) => Promise<string>;
   deleteProduct: (id: string) => Promise<void>;
+  cancelPendingOrder: (orderId: string, restoreCart: boolean) => Promise<boolean>;
   toggleProductAvailability: (id: string) => Promise<void>;
   addStaffMember: (member: StaffMember) => Promise<void>;
   updateStaffMember: (member: StaffMember) => Promise<void>;
@@ -675,6 +678,30 @@ function isRole(value: unknown): value is Role {
   );
 }
 
+/** Devuelve los ítems de un pedido cancelado al carrito sin duplicar líneas. */
+function mergeOrderIntoCart(order: Order, cart: CartLine[]): CartLine[] {
+  const lines = new Map(
+    cart.map((line) => [
+      `${line.productId}\u0000${line.notes ?? ""}`,
+      { ...line },
+    ]),
+  );
+  for (const item of order.items) {
+    const key = `${item.productId}\u0000${item.notes ?? ""}`;
+    const existing = lines.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      lines.set(key, {
+        productId: item.productId,
+        quantity: item.quantity,
+        notes: item.notes ?? "",
+      });
+    }
+  }
+  return [...lines.values()];
+}
+
 // ── Provider ────────────────────────────────────────────────────────────────
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -848,7 +875,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (branchId = activeBranchRef.current): Promise<Order[] | null> => {
       if (dataMode !== "supabase") return null;
       const ordersPromise = fetchOrders(branchId);
-      const recoveryPromise = syncPendingOrder(branchId);
+      const recoveryPromise = staffSession
+        ? Promise.resolve()
+        : syncPendingOrder(branchId);
       try {
         const orders = await ordersPromise;
         await recoveryPromise;
@@ -864,7 +893,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return null;
       }
     },
-    [syncPendingOrder],
+    [staffSession, syncPendingOrder],
   );
 
   useEffect(() => {
@@ -1010,6 +1039,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           session ? fetchStaff(branchId) : Promise.resolve([] as StaffMember[]),
           session ? Promise.resolve() : syncPendingOrder(branchId),
         ]);
+        // Limpieza oportunista de pedidos expirados; si falla, no bloquea.
+        void cleanupExpiredOrdersRemote();
 
         if (activeBranchRef.current !== branchId) return;
         setState((prev) => {
@@ -1042,53 +1073,109 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
   }, [syncPendingOrder]);
 
-  // Realtime: cocina, mesero y cliente ven los cambios sin recargar.
+  // Realtime: cada sede escucha únicamente sus propias filas. Así los cambios
+  // de la otra sucursal no disparan consultas ni saturan la app, y los eventos
+  // en ráfaga se agrupan para no encadenar recargas.
   useEffect(() => {
     if (dataMode !== "supabase" || !ready || !supabase) return;
+    const branchId = state.activeBranchId;
+    const branchFilter = `branch_id=eq.${branchId}`;
     const client = supabase;
+    const timers = new Map<string, number>();
+    const schedule = (key: string, run: () => void, delay = 180) => {
+      const previous = timers.get(key);
+      if (previous !== undefined) window.clearTimeout(previous);
+      timers.set(
+        key,
+        window.setTimeout(() => {
+          timers.delete(key);
+          run();
+        }, delay),
+      );
+    };
+    const scheduleOrders = () =>
+      schedule("orders", () => {
+        void refreshOrders(branchId);
+      });
+    const scheduleProducts = () =>
+      schedule("products", () => {
+        void refreshProducts(branchId);
+      }, 260);
+    const scheduleReviews = () =>
+      schedule("reviews", () => {
+        void refreshReviews(branchId);
+      }, 260);
+    const scheduleStaff = () =>
+      schedule("staff", () => {
+        void refreshStaff(branchId);
+      }, 260);
+    const scheduleBranches = () =>
+      schedule("branches", () => {
+        void refreshBranches();
+      }, 260);
+    const scheduleBranchNews = () =>
+      schedule("branch_news", () => {
+        void refreshBranchNews();
+      }, 260);
+
     const channel = client
-      .channel(`domitacos-${Math.random().toString(36).slice(2)}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "orders" },
-        () => {
-          void refreshOrders();
-        },
+      .channel(
+        `domitacos-${branchId}-${Math.random().toString(36).slice(2)}`,
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "order_items" },
-        () => {
-          void refreshOrders();
+        {
+          event: "*",
+          schema: "public",
+          table: "orders",
+          filter: branchFilter,
         },
+        scheduleOrders,
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        () => {
-          void refreshProducts();
+        {
+          event: "*",
+          schema: "public",
+          table: "order_items",
+          filter: branchFilter,
         },
+        scheduleOrders,
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "reviews" },
-        () => {
-          void refreshReviews();
+        {
+          event: "*",
+          schema: "public",
+          table: "products",
+          filter: branchFilter,
         },
+        scheduleProducts,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "reviews",
+          filter: branchFilter,
+        },
+        scheduleReviews,
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "branches" },
-        () => {
-          void refreshBranches();
-        },
+        scheduleBranches,
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "branch_news" },
-        () => {
-          void refreshBranchNews();
+        {
+          event: "*",
+          schema: "public",
+          table: "branch_news",
+          filter: branchFilter,
         },
+        scheduleBranchNews,
       );
 
     // Staff rows are protected by staff-only RLS, so only authenticated team
@@ -1096,21 +1183,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (staffSession) {
       channel.on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "staff" },
-        () => {
-          void refreshStaff();
+        {
+          event: "*",
+          schema: "public",
+          table: "staff",
+          filter: branchFilter,
         },
+        scheduleStaff,
       );
     }
 
     channel.subscribe();
 
     return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
       void client.removeChannel(channel);
     };
   }, [
     ready,
     staffSession,
+    state.activeBranchId,
     refreshOrders,
     refreshProducts,
     refreshReviews,
@@ -2557,6 +2650,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [refreshProducts],
   );
 
+  /** Cancela el pedido pendiente y, si se pide, devuelve sus ítems al carrito. */
+  const cancelPendingOrder = useCallback(
+    async (orderId: string, restoreCart: boolean): Promise<boolean> => {
+      const order = state.orders.find((item) => item.id === orderId);
+      if (dataMode === "supabase") {
+        try {
+          await cancelPendingOrderRemote(orderId);
+        } catch (error) {
+          reportDbError(error);
+          return false;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.filter((item) => item.id !== orderId),
+        activeOrderId:
+          prev.activeOrderId === orderId ? null : prev.activeOrderId,
+        cart:
+          restoreCart && order
+            ? mergeOrderIntoCart(order, prev.cart)
+            : prev.cart,
+      }));
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
+      return true;
+    },
+    [state.orders],
+  );
+
   const toggleProductAvailability = useCallback(
     async (id: string) => {
       const branchId = activeBranchRef.current;
@@ -2944,6 +3066,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProduct,
       uploadProductImage,
       deleteProduct,
+      cancelPendingOrder,
       toggleProductAvailability,
       addStaffMember,
       updateStaffMember,
@@ -3009,6 +3132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProduct,
       uploadProductImage,
       deleteProduct,
+      cancelPendingOrder,
       toggleProductAvailability,
       addStaffMember,
       updateStaffMember,

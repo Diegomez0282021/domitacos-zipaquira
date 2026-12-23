@@ -26,7 +26,13 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261222000300_product_images_storage.sql` | Bucket público `product-images` en Supabase Storage con escritura limitada a `admin`/`superadmin`. |
 | `supabase/migrations/20261222000400_product_gallery.sql` | Tabla `product_images`, RLS de lectura/escritura, trigger de portada y RPC `replace_product_images` para la galería por producto. |
 | `supabase/migrations/20261223000100_role_operation_matrix.sql` | Separa operaciones por rol: cobros/mesas solo mesero/admin y creación de pedidos del personal solo mesero/admin. |
-| `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
+| `supabase/migrations/20261223000200_waiter_prepare_orders.sql` | El mesero también puede mover pedidos entre pendiente y listo. |
+| `supabase/migrations/20261223000300_pending_order_lifecycle.sql` | Ventana de 30 min para confirmar pedidos de clientes por WhatsApp, cancelación propia, limpieza de expirados y job de pg_cron. |
+| `supabase/migrations/20261223000400_multi_branch.sql` | Modelo multisucursal: `branches`, `branch_news`, `branch_id` en catálogo/pedidos/mesas/personal/reseñas/perfiles, llaves compuestas, RLS por sede y RPCs con `p_branch_id`. |
+| `supabase/migrations/20261223000500_all_staff_branch_access.sql` | Permite al personal elegir sucursal activa en la interfaz (luego acotado por la siguiente migración). |
+| `supabase/migrations/20261223000600_lock_operational_branch.sql` | Fija a `kitchen`/taquero y `mesero` en la sucursal asignada; admin, superadmin y domiciliario conservan acceso a todas las sedes activas. |
+| `supabase/migrations/20261223000700_branch_isolation_hardening.sql` | Invariantes de sucursal entre pedidos/líneas/reseñas, índices compuestos por sede, vistas de reportes por sucursal y Realtime con `replica identity full`. |
+| `supabase/seed.sql` | Datos iniciales por sucursal: menú, 12 mesas, personal y reseñas para Centro y Norte. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
 | `supabase/tests/whatsapp_verification_gate.test.sql` | Pruebas pgTAP de la validación por WhatsApp y transiciones de estado. |
@@ -35,6 +41,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/tests/product_images_storage.test.sql` | Pruebas pgTAP del bucket y las políticas de imágenes de productos. |
 | `supabase/tests/product_gallery.test.sql` | Pruebas pgTAP de la galería, portada sincronizada, RLS y permisos de `replace_product_images`. |
 | `supabase/tests/role_operation_matrix.test.sql` | Pruebas pgTAP de que cocina/domiciliario no cobran mesas ni crean pedidos, y mesero/admin sí operan mesas. |
+| `supabase/tests/pending_order_lifecycle.test.sql` | Pruebas pgTAP de cancelación del cliente, expiración, confirmación tardía bloqueada y limpieza. |
 | `docs/roles-permissions.md` | Matriz de permisos por rol (frontend y base de datos). |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
@@ -115,12 +122,21 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_product_images_storage.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000400_product_gallery.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000100_role_operation_matrix.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000200_waiter_prepare_orders.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000300_pending_order_lifecycle.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000400_multi_branch.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000500_all_staff_branch_access.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000600_lock_operational_branch.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000700_branch_isolation_hardening.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
 O, si prefieres no usar `psql`, pega las migraciones en orden (incluidas las
-de seguridad de roles, imágenes, galería y matriz de operaciones) y luego
-`seed.sql` en **SQL Editor** del dashboard.
+de seguridad de roles, imágenes, galería, matriz de operaciones y
+multi-sucursal) y luego `seed.sql` en **SQL Editor** del dashboard.
+
+> Guía detallada de despliegue, verificación y operación multisucursal:
+> `docs/multi-sucursal-base-datos.md`.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
 > `SUPABASE_DB_URL` es para las migraciones y no debe quedar en ningún archivo
@@ -224,6 +240,38 @@ Notas de administración:
   cuando ya no se usen.
 - El bucket está incluido en el plan Free de Supabase (1 GB de Storage).
 
+### 7. Ciclo de vida del pedido pendiente
+
+Los pedidos hechos por clientes tienen 30 minutos (`confirmation_expires_at`) para que el equipo confirme el mensaje de WhatsApp:
+
+- En la app el cliente ve la cuenta regresiva y puede **volver al carrito** (se cancela el pedido y sus productos vuelven al carrito) o **cancelar el pedido**.
+- `cancel_my_pending_order` solo borra pedidos propios (`customer_id = auth.uid()`) sin confirmar y en estado `pending`.
+- `confirm_order_whatsapp` rechaza pedidos expirados.
+- `get_my_pending_order` deja de recuperar pedidos expirados.
+- `cleanup_expired_orders` elimina los expirados. La migración programa un job de **pg_cron** cada 10 minutos si la extensión está disponible; si no, la app ejecuta la limpieza al cargar.
+
+Las comandas creadas por el personal no expiran. Si el pedido ya fue confirmado o está en preparación, la cancelación se rechaza y la app indica contactar al restaurante.
+
+### 8. Multi-sucursal (Zipaquirá Centro y Norte)
+
+Cada sede tiene su propio menú, disponibilidad, mesas, pedidos, personal,
+reseñas y novedades. La app envía `p_branch_id` en las RPC y las políticas RLS
+validan la sede con `can_access_branch(...)`; además, la base impide mezclar
+sedes entre un pedido, sus líneas y sus reseñas (`20261223000700`).
+
+- **Cliente**: elige sede antes de pedir; carrito, checkout y pedido quedan
+  bloqueados a esa sede. Cambiar de sede vacía el carrito.
+- **Taquero/cocina y mesero**: usan siempre la sede asignada por el
+  administrador en `profiles.branch_id` / `staff.branch_id`; no pueden cambiar
+  de sede desde la interfaz ni por RPC.
+- **Admin y superadmin**: pueden filtrar y medir estadísticas por sede; las
+  vistas `daily_sales` y `product_sales` incluyen `branch_id`.
+- **Domiciliario**: puede cambiar de sede, ve la sucursal de recogida y solo
+  opera pedidos de la sede activa.
+
+Para crear/editar sedes, asignar personal y validar el aislamiento paso a paso,
+consulta `docs/multi-sucursal-base-datos.md`.
+
 ## Cómo funciona el frontend
 
 | `VITE_DATA_MODE` | Comportamiento |
@@ -261,7 +309,7 @@ En modo `supabase`:
 | Subir y gestionar fotos de producto | `storage.from('product-images').upload(...)` con RLS de admin/superadmin; la galería ordenada se guarda en `product_images` vía RPC `replace_product_images` y la portada se sincroniza en `products.image`. |
 | Limpiar fotos de producto | Antes de `storage.remove(...)` se verifica que la ruta ya no esté en `product_images` ni en `products.image` de ningún producto. |
 | Menú y reseñas | `select`/`insert`/`update`/`delete` con RLS. |
-| Sincronización en vivo | Realtime sobre `orders`, `order_items`, `products`, `reviews` y `staff`. |
+| Sincronización en vivo | Realtime sobre `orders`, `order_items`, `products`, `reviews` y `staff`, filtrado por `branch_id` de la sede activa y con ráfagas agrupadas para no saturar la app. |
 
 El código `DT-####` lo genera una secuencia de Postgres, no el navegador. La
 secuencia arranca en 1049 para continuar el historial del prototipo. Puedes
@@ -277,9 +325,10 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | --- | --- |
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
 | `client` (anónimo con sesión) | Crear un pedido por RPC y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede actualizar `orders` directamente ni confirmar pedidos. Puede recuperar su pedido propio no entregado con `get_my_pending_order`. |
-| `mesero` | Ver todos los pedidos, crear comandas de mesa, servir, cobrar/liberar/reabrir mesas y confirmar WhatsApp. |
-| `kitchen`, `delivery` | Ver todos los pedidos y operar solo su parte: cocina prepara (`pending ↔ ready`); domiciliario completa la ruta. No cobran mesas ni crean pedidos. |
-| `admin`, `superadmin` | Todo lo anterior + menú, imágenes de productos, personal, configuración y borrar. |
+| `mesero` | Ver los pedidos de su sucursal asignada, crear comandas de mesa, servir, cobrar/liberar/reabrir mesas y confirmar WhatsApp. |
+| `kitchen` | Ver y preparar (`pending ↔ ready`) solo los pedidos de su sucursal asignada. |
+| `delivery` | Ver todos los pedidos de la sucursal activa y completar la ruta; no cobra mesas ni crea pedidos. |
+| `admin`, `superadmin` | Todo lo anterior en cualquier sucursal + menú, imágenes de productos, personal, configuración, novedades y borrar. |
 
 Reglas importantes:
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "../components/UI";
 import { createInitialState } from "../data";
@@ -29,26 +29,23 @@ function mockOrderState(order: Order) {
 describe("OrderSuccess WhatsApp confirmation gate", () => {
   const onTrack = vi.fn();
   const onHome = vi.fn();
-  const onSkip = vi.fn();
+  const onCancelOrder = vi.fn().mockResolvedValue(true);
 
   const renderSuccess = (
     order: Order,
     props: Partial<{
-      skipped: boolean;
       onTrack: () => void;
       onHome: () => void;
-      onSkip: () => void;
+      onCancelOrder: (restoreCart: boolean) => Promise<boolean>;
     }> = {},
   ) =>
     render(
       <ToastProvider>
         <OrderSuccess
           order={order}
-          nudge={0}
-          skipped={props.skipped ?? false}
           onTrack={props.onTrack ?? onTrack}
           onHome={props.onHome ?? onHome}
-          onSkip={props.onSkip ?? onSkip}
+          onCancelOrder={props.onCancelOrder ?? onCancelOrder}
         />
       </ToastProvider>,
     );
@@ -56,7 +53,8 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
   beforeEach(() => {
     onTrack.mockReset();
     onHome.mockReset();
-    onSkip.mockReset();
+    onCancelOrder.mockReset();
+    onCancelOrder.mockResolvedValue(true);
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn(() => ({ matches: true })),
@@ -68,22 +66,24 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     mockedUseApp.mockReset();
   });
 
-  it("keeps both bottom actions disabled while WhatsApp confirmation is pending", () => {
+  it("shows a tracking status chip and lets the customer leave while WhatsApp confirmation is pending", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     mockOrderState(pendingOrder);
     renderSuccess(pendingOrder);
 
-    const trackButton = screen.getByRole("button", {
-      name: /Seguimiento pendiente de validación/i,
-    });
-    expect(trackButton.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(trackButton);
-    expect(onTrack).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", {
+        name: /Seguimiento pendiente de validación/i,
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+    ).toBeTruthy();
 
     const homeButton = screen.getByRole("button", { name: /Volver al menú/i });
-    expect(homeButton.hasAttribute("disabled")).toBe(true);
+    expect(homeButton.hasAttribute("disabled")).toBe(false);
     fireEvent.click(homeButton);
-    expect(onHome).not.toHaveBeenCalled();
+    expect(onHome).toHaveBeenCalledOnce();
   });
 
   it("does not let the customer confirm the order or leave the receipt", () => {
@@ -134,21 +134,18 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
     expect(onHome).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", {
-        name: /Seguimiento pendiente de validación/i,
-      }),
-    ).toHaveProperty("disabled", true);
+      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+    ).toBeTruthy();
   });
 
-  it("enables actions after the order gains WhatsApp confirmation", () => {
+  it("enables the tracking action after the order gains WhatsApp confirmation", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     mockOrderState(pendingOrder);
 
     const view = renderSuccess(pendingOrder);
-    const pendingButton = screen.getByRole("button", {
-      name: /Seguimiento pendiente de validación/i,
-    });
-    expect(pendingButton.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+    ).toBeTruthy();
 
     const confirmedOrder = {
       ...pendingOrder,
@@ -160,11 +157,9 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
       <ToastProvider>
         <OrderSuccess
           order={confirmedOrder}
-          nudge={0}
-          skipped={false}
           onTrack={onTrack}
           onHome={onHome}
-          onSkip={onSkip}
+          onCancelOrder={onCancelOrder}
         />
       </ToastProvider>,
     );
@@ -181,35 +176,40 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(onTrack).toHaveBeenCalledOnce();
   });
 
-  it("enables actions when the customer explicitly chooses to continue unverified", () => {
+  it("cancels the pending order and restores the cart when going back", async () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     mockOrderState(pendingOrder);
+    const cancel = vi.fn().mockResolvedValue(true);
+    renderSuccess(pendingOrder, { onCancelOrder: cancel });
 
-    const view = renderSuccess(pendingOrder);
-    fireEvent.click(screen.getByRole("button", { name: /Continuar sin verificar/i }));
     fireEvent.click(
-      screen.getByRole("button", { name: /Sí, continuar sin verificar/i }),
+      screen.getByRole("button", { name: /Volver y agregar más/i }),
     );
-    expect(onSkip).toHaveBeenCalledOnce();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Sí, volver al carrito/i }),
+    );
 
-    view.rerender(
-      <ToastProvider>
-        <OrderSuccess
-          order={pendingOrder}
-          nudge={0}
-          skipped
-          onTrack={onTrack}
-          onHome={onHome}
-          onSkip={onSkip}
-        />
-      </ToastProvider>,
-    );
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith(true));
+  });
+
+  it("blocks the WhatsApp step and offers a reorder after the window expires", () => {
+    const expiredOrder = {
+      ...demoOrder,
+      whatsappConfirmedAt: undefined,
+      whatsappConfirmedBy: undefined,
+      confirmationExpiresAt: Date.now() - 1000,
+    };
+    mockOrderState(expiredOrder);
+    renderSuccess(expiredOrder);
+
     expect(
-      screen
-        .getByRole("button", {
-          name: /Seguimiento pendiente de validación/i,
-        })
-        .hasAttribute("disabled"),
-    ).toBe(false);
+      screen.getByText(/El tiempo para confirmar expiró/i),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /Ya envié mi mensaje/i }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /Verifica tu pedido por WhatsApp/i }),
+    ).toHaveProperty("ariaDisabled", "true");
   });
 });
