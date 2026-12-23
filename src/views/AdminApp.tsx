@@ -3858,11 +3858,34 @@ function ProductEditor({
     setGallery((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
   };
 
+  const [stockFeedback, setStockFeedback] = useState<{
+    url: string;
+    id: string;
+  } | null>(null);
+  const feedbackTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
+
+  const flashGalleryImage = (url: string, imageId: string) => {
+    setStockFeedback({ url, id: imageId });
+    if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(
+      () => setStockFeedback(null),
+      1400,
+    );
+  };
+
   const addStockImage = (url: string) => {
     setError("");
     const existingIndex = gallery.findIndex((image) => image.url === url);
     if (existingIndex >= 0) {
       if (existingIndex > 0) markAsCover(existingIndex);
+      flashGalleryImage(url, gallery[existingIndex].id);
       return;
     }
     if (gallery.length >= PRODUCT_IMAGE_MAX_GALLERY) {
@@ -3871,7 +3894,9 @@ function ProductEditor({
       );
       return;
     }
-    setGallery((prev) => [...prev, { id: newProductImageId(), url }]);
+    const next: ProductImage = { id: newProductImageId(), url };
+    setGallery((prev) => [...prev, next]);
+    flashGalleryImage(url, next.id);
   };
 
   const submit = (event: FormEvent) => {
@@ -4071,7 +4096,9 @@ function ProductEditor({
               <div className="editor-gallery">
                 {gallery.map((image, index) => (
                   <article
-                    className={`editor-gallery__item ${index === 0 ? "is-cover" : ""}`}
+                    className={`editor-gallery__item ${index === 0 ? "is-cover" : ""} ${
+                      stockFeedback?.id === image.id ? "is-new" : ""
+                    }`}
                     key={image.id}
                   >
                     <div className="editor-gallery__thumb">
@@ -4165,7 +4192,11 @@ function ProductEditor({
                     type="button"
                     key={image}
                     className={
-                      isCover ? "is-active" : isIncluded ? "is-included" : ""
+                      isCover
+                        ? "is-active"
+                        : isIncluded
+                          ? "is-included"
+                          : ""
                     }
                     onClick={() => addStockImage(image)}
                     disabled={uploading}
