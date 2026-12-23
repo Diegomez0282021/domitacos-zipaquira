@@ -16,11 +16,13 @@ const isZipaquiraAddress = (address: string) =>
   /zipaquirá|zipaquira/i.test(address);
 
 export function ZipaquiraAddressPicker({
+  id,
   value,
   onChange,
   onInput,
   error,
 }: {
+  id?: string;
   value: string;
   onChange: (selection: SelectedAddress) => void;
   onInput?: (value: string) => void;
@@ -178,7 +180,7 @@ export function ZipaquiraAddressPicker({
   }, [onChange, onInput]);
 
   return (
-    <div className="zipaquirá-address-picker">
+    <div id={id} className="zipaquirá-address-picker">
       <div className={`form-field ${error ? "has-error" : ""}`}>
         <span>Dirección de entrega</span>
         <div ref={autocompleteRef} className="zipaquirá-address-picker__input">
