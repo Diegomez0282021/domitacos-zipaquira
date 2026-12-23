@@ -59,6 +59,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../store";
 import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
+import { FormError } from "../components/FormError";
 import {
   buildCustomerOrderWhatsAppLink,
   customerWhatsAppNumber,
@@ -2093,7 +2094,7 @@ function StaffModal({
             </select>
           </label>
         )}
-        {error && <p className="auth-error" role="alert">{error}</p>}
+        <FormError message={error} className="auth-error" />
         <div className="staff-modal__actions">
           <button
             type="button"
@@ -4217,7 +4218,7 @@ function ProductEditor({
             </label>
           </div>
 
-          {error && <div className="form-error">{error}</div>}
+          <FormError message={error} />
 
           <div className="editor-actions">
             <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
