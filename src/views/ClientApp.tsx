@@ -432,13 +432,13 @@ export default function ClientApp() {
   };
 
   const openTracking = () => {
-    if (
-      !activeOrder ||
-      !isWhatsappConfirmationVerified({
+    const verifiedActiveOrder =
+      activeOrder &&
+      isWhatsappConfirmationVerified({
         confirmedAt: activeOrder.whatsappConfirmedAt,
         confirmedBy: activeOrder.whatsappConfirmedBy,
-      })
-    ) {
+      });
+    if (!verifiedActiveOrder && !pendingOrder) {
       notify(
         "El seguimiento estará disponible cuando el equipo valide el mensaje recibido.",
         "info",
@@ -470,7 +470,7 @@ export default function ClientApp() {
     if (!state.trackingRequested) return;
     clearTrackingRequest();
     openTracking();
-  }, [state.trackingRequested, clearTrackingRequest, activeOrder?.id]);
+  }, [state.trackingRequested, clearTrackingRequest, activeOrder?.id, pendingOrder?.id]);
 
   const quickAdd = (product: Product, anchor?: HTMLElement) => {
     addToCart(product.id, 1);
@@ -636,6 +636,10 @@ export default function ClientApp() {
       ) : (
         <TrackingPage
           order={activeOrder}
+          pendingOrder={pendingOrder}
+          onVerifyPending={() => {
+            if (pendingOrder) openRecoveredCheckout(pendingOrder);
+          }}
           onBack={goHome}
           onMenu={() => {
             goHome();
@@ -2874,11 +2878,15 @@ export function OrderSuccess({
 
 function TrackingPage({
   order,
+  pendingOrder,
+  onVerifyPending,
   onBack,
   onMenu,
   onOpenCart,
 }: {
   order: Order | undefined;
+  pendingOrder?: Order;
+  onVerifyPending?: () => void;
   onBack: () => void;
   onMenu: () => void;
   onOpenCart: () => void;
@@ -2893,6 +2901,53 @@ function TrackingPage({
     order && state.reviews.some((review) => review.orderId === order.id),
   );
   const sent = reviewSent || alreadyReviewed;
+
+  if (!order && pendingOrder) {
+    const expiresAt = pendingOrder.confirmationExpiresAt;
+    const expired = expiresAt !== undefined && expiresAt <= Date.now();
+    return (
+      <main className="tracking-page tracking-page--empty">
+        <div className="tracking-empty">
+          <span className="tracking-empty__icon">
+            <Clock3 size={36} />
+          </span>
+          <span className="eyebrow eyebrow--small">
+            Pedido {pendingOrder.code}
+          </span>
+          <h1>Tu pedido está pendiente de validación</h1>
+          <p>
+            Lo recibimos, pero falta confirmar tu mensaje de WhatsApp. El equipo
+            lo revisará antes de prepararlo.
+          </p>
+          {expiresAt !== undefined && (
+            <p className="tracking-pending__expiry">
+              <Clock3 size={14} />
+              {expired
+                ? "Este pedido expiró. Vuelve a pedir para generar uno nuevo."
+                : `Se cancela automáticamente si no se confirma antes de ${formatClock(expiresAt)}.`}
+            </p>
+          )}
+          <div className="tracking-pending__summary">
+            <span>{money(pendingOrder.total)}</span>
+            <span>{pendingOrder.address || "Domicilio sin dirección"}</span>
+          </div>
+          {!expired && onVerifyPending && (
+            <button
+              type="button"
+              className="btn btn--primary btn--lg"
+              onClick={onVerifyPending}
+            >
+              Verificar por WhatsApp
+              <ArrowRight size={17} />
+            </button>
+          )}
+          <button type="button" className="link-button" onClick={onBack}>
+            Volver al inicio
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   if (!order) {
     return (
