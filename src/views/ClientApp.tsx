@@ -99,7 +99,7 @@ import {
   getCheckoutIdempotencyKey,
 } from "../lib/orderIdempotency";
 import { deliveryAddressError, requiresDeliveryInstructions } from "../lib/deliveryAddress";
-import { formatCountdown, orderConfirmationRemainingMs } from "../lib/orderLifecycle";
+import { formatCountdown, hasUnconfirmedPendingOrder, orderConfirmationRemainingMs } from "../lib/orderLifecycle";
 import { productGallery } from "../lib/productImage";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
@@ -1836,7 +1836,7 @@ function CheckoutFlow({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const { state, storeInfo, placeOrder, setCartLineNotes, cancelPendingOrder } =
+  const { state, storeInfo, placeOrder, setCartLineNotes, cancelPendingOrder, pendingOrder } =
     useApp();
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
@@ -1853,6 +1853,8 @@ function CheckoutFlow({
   const submittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [pendingConflictOpen, setPendingConflictOpen] = useState(false);
+  const [pendingBusy, setPendingBusy] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(() =>
     window.matchMedia("(min-width: 761px)").matches,
   );
@@ -1903,6 +1905,25 @@ function CheckoutFlow({
     return ok;
   };
 
+  const pendingOrderConfirmed = Boolean(
+    pendingOrder &&
+      isWhatsappConfirmationVerified({
+        confirmedAt: pendingOrder.whatsappConfirmedAt,
+        confirmedBy: pendingOrder.whatsappConfirmedBy,
+      }),
+  );
+
+  const discardPendingAndContinue = async () => {
+    if (!pendingOrder || pendingBusy) return;
+    setPendingBusy(true);
+    const ok = await cancelPendingOrder(pendingOrder.id, false);
+    setPendingBusy(false);
+    if (ok) {
+      setPendingConflictOpen(false);
+      setStep(2);
+    }
+  };
+
   useEffect(() => {
     if (open) {
       setStep(1);
@@ -1924,6 +1945,8 @@ function CheckoutFlow({
       submittingRef.current = false;
       setSuccessOrder(null);
       setExitConfirmOpen(false);
+      setPendingConflictOpen(false);
+      setPendingBusy(false);
       setSummaryOpen(window.matchMedia("(min-width: 761px)").matches);
       setTipPercent(0);
       setDeliveryMode("asap");
@@ -2063,6 +2086,10 @@ function CheckoutFlow({
     if (step === 1) {
       const nextErrors = validateDetails();
       if (Object.keys(nextErrors).length === 0) {
+        if (hasUnconfirmedPendingOrder(pendingOrder, Date.now())) {
+          setPendingConflictOpen(true);
+          return;
+        }
         setStep(2);
       } else {
         focusFirstError(nextErrors);
@@ -2247,6 +2274,93 @@ function CheckoutFlow({
               >
                 Cancelar pedido y volver al carrito
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingConflictOpen && pendingOrder && (
+        <div
+          className="checkout-exit"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pedido pendiente"
+        >
+          <div className="checkout-exit__card">
+            <span className="checkout-exit__icon">
+              <Clock3 size={20} />
+            </span>
+            <h2>
+              {pendingOrderConfirmed
+                ? "Tu pedido pendiente ya fue confirmado"
+                : "Ya tienes un pedido pendiente"}
+            </h2>
+            <p>
+              El pedido <strong>{pendingOrder.code}</strong> ·{" "}
+              {money(pendingOrder.total)}.{" "}
+              {pendingOrderConfirmed
+                ? "El equipo ya validó tu WhatsApp."
+                : "Está esperando la validación por WhatsApp."}{" "}
+              ¿Qué quieres hacer?
+            </p>
+            <div className="checkout-exit__actions">
+              {pendingOrderConfirmed ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => {
+                      setPendingConflictOpen(false);
+                      setSuccessOrder(pendingOrder);
+                      setStep(2);
+                    }}
+                  >
+                    Ver mi pedido
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--outline"
+                    onClick={() => {
+                      setPendingConflictOpen(false);
+                      setStep(2);
+                    }}
+                  >
+                    Hacer otro pedido
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => {
+                      setPendingConflictOpen(false);
+                      setSuccessOrder(pendingOrder);
+                      setStep(2);
+                    }}
+                  >
+                    Verificar mi pedido pendiente
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--outline"
+                    onClick={() => void discardPendingAndContinue()}
+                    disabled={pendingBusy}
+                  >
+                    {pendingBusy
+                      ? "Cancelando…"
+                      : "Descartar el pendiente y continuar"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    onClick={() => setPendingConflictOpen(false)}
+                    disabled={pendingBusy}
+                  >
+                    Cancelar
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
