@@ -345,7 +345,7 @@ select throws_ok(
 );
 
 -- ============================================================================
--- E. Mesero: solo ready → delivered en dine_in
+-- E. Mesero: prepara pedidos (pending ↔ ready) y sirve mesas (ready → delivered)
 -- ============================================================================
 select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000005', true);
 
@@ -354,11 +354,9 @@ insert into rpc_result
 select public.update_order_status('82000000-0000-0000-0000-000000000004'::uuid, 'delivered'::public.order_status);
 select is((select payload->>'status' from rpc_result), 'delivered', 'waiter serves a ready dine-in order');
 select is((select payload->>'version' from rpc_result), '3', 'waiter delivery bumps the version to 3');
-select throws_ok(
+select lives_ok(
   $$ select public.update_order_status('82000000-0000-0000-0000-000000000005'::uuid, 'ready'::public.order_status) $$,
-  '23514',
-  null::text,
-  'waiter cannot move an order from pending to ready'
+  'waiter can move an order from pending to ready'
 );
 select throws_ok(
   $$ select public.update_order_status('82000000-0000-0000-0000-000000000002'::uuid, 'delivered'::public.order_status) $$,

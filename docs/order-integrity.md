@@ -40,7 +40,8 @@ Estados existentes del enum `order_status`: `pending`, `ready`, `picked_up`,
 | Tipo de servicio | Rol | Transiciones permitidas |
 | --- | --- | --- |
 | `dine_in` | `kitchen` | `pending → ready`, `ready → pending` |
-| `dine_in` | `mesero` | `ready → delivered` |
+| `dine_in` | `mesero` | `pending ↔ ready`, `ready → delivered` |
+| `delivery` | `mesero` | `pending ↔ ready` |
 | `delivery` | `kitchen` | `pending → ready`, `ready → pending` |
 | `delivery` | `delivery` | `ready → picked_up`, `picked_up → on_the_way`, `on_the_way → delivered` |
 | `dine_in` y `delivery` | `admin`, `superadmin` | `pending → ready`, `ready → pending`, `ready → delivered` (mesa) o `ready → picked_up → on_the_way → delivered` (domicilio) |
