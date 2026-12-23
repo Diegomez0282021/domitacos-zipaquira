@@ -128,6 +128,25 @@
   gap: 16px;
 }
 
+/* Resalta el campo con error después de llevar la vista hasta él. */
+@keyframes checkout-attention {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(180, 48, 36, 0);
+  }
+  20% {
+    box-shadow: 0 0 0 4px rgba(180, 48, 36, 0.28);
+  }
+  55% {
+    box-shadow: 0 0 0 4px rgba(180, 48, 36, 0.14);
+  }
+}
+
+.checkout-attention {
+  border-radius: 10px;
+  animation: checkout-attention 1.35s ease;
+}
+
 .delivery-note {
   display: flex;
   align-items: center;

@@ -1797,6 +1797,7 @@ function CheckoutFlow({
   const [addressAttempts, setAddressAttempts] = useState(0);
   const [addressHintShown, setAddressHintShown] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const pendingErrorFocus = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
   const [successOrder, setSuccessOrder] = useState<Order | null>(null);
@@ -1911,7 +1912,7 @@ function CheckoutFlow({
   const tipAmount = Math.round((subtotal * tipPercent) / 100);
   const total = subtotal + deliveryFee + tipAmount;
 
-  const validateDetails = () => {
+  const validateDetails = (): Record<string, string> => {
     const next: Record<string, string> = {};
     if (details.name.trim().length < 3) next.name = "Cuéntanos a nombre de quién va el pedido.";
     if (details.phone.replace(/\D/g, "").length < 7)
@@ -1939,7 +1940,38 @@ function CheckoutFlow({
         "Agrega torre, apartamento, bloque, piso o una referencia de ingreso.";
     }
     setErrors(next);
-    return Object.keys(next).length === 0;
+    return next;
+  };
+
+  // Después de validar, lleva la vista al primer campo con error y lo resalta.
+  useEffect(() => {
+    const key = pendingErrorFocus.current;
+    if (!key) return;
+    const container = document.getElementById(`checkout-${key}`);
+    if (!container) return;
+    pendingErrorFocus.current = null;
+
+    container.scrollIntoView({ behavior: "smooth", block: "center" });
+    container.classList.remove("checkout-attention");
+    // Reinicia la animación aunque se haga clic varias veces seguidas.
+    void (container as HTMLElement).offsetWidth;
+    container.classList.add("checkout-attention");
+    window.setTimeout(
+      () => container.classList.remove("checkout-attention"),
+      1400,
+    );
+
+    const target =
+      container.querySelector<HTMLElement>("input, textarea") ??
+      container.querySelector<HTMLElement>("gmp-place-autocomplete");
+    target?.focus({ preventScroll: true });
+  }, [errors, step]);
+
+  const focusFirstError = (nextErrors: Record<string, string>) => {
+    pendingErrorFocus.current =
+      ["name", "phone", "address", "addressNotes"].find(
+        (key) => nextErrors[key],
+      ) ?? null;
   };
 
   const handleAddressChange = useCallback(
@@ -1988,14 +2020,18 @@ function CheckoutFlow({
     if (loading || submittingRef.current) return;
 
     if (step === 1) {
-      if (validateDetails()) {
+      const nextErrors = validateDetails();
+      if (Object.keys(nextErrors).length === 0) {
         setStep(2);
-      } else if (
-        details.serviceType === "delivery" &&
-        (!Number.isFinite(details.addressLatitude) ||
-          !Number.isFinite(details.addressLongitude))
-      ) {
-        setAddressAttempts((attempts) => attempts + 1);
+      } else {
+        focusFirstError(nextErrors);
+        if (
+          details.serviceType === "delivery" &&
+          (!Number.isFinite(details.addressLatitude) ||
+            !Number.isFinite(details.addressLongitude))
+        ) {
+          setAddressAttempts((attempts) => attempts + 1);
+        }
       }
       return;
     }
@@ -2007,7 +2043,9 @@ function CheckoutFlow({
 
     // Se vuelve a validar antes de enviar: si el cliente editó sus datos y
     // volvió al pago, no se crea un pedido incompleto.
-    if (!validateDetails()) {
+    const nextErrors = validateDetails();
+    if (Object.keys(nextErrors).length > 0) {
+      focusFirstError(nextErrors);
       setStep(1);
       notify("Revisa los datos obligatorios para continuar.", "error");
       return;
@@ -2190,7 +2228,10 @@ function CheckoutFlow({
                 </div>
 
                 <div className="form-grid">
-                  <label className={`form-field ${errors.name ? "has-error" : ""}`}>
+                  <label
+                    id="checkout-name"
+                    className={`form-field ${errors.name ? "has-error" : ""}`}
+                  >
                     <span>Nombre completo</span>
                     <input
                       value={details.name}
@@ -2202,7 +2243,10 @@ function CheckoutFlow({
                     />
                     {errors.name && <small>{errors.name}</small>}
                   </label>
-                  <label className={`form-field ${errors.phone ? "has-error" : ""}`}>
+                  <label
+                    id="checkout-phone"
+                    className={`form-field ${errors.phone ? "has-error" : ""}`}
+                  >
                     <span>
                       Teléfono <em>Obligatorio</em>
                     </span>
@@ -2226,12 +2270,14 @@ function CheckoutFlow({
                   </label>
 
                   <ZipaquiraAddressPicker
+                    id="checkout-address"
                     value={details.address}
                     onChange={handleAddressChange}
                     onInput={handleAddressInput}
                     error={errors.address}
                   />
                   <label
+                    id="checkout-notes"
                     className={`form-field form-field--wide ${
                       errors.addressNotes ? "has-error" : ""
                     }`}
