@@ -22,6 +22,8 @@ Para volver a los datos iniciales usa **Reiniciar datos demo**.
 
 Cada pedido ofrece un enlace `wa.me` con el resumen completo, pero abrir WhatsApp no confirma que el mensaje se haya enviado o recibido. Administración, Mesero y Domicilios registran manualmente la validación después de comprobar el mensaje. Hasta entonces, el cliente conserva el recibo, pero no puede ver el seguimiento del pedido.
 
+En cocina, los pedidos hechos por clientes aparecen bloqueados con el aviso **Esperando confirmación de WhatsApp** y no se pueden marcar como listos hasta que el equipo registre la validación. Las comandas de mesa que crea el mesero no requieren ese paso y entran directo a cocina.
+
 Copia `.env.example` a `.env` y ajusta el número del restaurante:
 
 ```env

@@ -7,6 +7,7 @@ import {
   hasUnavailableRepeatOrderItems,
   getAdminOrderNotificationSummary,
   isOrderDeliveredBy,
+  needsWhatsappConfirmationBeforeKitchen,
 } from "./orderActions";
 
 describe("buildCartForRepeatOrder", () => {
@@ -102,6 +103,35 @@ describe("isOrderDeliveredBy", () => {
         "Diego",
       ),
     ).toBe(false);
+  });
+});
+
+describe("needsWhatsappConfirmationBeforeKitchen", () => {
+  const confirmed = {
+    whatsappConfirmedAt: Date.parse("2026-12-22T10:00:00.000Z"),
+    whatsappConfirmedBy: "staff-profile-id",
+  };
+
+  it("blocks customer orders until WhatsApp is verified", () => {
+    expect(
+      needsWhatsappConfirmationBeforeKitchen({ customerId: "client-id" }),
+    ).toBe(true);
+    expect(
+      needsWhatsappConfirmationBeforeKitchen({
+        customerId: "client-id",
+        whatsappConfirmedAt: confirmed.whatsappConfirmedAt,
+      }),
+    ).toBe(true);
+    expect(
+      needsWhatsappConfirmationBeforeKitchen({
+        customerId: "client-id",
+        ...confirmed,
+      }),
+    ).toBe(false);
+  });
+
+  it("lets staff-created table orders into the kitchen directly", () => {
+    expect(needsWhatsappConfirmationBeforeKitchen({})).toBe(false);
   });
 });
 

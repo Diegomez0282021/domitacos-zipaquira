@@ -222,6 +222,7 @@ export function orderFromRows(
     serviceType: row.service_type,
     tableNumber,
     tableZone: zone,
+    customerId: row.customer_id ?? undefined,
     customerName: row.customer_name,
     phone: row.phone ?? "",
     address: row.address ?? "",

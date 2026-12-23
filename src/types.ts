@@ -74,6 +74,8 @@ export interface Order {
   serviceType: ServiceType;
   tableNumber?: number;
   tableZone?: TableZone;
+  /** Cuenta del cliente que hizo el pedido; vacío en comandas del personal. */
+  customerId?: string;
   customerName: string;
   phone: string;
   address: string;
