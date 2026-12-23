@@ -97,6 +97,7 @@ import {
   getCheckoutIdempotencyKey,
 } from "../lib/orderIdempotency";
 import { deliveryAddressError, requiresDeliveryInstructions } from "../lib/deliveryAddress";
+import { formatCountdown, orderConfirmationRemainingMs } from "../lib/orderLifecycle";
 import { productGallery } from "../lib/productImage";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
@@ -1786,7 +1787,8 @@ function CheckoutFlow({
   onTrack: () => void;
   onHome: () => void;
 }) {
-  const { state, storeInfo, placeOrder, setCartLineNotes } = useApp();
+  const { state, storeInfo, placeOrder, setCartLineNotes, cancelPendingOrder } =
+    useApp();
   const { notify } = useToast();
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
@@ -1831,22 +1833,39 @@ function CheckoutFlow({
     return true;
   };
 
-  const guardedClose = () => {
-    if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de cerrar")) {
-      onClose();
+  const leavePendingNotice = () => {
+    if (needsWhatsAppConfirmation) {
+      notify(
+        "Tu pedido queda pendiente de validación. Puedes retomarlo desde el banner.",
+        "info",
+      );
     }
   };
 
+  const guardedClose = () => {
+    leavePendingNotice();
+    onClose();
+  };
+
   const guardedHome = () => {
-    if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de salir")) {
-      onHome();
-    }
+    leavePendingNotice();
+    onHome();
   };
 
   const guardedTrack = () => {
     if (requireWhatsAppConfirmation("Verifica tu pedido por WhatsApp antes de continuar")) {
       onTrack();
     }
+  };
+
+  const cancelAndExit = async (restoreCart: boolean): Promise<boolean> => {
+    if (!successOrder) return false;
+    const ok = await cancelPendingOrder(successOrder.id, restoreCart);
+    if (ok) {
+      setSuccessOrder(null);
+      onClose();
+    }
+    return ok;
   };
 
   const skipVerification = () => {
@@ -2173,6 +2192,7 @@ function CheckoutFlow({
           onTrack={guardedTrack}
           onHome={guardedHome}
           onSkip={skipVerification}
+          onCancelOrder={cancelAndExit}
         />
       ) : (
         <form className="checkout-body" onSubmit={handleSubmit} aria-busy={loading}>
@@ -2559,6 +2579,7 @@ export function OrderSuccess({
   onTrack,
   onHome,
   onSkip,
+  onCancelOrder,
 }: {
   order: Order;
   nudge: number;
@@ -2566,6 +2587,7 @@ export function OrderSuccess({
   onTrack: () => void;
   onHome: () => void;
   onSkip: () => void;
+  onCancelOrder: (restoreCart: boolean) => Promise<boolean>;
 }) {
   const { state } = useApp();
   const { notify } = useToast();
@@ -2576,11 +2598,25 @@ export function OrderSuccess({
     confirmedBy: liveOrder.whatsappConfirmedBy,
   });
   const canContinue = confirmed || skipped;
+  const [now, setNow] = useState(() => Date.now());
+  const remaining = orderConfirmationRemainingMs(liveOrder, now);
+  const expired = remaining === 0;
+  const expiresAt = liveOrder.confirmationExpiresAt;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
   const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
+  const [cancelIntent, setCancelIntent] = useState<"edit" | "cancel" | null>(
+    null,
+  );
+  const [cancelling, setCancelling] = useState(false);
   const [attention, setAttention] = useState(false);
   const verifyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (confirmed || expiresAt === undefined) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [confirmed, expiresAt]);
 
   useEffect(() => {
     if (!nudge) return;
@@ -2599,6 +2635,17 @@ export function OrderSuccess({
     if (confirmed || messageSent) return;
     setMessageSent(true);
     notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
+  };
+
+  const confirmCancel = async () => {
+    if (!cancelIntent || cancelling) return;
+    setCancelling(true);
+    try {
+      await onCancelOrder(cancelIntent === "edit");
+    } finally {
+      setCancelling(false);
+      setCancelIntent(null);
+    }
   };
 
   return (
@@ -2667,12 +2714,33 @@ export function OrderSuccess({
           attention ? "is-attention" : ""
         }`}
       >
+        {!confirmed && remaining !== null && !expired && (
+          <span className="order-success__countdown">
+            <Clock3 size={13} /> Tienes {formatCountdown(remaining)} para confirmar
+          </span>
+        )}
+        {expired && (
+          <div className="order-success__expired" role="alert">
+            <Clock3 size={15} />
+            <span>
+              <strong>El tiempo para confirmar expiró.</strong>
+              <small>Vuelve a pedir para generar un pedido nuevo.</small>
+            </span>
+          </div>
+        )}
         <a
-          className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""}`}
+          className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""} ${
+            expired ? "is-expired" : ""
+          }`}
           href={buildRestaurantOrderWhatsAppLink(liveOrder)}
           target="_blank"
           rel="noreferrer"
-          onClick={() => {
+          aria-disabled={expired}
+          onClick={(event) => {
+            if (expired) {
+              event.preventDefault();
+              return;
+            }
             if (!confirmed) setOpenedWhatsApp(true);
           }}
         >
@@ -2700,7 +2768,7 @@ export function OrderSuccess({
             <ArrowRight size={15} />
           </span>
         </a>
-        {!confirmed && (
+        {!confirmed && !expired && (
           <div className={`order-success__verify-step ${openedWhatsApp ? "is-ready" : ""}`}>
             {openedWhatsApp ? (
               <>
@@ -2744,8 +2812,8 @@ export function OrderSuccess({
         <div className="order-success__actions-hint" id="order-actions-hint">
           <ShieldCheck size={14} />
           {openedWhatsApp
-            ? "Pulsa «Ya envié mi mensaje» para habilitar los botones."
-            : "Verifica tu pedido por WhatsApp para habilitar estos botones."}
+            ? "Pulsa «Ya envié mi mensaje» para habilitar el seguimiento."
+            : "Verifica tu pedido por WhatsApp para habilitar el seguimiento."}
         </div>
       )}
       <div className="order-success__actions">
@@ -2764,18 +2832,11 @@ export function OrderSuccess({
             : "Seguimiento pendiente de validación"}
           <ArrowRight size={17} />
         </button>
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={onHome}
-          disabled={!canContinue}
-          aria-describedby={!canContinue ? "order-actions-hint" : undefined}
-          title={!canContinue ? "Verifica tu pedido por WhatsApp para continuar" : undefined}
-        >
+        <button type="button" className="btn btn--ghost" onClick={onHome}>
           Volver al menú
         </button>
       </div>
-      {!confirmed && !skipped && (
+      {!confirmed && !skipped && !expired && (
         <div className="order-success__skip">
           {!skipConfirmOpen ? (
             <button
@@ -2813,6 +2874,68 @@ export function OrderSuccess({
                   Sí, continuar sin verificar
                 </button>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+      {!confirmed && (
+        <div className="order-success__lifecycle">
+          {cancelIntent ? (
+            <div className="order-success__skip-box" role="alert">
+              <span className="order-success__skip-copy">
+                <ShieldCheck size={15} />
+                <span>
+                  <strong>
+                    {cancelIntent === "edit"
+                      ? "¿Volver al carrito?"
+                      : "¿Cancelar este pedido?"}
+                  </strong>
+                  <small>
+                    {cancelIntent === "edit"
+                      ? "Se cancela el pedido pendiente y sus productos vuelven al carrito."
+                      : "Se cancela el pedido pendiente y no llegará a cocina."}
+                  </small>
+                </span>
+              </span>
+              <div className="order-success__skip-actions">
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => void confirmCancel()}
+                  disabled={cancelling}
+                >
+                  {cancelling
+                    ? "Cancelando…"
+                    : cancelIntent === "edit"
+                      ? "Sí, volver al carrito"
+                      : "Sí, cancelar pedido"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => setCancelIntent(null)}
+                  disabled={cancelling}
+                >
+                  No, seguir con el pedido
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="order-success__lifecycle-actions">
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setCancelIntent("edit")}
+              >
+                Volver y agregar más
+              </button>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setCancelIntent("cancel")}
+              >
+                Cancelar pedido
+              </button>
             </div>
           )}
         </div>

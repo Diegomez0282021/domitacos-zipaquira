@@ -26,6 +26,8 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261222000300_product_images_storage.sql` | Bucket público `product-images` en Supabase Storage con escritura limitada a `admin`/`superadmin`. |
 | `supabase/migrations/20261222000400_product_gallery.sql` | Tabla `product_images`, RLS de lectura/escritura, trigger de portada y RPC `replace_product_images` para la galería por producto. |
 | `supabase/migrations/20261223000100_role_operation_matrix.sql` | Separa operaciones por rol: cobros/mesas solo mesero/admin y creación de pedidos del personal solo mesero/admin. |
+| `supabase/migrations/20261223000200_waiter_prepare_orders.sql` | El mesero también puede mover pedidos entre pendiente y listo. |
+| `supabase/migrations/20261223000300_pending_order_lifecycle.sql` | Ventana de 30 min para confirmar pedidos de clientes por WhatsApp, cancelación propia, limpieza de expirados y job de pg_cron. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
@@ -35,6 +37,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/tests/product_images_storage.test.sql` | Pruebas pgTAP del bucket y las políticas de imágenes de productos. |
 | `supabase/tests/product_gallery.test.sql` | Pruebas pgTAP de la galería, portada sincronizada, RLS y permisos de `replace_product_images`. |
 | `supabase/tests/role_operation_matrix.test.sql` | Pruebas pgTAP de que cocina/domiciliario no cobran mesas ni crean pedidos, y mesero/admin sí operan mesas. |
+| `supabase/tests/pending_order_lifecycle.test.sql` | Pruebas pgTAP de cancelación del cliente, expiración, confirmación tardía bloqueada y limpieza. |
 | `docs/roles-permissions.md` | Matriz de permisos por rol (frontend y base de datos). |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
@@ -115,6 +118,8 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_product_images_storage.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000400_product_gallery.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000100_role_operation_matrix.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000200_waiter_prepare_orders.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000300_pending_order_lifecycle.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
@@ -223,6 +228,18 @@ Notas de administración:
   quedar en el bucket; puedes eliminarlos desde **Storage → product-images**
   cuando ya no se usen.
 - El bucket está incluido en el plan Free de Supabase (1 GB de Storage).
+
+### 7. Ciclo de vida del pedido pendiente
+
+Los pedidos hechos por clientes tienen 30 minutos (`confirmation_expires_at`) para que el equipo confirme el mensaje de WhatsApp:
+
+- En la app el cliente ve la cuenta regresiva y puede **volver al carrito** (se cancela el pedido y sus productos vuelven al carrito) o **cancelar el pedido**.
+- `cancel_my_pending_order` solo borra pedidos propios (`customer_id = auth.uid()`) sin confirmar y en estado `pending`.
+- `confirm_order_whatsapp` rechaza pedidos expirados.
+- `get_my_pending_order` deja de recuperar pedidos expirados.
+- `cleanup_expired_orders` elimina los expirados. La migración programa un job de **pg_cron** cada 10 minutos si la extensión está disponible; si no, la app ejecuta la limpieza al cargar.
+
+Las comandas creadas por el personal no expiran. Si el pedido ya fue confirmado o está en preparación, la cancelación se rechaza y la app indica contactar al restaurante.
 
 ## Cómo funciona el frontend
 

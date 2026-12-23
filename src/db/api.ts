@@ -623,6 +623,31 @@ export async function getPendingOrderRemote(): Promise<Order | null> {
   return orderFromRows(payload.order, payload.items, zones);
 }
 
+/**
+ * Cancela un pedido propio todavía no confirmado ni preparado. Devuelve false
+ * si ya no existe (por ejemplo, porque expiró y se limpió).
+ */
+export async function cancelPendingOrderRemote(
+  orderId: string,
+): Promise<boolean> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase.rpc("cancel_my_pending_order", {
+    p_order_id: orderId,
+  });
+  if (error) {
+    if (error.code === "23514") throw new Error(error.message);
+    fail(error);
+  }
+  return Boolean(data);
+}
+
+/** Limpieza best-effort de pedidos expirados; nunca bloquea la app. */
+export async function cleanupExpiredOrdersRemote(): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.rpc("cleanup_expired_orders");
+  if (error) return;
+}
+
 export interface OrderStatusUpdateResult {
   id: string;
   status: OrderStatus;
