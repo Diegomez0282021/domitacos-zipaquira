@@ -19,6 +19,7 @@ import { Avatar, Brand, RoleSwitcher, useToast } from "../components/UI";
 import type { Order } from "../types";
 import { formatClock, money, orderItemsCount } from "../lib";
 import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
+import { getAudioContext } from "../lib/audio";
 import { printThermalTickets } from "../lib/thermalTicket";
 
 type KitchenColumn = "pending" | "ready";
@@ -68,25 +69,6 @@ function readAutoPrintPreference() {
   } catch {
     return true;
   }
-}
-
-function getAudioContext(holder: { current: AudioContext | null }): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const Ctor =
-    window.AudioContext ??
-    (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  if (!holder.current) {
-    try {
-      holder.current = new Ctor();
-    } catch {
-      return null;
-    }
-  }
-  if (holder.current.state === "suspended") {
-    void holder.current.resume().catch(() => undefined);
-  }
-  return holder.current;
 }
 
 function playMarimbaNote(

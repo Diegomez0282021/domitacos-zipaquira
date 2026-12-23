@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "../types";
-import { buildWaiterBoard } from "./waiterBoard";
+import { buildWaiterBoard, newReadyOrderIds } from "./waiterBoard";
 
 function order(overrides: Partial<Order>): Order {
   return {
@@ -86,5 +86,28 @@ describe("buildWaiterBoard", () => {
       "delivered-4",
       "delivered-3",
     ]);
+  });
+});
+
+describe("newReadyOrderIds", () => {
+  it("returns only unseen dine-in comandas that are ready", () => {
+    const seen = new Set(["ready-old"]);
+    const ids = newReadyOrderIds(seen, [
+      order({ id: "ready-old", status: "ready" }),
+      order({ id: "ready-new", status: "ready" }),
+      order({ id: "pending-new", status: "pending" }),
+      order({ id: "released", status: "ready", tableReleasedAt: 10 }),
+      order({ id: "delivery-ready", serviceType: "delivery", status: "ready" }),
+    ]);
+
+    expect(ids).toEqual(["ready-new"]);
+  });
+
+  it("returns nothing when every ready comanda was already seen", () => {
+    expect(
+      newReadyOrderIds(new Set(["ready-1"]), [
+        order({ id: "ready-1", status: "ready" }),
+      ]),
+    ).toEqual([]);
   });
 });
