@@ -387,6 +387,9 @@ export default function KitchenApp() {
   };
 
   const advance = (order: Order) => {
+    // El taquero no manipula pantallas para comandas de mesa: esas las sirve
+    // y marca el mesero. Solo los domicilios se marcan como listos en cocina.
+    if (order.serviceType !== "delivery") return;
     if (needsWhatsappConfirmationBeforeKitchen(order)) {
       notify(
         "Confirma el WhatsApp del pedido antes de prepararlo",
@@ -396,18 +399,7 @@ export default function KitchenApp() {
     }
     if (order.status !== "ready") {
       void updateOrderStatus(order.id, "ready");
-      notify(
-        order.serviceType === "dine_in"
-          ? `${order.code} lista. El mesero la sirve en la mesa ${order.tableNumber}`
-          : `${order.code} está listo para recoger`,
-      );
-    }
-  };
-
-  const moveBack = (order: Order) => {
-    if (order.status === "ready") {
-      void updateOrderStatus(order.id, "pending");
-      notify(`${order.code} volvió a pendientes`, "info");
+      notify(`${order.code} está listo para recoger`);
     }
   };
 
@@ -579,7 +571,10 @@ export default function KitchenApp() {
               Servicio en vivo
             </span>
             <h1>Cocina en <em>movimiento</em></h1>
-            <p>Comandas en orden de llegada. Marca cada una al terminar.</p>
+            <p>
+              Comandas en orden de llegada. Marca como listo solo los domicilios;
+              las mesas las sirve el mesero.
+            </p>
           </div>
           <div className="kitchen-head__actions">
             <button
@@ -679,7 +674,6 @@ export default function KitchenApp() {
                       order={order}
                       now={now}
                       onAdvance={() => advance(order)}
-                      onBack={() => moveBack(order)}
                       onPrint={() => {
                         void printThermalTickets([order], storeInfo).then((ok) => {
                           if (ok) {
@@ -720,13 +714,11 @@ function KitchenCard({
   order,
   now,
   onAdvance,
-  onBack,
   onPrint,
 }: {
   order: Order;
   now: number;
   onAdvance: () => void;
-  onBack: () => void;
   onPrint: () => void;
 }) {
   const elapsed = Math.max(0, Math.floor((now - order.createdAt) / 60_000));
@@ -737,13 +729,11 @@ function KitchenCard({
   const awaitingWhatsapp = needsWhatsappConfirmationBeforeKitchen(order);
   const actionLabel =
     order.status === "ready"
-      ? dineIn
-        ? "Esperando mesero"
-        : "Esperando domiciliario"
+      ? "Esperando domiciliario"
       : "Marcar como listo";
   const actionIcon =
     order.status === "ready" ? (
-      dineIn ? <HandPlatter size={16} /> : <Bike size={16} />
+      <Bike size={16} />
     ) : (
       <Check size={16} />
     );
@@ -828,26 +818,33 @@ function KitchenCard({
           >
             <Printer size={14} />
           </button>
-          {order.status !== "pending" && (
-            <button
-              type="button"
-              onClick={onBack}
-              aria-label="Regresar estado"
-              title="Regresar estado"
-            >
-              <Play size={13} className="flip-icon" />
-            </button>
-          )}
         </div>
-        <button
-          type="button"
-          className={`kds-action kds-action--${order.status}`}
-          onClick={onAdvance}
-          disabled={order.status === "ready" || awaitingWhatsapp}
-        >
-          {awaitingWhatsapp ? "Esperando WhatsApp" : actionLabel}
-          {awaitingWhatsapp ? <MessageCircle size={16} /> : actionIcon}
-        </button>
+        {dineIn ? (
+          <div className="kds-action kds-action--pending kds-readonly-action">
+            {awaitingWhatsapp
+              ? "Esperando WhatsApp"
+              : order.status === "ready"
+                ? "Lista · la sirve el mesero"
+                : "Comanda de mesa · el mesero la sirve"}
+            {awaitingWhatsapp ? (
+              <MessageCircle size={16} />
+            ) : order.status === "ready" ? (
+              <HandPlatter size={16} />
+            ) : (
+              <UtensilsCrossed size={16} />
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={`kds-action kds-action--${order.status}`}
+            onClick={onAdvance}
+            disabled={order.status === "ready" || awaitingWhatsapp}
+          >
+            {awaitingWhatsapp ? "Esperando WhatsApp" : actionLabel}
+            {awaitingWhatsapp ? <MessageCircle size={16} /> : actionIcon}
+          </button>
+        )}
       </div>
     </article>
   );

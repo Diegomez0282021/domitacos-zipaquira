@@ -120,6 +120,7 @@ import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
 import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
+  needsWhatsappConfirmationBeforeKitchen,
 } from "../lib/orderActions";
 import { seedBranches, TABLES } from "../data";
 
@@ -188,11 +189,10 @@ function adminStatusKey(order: Order): AdminStatusKey {
 }
 
 function adminStatusLabel(order: Order): string {
-  const whatsappConfirmed = isWhatsappConfirmationVerified({
-    confirmedAt: order.whatsappConfirmedAt,
-    confirmedBy: order.whatsappConfirmedBy,
-  });
-  if (order.status !== "delivered" && !whatsappConfirmed) {
+  if (
+    order.status !== "delivered" &&
+    needsWhatsappConfirmationBeforeKitchen(order)
+  ) {
     return "Pendiente de confirmación";
   }
 
@@ -3882,10 +3882,17 @@ function OrderDetailDrawer({
   onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onTrack: (order: Order) => void;
 }) {
-  const { storeInfo, state, staffSession, canConfirmOrderWhatsApp } = useApp();
+  const {
+    storeInfo,
+    state,
+    staffSession,
+    canConfirmOrderWhatsApp,
+    updateOrderStatus,
+  } = useApp();
   const { notify } = useToast();
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [confirmingWhatsApp, setConfirmingWhatsApp] = useState(false);
+  const [markingReady, setMarkingReady] = useState(false);
 
   useEffect(() => {
     if (order) setMethod(order.paymentMethod);
@@ -3894,6 +3901,7 @@ function OrderDetailDrawer({
   if (!order) return null;
   const progress = adminStatusStep(order);
   const dineIn = order.serviceType === "dine_in";
+  const awaitingWhatsApp = needsWhatsappConfirmationBeforeKitchen(order);
   const whatsappConfirmed = isWhatsappConfirmationVerified({
     confirmedAt: order.whatsappConfirmedAt,
     confirmedBy: order.whatsappConfirmedBy,
@@ -3919,6 +3927,21 @@ function OrderDetailDrawer({
       );
     } finally {
       setConfirmingWhatsApp(false);
+    }
+  };
+  const markAsReady = async () => {
+    if (markingReady || awaitingWhatsApp) return;
+    setMarkingReady(true);
+    try {
+      const ok = await updateOrderStatus(order.id, "ready");
+      notify(
+        ok
+          ? `Pedido ${order.code} marcado como listo`
+          : "No se pudo marcar el pedido como listo. Inténtalo de nuevo.",
+        ok ? "success" : "error",
+      );
+    } finally {
+      setMarkingReady(false);
     }
   };
   return (
@@ -3965,10 +3988,27 @@ function OrderDetailDrawer({
         <div className="order-status-auto">
           <Info size={14} />
           <span>
-            El estado se actualiza automáticamente desde Cocina, Mesero o
-            Domicilios. Aquí solo se consulta.
+            Desde aquí solo puedes marcar un pedido como listo. El resto de
+            estados los actualizan cocina, mesero y domicilios.
           </span>
         </div>
+        {order.status === "pending" && (
+          <div className="admin-order-ready">
+            <button
+              type="button"
+              className="btn btn--primary btn--full"
+              onClick={() => void markAsReady()}
+              disabled={markingReady || awaitingWhatsApp}
+              aria-busy={markingReady}
+            >
+              <Check size={15} />
+              {markingReady ? "Marcando…" : "Marcar como listo"}
+            </button>
+            {awaitingWhatsApp && (
+              <small>Valida el WhatsApp antes de marcarlo como listo.</small>
+            )}
+          </div>
+        )}
       </div>
 
       {dineIn && (
