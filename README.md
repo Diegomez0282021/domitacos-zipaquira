@@ -66,6 +66,8 @@ El proyecto incluye `netlify.toml` con:
 - Carpeta publicada: `dist`
 - Redirección SPA a `index.html`
 - Caché para assets e `index.html`
+- Cabeceras de seguridad globales (CSP, HSTS, `X-Frame-Options`, `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy`)
 
 Para desplegar: conecta el repositorio en Netlify o arrastra la carpeta `dist` al panel de Netlify.
 

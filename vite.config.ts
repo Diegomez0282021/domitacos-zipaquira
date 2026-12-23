@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
@@ -15,5 +15,9 @@ export default defineConfig({
         "**/*.zip",
       ],
     },
+  },
+  test: {
+    // Las skills instaladas en .opencode traen sus propias pruebas.
+    exclude: ["**/node_modules/**", "**/dist/**", "**/.opencode/**"],
   },
 });
