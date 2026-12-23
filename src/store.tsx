@@ -91,6 +91,7 @@ import {
   uploadProductImageRemote,
   upsertProductRemote,
   type CustomerSession,
+  type OrderStatusUpdateResult,
   type StaffSession,
 } from "./db/api";
 
@@ -192,7 +193,7 @@ interface AppContextValue {
     orderId: string,
     status: OrderStatus,
     courier?: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   saveProduct: (product: Product) => Promise<void>;
   uploadProductImage: (productId: string, file: File) => Promise<string>;
   deleteProduct: (id: string) => Promise<void>;
@@ -454,19 +455,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshOrders = useCallback(async () => {
-    if (dataMode !== "supabase") return;
+  const refreshOrders = useCallback(async (): Promise<Order[] | null> => {
+    if (dataMode !== "supabase") return null;
     const ordersPromise = fetchOrders();
     const recoveryPromise = syncPendingOrder();
     try {
       const orders = await ordersPromise;
       await recoveryPromise;
+      const merged = mergeRecoveredOrder(orders, recoveredOrderRef.current);
       setState((prev) => ({
         ...prev,
-        orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
+        orders: merged,
       }));
+      return merged;
     } catch (error) {
       reportDbError(error);
+      return null;
     }
   }, [syncPendingOrder]);
 
@@ -1230,7 +1234,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const updateOrderStatus = useCallback(
-    async (orderId: string, status: OrderStatus, courier?: string) => {
+    async (
+      orderId: string,
+      status: OrderStatus,
+      courier?: string,
+    ): Promise<boolean> => {
       const updatedAt = Date.now();
       const existing = state.orders.find((order) => order.id === orderId);
       // El domiciliario cobra al confirmar la entrega. En mesa el cobro se
@@ -1254,17 +1262,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ),
       }));
 
-      if (dataMode !== "supabase") return;
-      try {
-        // La RPC valida la transición, bloquea la fila y compara la versión:
-        // si otra persona modificó el pedido, devuelve 40001 y reconciliamos.
-        const result = await updateOrderStatusRemote(
-          orderId,
-          status,
-          courier,
-          autoPaidAt,
-          existing?.version,
-        );
+      if (dataMode !== "supabase") return true;
+
+      const applyResult = (result: OrderStatusUpdateResult) => {
         setState((prev) => ({
           ...prev,
           orders: prev.orders.map((order) =>
@@ -1280,9 +1280,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
               : order,
           ),
         }));
+      };
+
+      try {
+        // La RPC valida la transición, bloquea la fila y compara la versión:
+        // si otra persona modificó el pedido, devuelve 40001 y reconciliamos.
+        const result = await updateOrderStatusRemote(
+          orderId,
+          status,
+          courier,
+          autoPaidAt,
+          existing?.version,
+        );
+        applyResult(result);
+        return true;
       } catch (error) {
+        const isVersionConflict =
+          (error as { code?: string } | null)?.code === "40001";
+        const freshOrders = await refreshOrders();
+        // Conflicto de versión: reintenta una sola vez con la versión real.
+        // La RPC vuelve a validar rol y transición en el servidor.
+        if (isVersionConflict && freshOrders) {
+          const fresh = freshOrders.find((order) => order.id === orderId);
+          if (fresh && fresh.status !== status) {
+            try {
+              const result = await updateOrderStatusRemote(
+                orderId,
+                status,
+                courier,
+                autoPaidAt,
+                fresh.version,
+              );
+              applyResult(result);
+              return true;
+            } catch (retryError) {
+              reportDbError(retryError);
+              await refreshOrders();
+              return false;
+            }
+          }
+        }
         reportDbError(error);
-        await refreshOrders();
+        return false;
       }
     },
     [refreshOrders, state.orders],

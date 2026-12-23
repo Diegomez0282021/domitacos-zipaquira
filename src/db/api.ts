@@ -715,7 +715,11 @@ export async function updateOrderStatusRemote(
   });
   if (error) {
     const mapped = orderStatusErrorMessage(error);
-    if (mapped) throw new Error(mapped);
+    if (mapped) {
+      const failure = new Error(mapped) as Error & { code?: string };
+      failure.code = error.code ?? undefined;
+      throw failure;
+    }
     fail(error);
   }
   return parseOrderStatusUpdate(data);

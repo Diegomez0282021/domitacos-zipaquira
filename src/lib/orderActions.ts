@@ -60,6 +60,24 @@ export function deliveryStatusAfterRouteAction(
   return isStartingRoute ? "on_the_way" : null;
 }
 
+/**
+ * Entregas completadas por un domiciliario concreto. El panel del domiciliario
+ * es personal: no debe sumar propinas ni entregas de otros repartidores.
+ */
+export function isOrderDeliveredBy(
+  order: Pick<Order, "serviceType" | "status" | "courier">,
+  courierName: string,
+): boolean {
+  const courier = (order.courier ?? "").trim();
+  const target = courierName.trim();
+  return (
+    order.serviceType === "delivery" &&
+    order.status === "delivered" &&
+    courier.length > 0 &&
+    courier === target
+  );
+}
+
 export function getAdminOrderNotificationSummary(
   orders: readonly OrderNotification[],
 ): {

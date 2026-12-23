@@ -6,6 +6,7 @@ import {
   getAdminUnreadOrderCount,
   hasUnavailableRepeatOrderItems,
   getAdminOrderNotificationSummary,
+  isOrderDeliveredBy,
 } from "./orderActions";
 
 describe("buildCartForRepeatOrder", () => {
@@ -76,6 +77,31 @@ describe("deliveryStatusAfterRouteAction", () => {
 
   it("does not change status when the address modal is only for viewing", () => {
     expect(deliveryStatusAfterRouteAction(false)).toBeNull();
+  });
+});
+
+describe("isOrderDeliveredBy", () => {
+  const delivered = {
+    serviceType: "delivery" as const,
+    status: "delivered" as const,
+  };
+
+  it("matches only delivered delivery orders from that courier", () => {
+    expect(isOrderDeliveredBy({ ...delivered, courier: "Diego" }, " Diego ")).toBe(true);
+    expect(isOrderDeliveredBy({ ...delivered, courier: "Otro" }, "Diego")).toBe(false);
+    expect(isOrderDeliveredBy({ ...delivered, courier: undefined }, "Diego")).toBe(false);
+    expect(
+      isOrderDeliveredBy(
+        { serviceType: "dine_in", status: "delivered", courier: "Diego" },
+        "Diego",
+      ),
+    ).toBe(false);
+    expect(
+      isOrderDeliveredBy(
+        { ...delivered, status: "on_the_way", courier: "Diego" },
+        "Diego",
+      ),
+    ).toBe(false);
   });
 });
 

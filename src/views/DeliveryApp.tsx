@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Bike,
@@ -32,7 +32,7 @@ import {
   timeAgo,
 } from "../lib";
 import { calculateTeamShiftProgress } from "../lib/shiftProgress";
-import { deliveryStatusAfterRouteAction } from "../lib/orderActions";
+import { deliveryStatusAfterRouteAction, isOrderDeliveredBy } from "../lib/orderActions";
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
@@ -65,6 +65,8 @@ export default function DeliveryApp() {
   } | null>(null);
   const [completedOpen, setCompletedOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const pendingOrderRef = useRef<string | null>(null);
 
   useEffect(() => {
     const updateTime = () => setNow(Date.now());
@@ -91,7 +93,7 @@ export default function DeliveryApp() {
       state.staff.find((member) => member.role === "Domiciliario")
     );
   }, [staffSession, state.staff]);
-  const courierName = courier?.name ?? staffSession?.fullName ?? COURIER;
+  const courierName = (courier?.name ?? staffSession?.fullName ?? COURIER).trim();
   const courierRating =
     courier?.rating !== undefined ? courier.rating.toFixed(1) : "—";
   const courierDeliveries = courier?.deliveries ?? 0;
@@ -122,9 +124,9 @@ export default function DeliveryApp() {
   const completedOrders = useMemo(
     () =>
       state.orders
-        .filter((order) => order.serviceType === "delivery" && order.status === "delivered")
+        .filter((order) => isOrderDeliveredBy(order, courierName))
         .sort((a, b) => b.updatedAt - a.updatedAt),
-    [state.orders],
+    [courierName, state.orders],
   );
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
@@ -165,9 +167,32 @@ export default function DeliveryApp() {
       ? "Sin turnos activos válidos"
       : `${formatShiftMinutes(teamShiftProgress.elapsedMinutes)} de ${formatShiftMinutes(teamShiftProgress.scheduledMinutes)} programadas · ${teamPeopleLabel}`;
 
+  const busy = pendingOrderId !== null;
+
+  const runOrderAction = async (
+    order: Order,
+    action: () => Promise<boolean>,
+    successMessage: string,
+  ): Promise<boolean> => {
+    if (pendingOrderRef.current) return false;
+    pendingOrderRef.current = order.id;
+    setPendingOrderId(order.id);
+    try {
+      const ok = await action();
+      if (ok) notify(successMessage);
+      return ok;
+    } finally {
+      pendingOrderRef.current = null;
+      setPendingOrderId(null);
+    }
+  };
+
   const acceptOrder = (order: Order) => {
-    void updateOrderStatus(order.id, "picked_up", courierName);
-    notify(`Pedido ${order.code} recogido. ¡Buen camino!`);
+    void runOrderAction(
+      order,
+      () => updateOrderStatus(order.id, "picked_up", courierName),
+      `Pedido ${order.code} recogido. ¡Buen camino!`,
+    );
   };
   const startRoute = (order: Order) => {
     setRouteRequest({ order, updateStatus: true });
@@ -180,15 +205,17 @@ export default function DeliveryApp() {
       routeRequest?.updateStatus ?? false,
     );
     if (nextStatus) {
-      void updateOrderStatus(order.id, nextStatus, courierName);
-      notify(
+      void runOrderAction(
+        order,
+        () => updateOrderStatus(order.id, nextStatus, courierName),
         provider
           ? `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Abriendo ${
               provider === "maps" ? "Google Maps" : "Waze"
             }.`
           : `Pedido ${order.code} en camino a ${order.customerName.split(" ")[0]}. Puedes abrir la ruta desde el detalle.`,
-      );
-      setSelectedOrderId(null);
+      ).then((ok) => {
+        if (ok) setSelectedOrderId(null);
+      });
     }
     setRouteRequest(null);
   };
@@ -199,9 +226,13 @@ export default function DeliveryApp() {
     finishRouteStart(order);
   };
   const deliver = (order: Order) => {
-    void updateOrderStatus(order.id, "delivered", courierName);
-    notify(`Pedido ${order.code} entregado. ¡Bien hecho!`);
-    setSelectedOrderId(null);
+    void runOrderAction(
+      order,
+      () => updateOrderStatus(order.id, "delivered", courierName),
+      `Pedido ${order.code} entregado. ¡Bien hecho!`,
+    ).then((ok) => {
+      if (ok) setSelectedOrderId(null);
+    });
   };
 
   const confirmWhatsApp = async (orderId: string) => {
@@ -348,6 +379,7 @@ export default function DeliveryApp() {
                     <ReadyOrderCard
                       key={order.id}
                       order={order}
+                      busy={busy}
                       onAccept={() => acceptOrder(order)}
                       onOpen={() => setSelectedOrderId(order.id)}
                     />
@@ -381,6 +413,7 @@ export default function DeliveryApp() {
                     <ActiveOrderCard
                       key={order.id}
                       order={order}
+                      busy={busy}
                       onStart={() => startRoute(order)}
                       onViewRoute={() => viewRoute(order)}
                       onDeliver={() => deliver(order)}
@@ -517,6 +550,7 @@ export default function DeliveryApp() {
 
       <DeliveryOrderModal
         order={selectedOrder}
+        busy={busy}
         onClose={() => setSelectedOrderId(null)}
         canConfirmWhatsapp={canConfirmOrderWhatsApp}
         onWhatsAppConfirm={confirmWhatsApp}
@@ -546,10 +580,12 @@ export default function DeliveryApp() {
 
 function ReadyOrderCard({
   order,
+  busy,
   onAccept,
   onOpen,
 }: {
   order: Order;
+  busy: boolean;
   onAccept: () => void;
   onOpen: () => void;
 }) {
@@ -609,7 +645,7 @@ function ReadyOrderCard({
         <button type="button" className="btn btn--outline btn--sm" onClick={onOpen}>
           Ver detalle
         </button>
-        <button type="button" className="btn btn--primary btn--grow" onClick={onAccept}>
+        <button type="button" className="btn btn--primary btn--grow" onClick={onAccept} disabled={busy}>
           Recoger pedido
           <ArrowRight size={16} />
         </button>
@@ -620,12 +656,14 @@ function ReadyOrderCard({
 
 function ActiveOrderCard({
   order,
+  busy,
   onStart,
   onViewRoute,
   onDeliver,
   onOpen,
 }: {
   order: Order;
+  busy: boolean;
   onStart: () => void;
   onViewRoute: () => void;
   onDeliver: () => void;
@@ -710,12 +748,12 @@ function ActiveOrderCard({
           Ver detalle
         </button>
         {onTheWay ? (
-          <button type="button" className="btn btn--success btn--grow" onClick={onDeliver}>
+          <button type="button" className="btn btn--success btn--grow" onClick={onDeliver} disabled={busy}>
             <Check size={16} />
             Confirmar entrega
           </button>
         ) : (
-          <button type="button" className="btn btn--primary btn--grow" onClick={onStart}>
+          <button type="button" className="btn btn--primary btn--grow" onClick={onStart} disabled={busy}>
             Iniciar ruta
             <Navigation size={15} />
           </button>
@@ -825,6 +863,7 @@ function RouteChoiceModal({
 
 function DeliveryOrderModal({
   order,
+  busy,
   onClose,
   canConfirmWhatsapp,
   onWhatsAppConfirm,
@@ -834,6 +873,7 @@ function DeliveryOrderModal({
   onAccept,
 }: {
   order: Order | null;
+  busy: boolean;
   onClose: () => void;
   canConfirmWhatsapp: boolean;
   onWhatsAppConfirm: (orderId: string) => Promise<void>;
@@ -956,7 +996,7 @@ function DeliveryOrderModal({
 
       <div className="drawer-totals">
         <div><span>Total pedido</span><strong>{money(order.total)}</strong></div>
-        <div><span>Propina domiciliario</span><span>$4.000</span></div>
+        <div><span>Propina domiciliario</span><span>{money(order.tip ?? 0)}</span></div>
       </div>
 
       <div
@@ -991,17 +1031,17 @@ function DeliveryOrderModal({
 
       <div className="order-drawer__actions">
         {isReady ? (
-          <button type="button" className="btn btn--primary btn--grow" onClick={() => onAccept(order)}>
+          <button type="button" className="btn btn--primary btn--grow" onClick={() => onAccept(order)} disabled={busy}>
             Recoger pedido
             <ArrowRight size={16} />
           </button>
         ) : isOnTheWay ? (
-          <button type="button" className="btn btn--success btn--grow" onClick={() => onDeliver(order)}>
+          <button type="button" className="btn btn--success btn--grow" onClick={() => onDeliver(order)} disabled={busy}>
             <Check size={16} />
             Confirmar entrega
           </button>
         ) : (
-          <button type="button" className="btn btn--primary btn--grow" onClick={() => onStart(order)}>
+          <button type="button" className="btn btn--primary btn--grow" onClick={() => onStart(order)} disabled={busy}>
             Iniciar ruta
             <Navigation size={15} />
           </button>

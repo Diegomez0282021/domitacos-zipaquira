@@ -364,6 +364,16 @@ describe("updateOrderStatusRemote", () => {
       updateOrderStatusRemote(orderRow.id, "ready", undefined, undefined, 1),
     ).rejects.toThrow("Supabase devolvió datos inválidos del pedido actualizado.");
   });
+
+  it("keeps the database code on version conflicts so the store can retry", async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "40001", message: "database error" },
+    });
+    await expect(
+      updateOrderStatusRemote(orderRow.id, "delivered", "Luis", undefined, 1),
+    ).rejects.toMatchObject({ code: "40001" });
+  });
 });
 
 describe("uploadProductImageRemote", () => {
