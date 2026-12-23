@@ -25,6 +25,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261222000200_role_security_guard.sql` | Impide que un admin asigne `superadmin`, modifique cuentas `superadmin` o cambie su propio rol/permisos. |
 | `supabase/migrations/20261222000300_product_images_storage.sql` | Bucket público `product-images` en Supabase Storage con escritura limitada a `admin`/`superadmin`. |
 | `supabase/migrations/20261222000400_product_gallery.sql` | Tabla `product_images`, RLS de lectura/escritura, trigger de portada y RPC `replace_product_images` para la galería por producto. |
+| `supabase/migrations/20261223000100_role_operation_matrix.sql` | Separa operaciones por rol: cobros/mesas solo mesero/admin y creación de pedidos del personal solo mesero/admin. |
 | `supabase/seed.sql` | Menú inicial, 12 mesas, configuración, personal y reseñas. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
@@ -33,6 +34,8 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/tests/role_security.test.sql` | Pruebas pgTAP de las reglas de seguridad de roles. |
 | `supabase/tests/product_images_storage.test.sql` | Pruebas pgTAP del bucket y las políticas de imágenes de productos. |
 | `supabase/tests/product_gallery.test.sql` | Pruebas pgTAP de la galería, portada sincronizada, RLS y permisos de `replace_product_images`. |
+| `supabase/tests/role_operation_matrix.test.sql` | Pruebas pgTAP de que cocina/domiciliario no cobran mesas ni crean pedidos, y mesero/admin sí operan mesas. |
+| `docs/roles-permissions.md` | Matriz de permisos por rol (frontend y base de datos). |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
 | `.env.example` | Variables que necesita el frontend. |
@@ -111,12 +114,13 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000200_role_security_guard.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000300_product_images_storage.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261222000400_product_gallery.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000100_role_operation_matrix.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 
 O, si prefieres no usar `psql`, pega las migraciones en orden (incluidas las
-de seguridad de roles, imágenes y galería) y luego `seed.sql` en **SQL
-Editor** del dashboard.
+de seguridad de roles, imágenes, galería y matriz de operaciones) y luego
+`seed.sql` en **SQL Editor** del dashboard.
 
 > `.env.local` es solo para las variables `VITE_*` que usa el frontend.
 > `SUPABASE_DB_URL` es para las migraciones y no debe quedar en ningún archivo
@@ -273,7 +277,8 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 | --- | --- |
 | `anon` (sin sesión) | Ver productos disponibles, mesas, configuración y reseñas. Nada más. |
 | `client` (anónimo con sesión) | Crear un pedido por RPC y dejar reseña; solo puede leer su pedido, ítems e historial después de la validación manual del equipo. No puede actualizar `orders` directamente ni confirmar pedidos. Puede recuperar su pedido propio no entregado con `get_my_pending_order`. |
-| `mesero`, `kitchen`, `delivery` | Ver todos los pedidos, cobrar y liberar mesas; cambiar estado solo por `update_order_status` y solo en las transiciones permitidas a su rol. |
+| `mesero` | Ver todos los pedidos, crear comandas de mesa, servir, cobrar/liberar/reabrir mesas y confirmar WhatsApp. |
+| `kitchen`, `delivery` | Ver todos los pedidos y operar solo su parte: cocina prepara (`pending ↔ ready`); domiciliario completa la ruta. No cobran mesas ni crean pedidos. |
 | `admin`, `superadmin` | Todo lo anterior + menú, imágenes de productos, personal, configuración y borrar. |
 
 Reglas importantes:

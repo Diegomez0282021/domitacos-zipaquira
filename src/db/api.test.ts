@@ -21,6 +21,7 @@ import {
   placeOrderRemote,
   placeTableOrderRemote,
   replaceProductImagesRemote,
+  roleCanAccess,
   updateOrderStatusRemote,
   uploadProductImageRemote,
 } from "./api";
@@ -65,6 +66,43 @@ const itemPayload = [
     image: "images/taco.jpg",
   },
 ];
+
+describe("roleCanAccess", () => {
+  it("keeps each operational role in its own view", () => {
+    expect(roleCanAccess("kitchen", "kitchen")).toBe(true);
+    expect(roleCanAccess("mesero", "kitchen")).toBe(false);
+    expect(roleCanAccess("delivery", "kitchen")).toBe(false);
+    expect(roleCanAccess("admin", "kitchen")).toBe(false);
+
+    expect(roleCanAccess("mesero", "mesero")).toBe(true);
+    expect(roleCanAccess("delivery", "mesero")).toBe(false);
+    expect(roleCanAccess("kitchen", "mesero")).toBe(false);
+
+    expect(roleCanAccess("delivery", "delivery")).toBe(true);
+    expect(roleCanAccess("mesero", "delivery")).toBe(false);
+    expect(roleCanAccess("kitchen", "delivery")).toBe(false);
+  });
+
+  it("lets admins supervise every operational view except superadmin", () => {
+    for (const view of ["client", "admin", "kitchen", "mesero", "delivery"] as const) {
+      expect(roleCanAccess(view, "admin")).toBe(true);
+    }
+    expect(roleCanAccess("superadmin", "admin")).toBe(false);
+  });
+
+  it("lets superadmin open every view", () => {
+    for (const view of [
+      "client",
+      "admin",
+      "kitchen",
+      "mesero",
+      "delivery",
+      "superadmin",
+    ] as const) {
+      expect(roleCanAccess(view, "superadmin")).toBe(true);
+    }
+  });
+});
 
 describe("confirmWhatsappRemote", () => {
   beforeEach(() => {
