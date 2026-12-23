@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   Banknote,
   Bell,
   Check,
@@ -37,6 +36,9 @@ import type {
   StaffStatus,
   TableZone,
 } from "../types";
+import WaiterKdsBoard from "../components/WaiterKdsBoard";
+import { buildWaiterBoard, type WaiterBoardColumn } from "../lib/waiterBoard";
+import { printThermalTickets } from "../lib/thermalTicket";
 import {
   formatClock,
   minutesAgo,
@@ -45,7 +47,6 @@ import {
   PAYMENT_LABELS,
   PAYMENT_METHODS,
   tablePaymentSummary,
-  timeAgo,
   type TablePaymentSummary,
 } from "../lib";
 import {
@@ -97,6 +98,8 @@ export default function MeseroApp() {
   const { notify } = useToast();
   const [now, setNow] = useState(Date.now());
   const [tableOpen, setTableOpen] = useState<number | null>(null);
+  const [kdsFocus, setKdsFocus] = useState(false);
+  const [kdsTab, setKdsTab] = useState<WaiterBoardColumn>("pending");
   const [composer, setComposer] = useState<{
     tableNumber: number;
     round: boolean;
@@ -173,18 +176,11 @@ export default function MeseroApp() {
     [state.orders],
   );
 
-  const readyOrders = useMemo(
-    () =>
-      state.orders
-        .filter(
-          (order) =>
-            order.serviceType === "dine_in" &&
-            order.status === "ready" &&
-            !order.tableReleasedAt,
-        )
-        .sort((a, b) => a.updatedAt - b.updatedAt),
-    [state.orders],
-  );
+  const waiterBoard = useMemo(() => buildWaiterBoard(state.orders), [state.orders]);
+  const pendingOrders = waiterBoard.pending;
+  const readyOrders = waiterBoard.ready;
+  const servedHistory = waiterBoard.history;
+  const readyOrdersCount = readyOrders.length;
 
   const occupiedTables = tableGroups.filter((group) => group.orders.length > 0);
   const unpaidTables = occupiedTables.filter((group) => group.bill.dueTotal > 0);
@@ -192,11 +188,7 @@ export default function MeseroApp() {
     (group) => group.orders.length > 0 && group.bill.dueTotal === 0,
   );
   const freeTables = TABLES.length - occupiedTables.length;
-  const kitchenCount = state.orders.filter(
-    (order) =>
-      order.serviceType === "dine_in" &&
-      (order.status === "pending" || order.status === "preparing"),
-  ).length;
+  const kitchenCount = pendingOrders.length;
   const servedCount = state.orders.filter(
     (order) => order.serviceType === "dine_in" && order.status === "delivered",
   ).length;
@@ -206,27 +198,46 @@ export default function MeseroApp() {
       ? null
       : (tableGroups.find((group) => group.table.number === tableOpen) ?? null);
 
-  const serve = (order: Order) => {
-    void updateOrderStatus(order.id, "delivered");
-    notify(
-      `Mesa ${order.tableNumber} · ${order.code} servida. ¡Buen provecho!`,
-    );
+  const serve = async (order: Order): Promise<boolean> => {
+    const ok = await updateOrderStatus(order.id, "delivered");
+    if (ok) {
+      notify(
+        `Mesa ${order.tableNumber} · ${order.code} servida. ¡Buen provecho!`,
+      );
+    } else {
+      notify("No se pudo marcar la comanda como servida. Inténtalo de nuevo.", "error");
+    }
+    return ok;
   };
 
-  const markReady = (order: Order) => {
-    void updateOrderStatus(order.id, "ready").then((ok) => {
-      if (ok) {
-        notify(`Mesa ${order.tableNumber} · ${order.code} lista para servir.`);
-      }
-    });
+  const markReady = async (order: Order): Promise<boolean> => {
+    const ok = await updateOrderStatus(order.id, "ready");
+    if (ok) {
+      notify(`Mesa ${order.tableNumber} · ${order.code} lista para servir.`);
+    } else {
+      notify("No se pudo marcar la comanda como lista. Inténtalo de nuevo.", "error");
+    }
+    return ok;
   };
 
-  const returnToKitchen = (order: Order) => {
-    void updateOrderStatus(order.id, "pending").then((ok) => {
+  const returnToKitchen = async (order: Order): Promise<boolean> => {
+    const ok = await updateOrderStatus(order.id, "pending");
+    if (ok) {
+      notify(`Mesa ${order.tableNumber} · ${order.code} devuelta a cocina.`, "info");
+    } else {
+      notify("No se pudo devolver la comanda a cocina. Inténtalo de nuevo.", "error");
+    }
+    return ok;
+  };
+
+  const printComanda = (order: Order) => {
+    void printThermalTickets([order], storeInfo).then((ok) => {
       if (ok) {
+        notify(`Comanda ${order.code} enviada a la mini impresora`);
+      } else {
         notify(
-          `Mesa ${order.tableNumber} · ${order.code} devuelta a cocina.`,
-          "info",
+          "No se pudo abrir la impresión. Revisa la impresora térmica.",
+          "error",
         );
       }
     });
@@ -286,7 +297,7 @@ export default function MeseroApp() {
   };
 
   return (
-    <div className="waiter-app">
+    <div className={`waiter-app ${kdsFocus ? "waiter-app--focus" : ""}`}>
       <header className="waiter-topbar">
         <div className="waiter-topbar__brand">
           <button type="button" className="brand-button" onClick={goHome} aria-label="Ir al inicio">
@@ -387,10 +398,10 @@ export default function MeseroApp() {
             </span>
             <div>
               <small>Listos para servir</small>
-              <strong>{readyOrders.length}</strong>
+              <strong>{readyOrdersCount}</strong>
             </div>
             <span className="waiter-stat__foot">
-              {readyOrders.length ? "sirve ahora" : "todo al día"}
+              {readyOrdersCount ? "sirve ahora" : "todo al día"}
             </span>
           </div>
           <div className="waiter-stat">
@@ -417,48 +428,23 @@ export default function MeseroApp() {
           </div>
         </div>
 
+        <WaiterKdsBoard
+          pending={pendingOrders}
+          ready={readyOrders}
+          history={servedHistory}
+          now={now}
+          focusMode={kdsFocus}
+          onToggleFocus={() => setKdsFocus((value) => !value)}
+          mobileTab={kdsTab}
+          onMobileTab={setKdsTab}
+          onServe={serve}
+          onMarkReady={markReady}
+          onReturnToKitchen={returnToKitchen}
+          onPrint={printComanda}
+        />
+
         <div className="waiter-layout">
           <div className="waiter-main">
-            <section className="waiter-section waiter-section--ready">
-              <div className="waiter-section__head">
-                <div>
-                  <span className="waiter-section__eyebrow">
-                    <span className="live-dot" /> Prioridad ahora
-                  </span>
-                  <h2>Listos para servir</h2>
-                </div>
-                <span className="waiter-section__count">
-                  {readyOrders.length}{" "}
-                  {readyOrders.length === 1 ? "comanda" : "comandas"}
-                </span>
-              </div>
-
-              {readyOrders.length ? (
-                <div className="waiter-ready-grid">
-                  {readyOrders.map((order) => (
-                    <ReadyOrderCard
-                      key={order.id}
-                      order={order}
-                      onServe={() => serve(order)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="waiter-empty">
-                  <span>
-                    <HandPlatter size={22} />
-                  </span>
-                  <div>
-                    <strong>Sin platos esperando</strong>
-                    <p>
-                      Cuando cocina marque una comanda como lista, aparecerá aquí
-                      para que la sirvas.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </section>
-
             <section className="waiter-section">
               <div className="waiter-section__head">
                 <div>
@@ -670,7 +656,7 @@ export default function MeseroApp() {
                   <span>3</span>
                   <div>
                     <strong>Sirve en la mesa</strong>
-                    <small>Solo el mesero confirma el servicio</small>
+                    <small>Al servir se va de cocina y pasa al historial</small>
                   </div>
                 </li>
                 <li>
@@ -730,59 +716,6 @@ export default function MeseroApp() {
         />
       )}
     </div>
-  );
-}
-
-function ReadyOrderCard({
-  order,
-  onServe,
-}: {
-  order: Order;
-  onServe: () => void;
-}) {
-  return (
-    <article className="waiter-ready-card">
-      <div className="waiter-ready-card__head">
-        <span className="waiter-ready-card__table">
-          Mesa {order.tableNumber}
-        </span>
-        <StatusBadge status={order.status} serviceType="dine_in" />
-        <span className="waiter-ready-card__time">
-          <Clock3 size={12} /> {timeAgo(order.updatedAt)}
-        </span>
-      </div>
-
-      <div className="waiter-ready-card__body">
-        <div>
-          <strong>{order.customerName}</strong>
-          <span>
-            {order.code} · {order.tableZone} · {orderItemsCount(order)} ítems
-          </span>
-        </div>
-      </div>
-
-      <ul className="waiter-ready-card__items">
-        {order.items.map((item) => (
-          <li key={`${item.productId}-${item.notes}`}>
-            <span>{item.quantity}×</span>
-            <div>
-              <strong>{item.name}</strong>
-              {item.notes && <small>{item.notes}</small>}
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      <button
-        type="button"
-        className="btn btn--success btn--full"
-        onClick={onServe}
-      >
-        <HandPlatter size={16} />
-        Servir en mesa {order.tableNumber}
-        <ArrowRight size={15} />
-      </button>
-    </article>
   );
 }
 

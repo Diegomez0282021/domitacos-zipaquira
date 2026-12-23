@@ -1,0 +1,360 @@
+/* El encabezado de cocina ahora tiene dos acciones; permitir salto en móvil. */
+.kitchen-head__actions {
+  flex-wrap: wrap;
+}
+
+/* ===== Pantalla de comandas del mesero (KDS) ===== */
+
+.waiter-kds {
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(226, 177, 90, 0.12), transparent 45%),
+    rgba(255, 253, 249, 0.72);
+  box-shadow: var(--shadow-sm);
+}
+
+.waiter-kds__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.waiter-kds__head > div:first-child {
+  min-width: 0;
+}
+
+.waiter-kds__head h2 {
+  margin-top: 6px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.waiter-kds__head h2 em {
+  color: var(--red);
+  font-style: italic;
+}
+
+.waiter-kds__head p {
+  max-width: 640px;
+  margin-top: 5px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.waiter-kds__head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  flex: 0 0 auto;
+}
+
+.waiter-kds__summary {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.waiter-kds__summary strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.waiter-kds__focus-toggle.is-active {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-dark);
+}
+
+.waiter-kds__board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.waiter-kds .waiter-kds__column {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(251, 246, 234, 0.78);
+}
+
+.waiter-kds__column--history .waiter-kds__cards {
+  max-height: min(64vh, 640px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.waiter-kds .kitchen-column__head {
+  padding: 4px 4px 11px;
+}
+
+.waiter-kds .kitchen-column__head h2 {
+  color: var(--ink);
+}
+
+.waiter-kds .kitchen-column__head > small {
+  color: var(--ink-3);
+}
+
+.kitchen-column__dot--muted {
+  background: var(--muted);
+}
+
+.waiter-kds__cards {
+  gap: 10px;
+}
+
+.waiter-kds .kitchen-empty {
+  border: 1px dashed var(--line-strong);
+  background: rgba(255, 253, 249, 0.6);
+}
+
+.waiter-kds .kitchen-empty > span {
+  background: var(--paper-2);
+  color: var(--ink-3);
+}
+
+.waiter-kds .kitchen-empty strong {
+  color: var(--ink-2);
+}
+
+.waiter-kds .kitchen-empty p {
+  color: var(--ink-3);
+}
+
+.waiter-comanda-card {
+  scroll-margin-top: 88px;
+  animation: none;
+}
+
+.waiter-comanda-card--history {
+  box-shadow: 0 10px 22px -24px rgba(35, 42, 37, 0.45);
+}
+
+.waiter-comanda-card__meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 17px 0;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.waiter-comanda-card__meta-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.waiter-comanda-card__foot {
+  align-items: stretch;
+}
+
+.waiter-comanda-card__foot .kds-card__actions-mini {
+  align-items: stretch;
+}
+
+.waiter-kds-action {
+  min-height: 42px;
+  font-size: 11px;
+}
+
+.waiter-kds-action--serve {
+  border: 0;
+  background: var(--green);
+  color: #fffdf7;
+}
+
+.waiter-kds-action--serve:hover:not(:disabled) {
+  background: #245a42;
+}
+
+.waiter-kds-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.waiter-comanda-card__served {
+  background: var(--green);
+  color: var(--cream);
+}
+
+.waiter-comanda-card__history-note {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  margin-left: auto;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Modo "Solo comandas": oculta el resto del panel para pantalla dedicada. */
+.waiter-app--focus .waiter-head,
+.waiter-app--focus .waiter-stats,
+.waiter-app--focus .waiter-layout,
+.waiter-app--focus .waiter-footer {
+  display: none;
+}
+
+.waiter-app--focus .waiter-content {
+  width: min(1640px, calc(100% - 36px));
+  max-width: 1640px;
+  padding-top: 16px;
+}
+
+.waiter-app--focus .waiter-kds {
+  margin-top: 0;
+}
+
+.waiter-app--focus .waiter-kds__board {
+  gap: 15px;
+}
+
+.waiter-app--focus .waiter-kds__cards {
+  gap: 12px;
+}
+
+.waiter-app--focus .waiter-kds__column--history .waiter-kds__cards {
+  max-height: calc(100dvh - 290px);
+}
+
+/* Tema oscuro */
+[data-theme="dark"] .waiter-kds {
+  border-color: rgba(244, 238, 223, 0.12);
+  background: rgba(31, 38, 32, 0.8);
+}
+
+[data-theme="dark"] .waiter-kds .waiter-kds__column {
+  border-color: rgba(244, 238, 223, 0.1);
+  background: rgba(244, 238, 223, 0.035);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-column__head h2 {
+  color: var(--cream);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-column__head > small {
+  color: rgba(244, 238, 223, 0.42);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-empty {
+  border-color: rgba(244, 238, 223, 0.16);
+  background: rgba(244, 238, 223, 0.03);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-empty > span {
+  background: rgba(244, 238, 223, 0.08);
+  color: rgba(244, 238, 223, 0.45);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-empty strong,
+[data-theme="dark"] .waiter-comanda-card__meta-row {
+  color: rgba(244, 238, 223, 0.62);
+}
+
+[data-theme="dark"] .waiter-kds .kitchen-empty p {
+  color: rgba(244, 238, 223, 0.4);
+}
+
+[data-theme="dark"] .waiter-kds__summary {
+  color: rgba(244, 238, 223, 0.5);
+}
+
+[data-theme="dark"] .waiter-kds__summary strong {
+  color: var(--cream);
+}
+
+/* Responsive */
+@media (max-width: 1060px) {
+  .waiter-kds__board {
+    grid-template-columns: 1fr;
+  }
+
+  .waiter-kds__tabs {
+    display: flex;
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .waiter-kds {
+    margin-top: 16px;
+    padding: 12px;
+  }
+
+  .waiter-kds__head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .waiter-kds__head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .waiter-kds__summary {
+    font-size: 10px;
+    white-space: normal;
+  }
+
+  .waiter-kds__board {
+    margin-top: 10px;
+  }
+
+  .waiter-kds .waiter-kds__column {
+    padding: 8px;
+  }
+
+  .waiter-comanda-card__meta-row,
+  .waiter-comanda-card__foot {
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  .waiter-app--focus .waiter-content {
+    width: calc(100% - 16px);
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .waiter-kds__head-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .waiter-kds__focus-toggle {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .waiter-kds__tabs button {
+    gap: 4px;
+    padding: 6px 4px;
+    font-size: 8px;
+  }
+
+  .waiter-kds-action {
+    font-size: 10px;
+  }
+}

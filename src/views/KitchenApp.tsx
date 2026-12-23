@@ -19,6 +19,7 @@ import { Avatar, Brand, RoleSwitcher, useToast } from "../components/UI";
 import type { Order } from "../types";
 import { formatClock, money, orderItemsCount } from "../lib";
 import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
+import { printThermalTickets } from "../lib/thermalTicket";
 
 type KitchenColumn = "pending" | "ready";
 
@@ -33,6 +34,7 @@ const columns: Array<{
 ];
 
 const KITCHEN_SOUND_KEY = "domitacos-kitchen-sound";
+const KITCHEN_AUTO_PRINT_KEY = "domitacos-kitchen-auto-print";
 
 /** Llamada de trompeta de mariachi: sol–do–mi–sol, con la última nota sostenida. */
 const KITCHEN_TRUMPET_CALL = [
@@ -55,6 +57,14 @@ const KITCHEN_MARIMBA_BASS = [
 function readSoundPreference() {
   try {
     return window.localStorage.getItem(KITCHEN_SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function readAutoPrintPreference() {
+  try {
+    return window.localStorage.getItem(KITCHEN_AUTO_PRINT_KEY) !== "off";
   } catch {
     return true;
   }
@@ -195,6 +205,7 @@ export default function KitchenApp() {
   const [now, setNow] = useState(Date.now());
   const [mobileColumn, setMobileColumn] = useState<KitchenColumn>("pending");
   const [soundOn, setSoundOn] = useState(readSoundPreference);
+  const [autoPrint, setAutoPrint] = useState(readAutoPrintPreference);
   const [bellOpen, setBellOpen] = useState(false);
   const [bellPulse, setBellPulse] = useState(false);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -235,6 +246,17 @@ export default function KitchenApp() {
       // El navegador puede bloquear el almacenamiento local.
     }
   }, [soundOn]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        KITCHEN_AUTO_PRINT_KEY,
+        autoPrint ? "on" : "off",
+      );
+    } catch {
+      // El navegador puede bloquear el almacenamiento local.
+    }
+  }, [autoPrint]);
 
   // Desbloquea el audio con la primera interacción del taquero.
   useEffect(() => {
@@ -314,6 +336,17 @@ export default function KitchenApp() {
       if (context) playKitchenChime(context);
     }
 
+    if (autoPrint) {
+      void printThermalTickets(fresh, storeInfo).then((ok) => {
+        if (!ok) {
+          notify(
+            "No se pudo imprimir la comanda automáticamente. Revisa la mini impresora.",
+            "error",
+          );
+        }
+      });
+    }
+
     setBellPulse(true);
     if (bellTimerRef.current) window.clearTimeout(bellTimerRef.current);
     bellTimerRef.current = window.setTimeout(() => {
@@ -325,7 +358,7 @@ export default function KitchenApp() {
         ? `Nuevo pedido ${fresh[0].code} en cocina`
         : `${fresh.length} pedidos nuevos en cocina`,
     );
-  }, [state.orders, ready, soundOn, notify]);
+  }, [state.orders, ready, soundOn, autoPrint, storeInfo, notify]);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -551,6 +584,25 @@ export default function KitchenApp() {
           <div className="kitchen-head__actions">
             <button
               type="button"
+              className={`kitchen-tool ${autoPrint ? "kitchen-tool--accent" : ""}`}
+              onClick={() => {
+                const next = !autoPrint;
+                setAutoPrint(next);
+                notify(
+                  next
+                    ? "Impresión automática de comandas activada"
+                    : "Impresión automática desactivada",
+                  "info",
+                );
+              }}
+              aria-pressed={autoPrint}
+              title="Imprimir automáticamente cada comanda nueva en la mini impresora"
+            >
+              <Printer size={16} />
+              Impresión automática: {autoPrint ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
               className="kitchen-tool"
               onClick={() => {
                 const sorted = [...kitchenOrders].sort(
@@ -629,17 +681,19 @@ export default function KitchenApp() {
                       onAdvance={() => advance(order)}
                       onBack={() => moveBack(order)}
                       onPrint={() => {
-                        void import("../lib/pdf")
-                          .then(({ downloadKitchenOrderPdf }) => {
-                            downloadKitchenOrderPdf(order, storeInfo);
+                        void printThermalTickets([order], storeInfo).then((ok) => {
+                          if (ok) {
                             notify(
-                              `PDF de la comanda ${order.code} generado. Imprímelo cuando quieras.`,
+                              `Comanda ${order.code} enviada a la mini impresora.`,
                               "info",
                             );
-                          })
-                          .catch(() => {
-                            notify("No se pudo generar el PDF de la comanda.", "error");
-                          });
+                          } else {
+                            notify(
+                              "No se pudo abrir la impresión. Revisa la mini impresora.",
+                              "error",
+                            );
+                          }
+                        });
                       }}
                     />
                   ))}
@@ -769,8 +823,8 @@ function KitchenCard({
           <button
             type="button"
             onClick={onPrint}
-            aria-label={`Generar PDF de ${order.code}`}
-            title="Generar PDF de la comanda"
+            aria-label={`Imprimir comanda ${order.code}`}
+            title="Imprimir comanda en mini impresora"
           >
             <Printer size={14} />
           </button>
