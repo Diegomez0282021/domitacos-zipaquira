@@ -508,6 +508,7 @@ export default function ClientApp() {
       <ClientHeader
         cartCount={cartItems}
         activeOrder={activeOrder}
+        pendingOrder={pendingOrder}
         onCart={openCart}
         onTracking={openTracking}
         onMenu={() => goToSection("menu")}
@@ -672,6 +673,7 @@ export default function ClientApp() {
       <MobileNav
         page={page}
         activeOrder={activeOrder}
+        pendingOrder={pendingOrder}
         onHome={goHome}
         onMenu={() => goToSection("menu")}
         onTracking={openTracking}
@@ -744,6 +746,7 @@ export default function ClientApp() {
 function ClientHeader({
   cartCount,
   activeOrder,
+  pendingOrder,
   onCart,
   onTracking,
   onMenu,
@@ -753,6 +756,7 @@ function ClientHeader({
 }: {
   cartCount: number;
   activeOrder: Order | undefined;
+  pendingOrder: Order | undefined;
   onCart: () => void;
   onTracking: () => void;
   onMenu: () => void;
@@ -764,6 +768,13 @@ function ClientHeader({
   const canInstall = !window.matchMedia("(display-mode: standalone)").matches;
   const branchName = activeBranch?.name ?? storeInfo.name;
   const branchLabel = branchName.replace(/^DomiTacos\s+/i, "");
+  const pendingUnconfirmed = Boolean(
+    pendingOrder &&
+      !isWhatsappConfirmationVerified({
+        confirmedAt: pendingOrder.whatsappConfirmedAt,
+        confirmedBy: pendingOrder.whatsappConfirmedBy,
+      }),
+  );
   return (
     <header className="client-header">
       <div className="client-header__inner">
@@ -780,8 +791,16 @@ function ClientHeader({
           </button>
           <button type="button" onClick={onTracking} className="client-nav__tracking">
             Mi pedido
-            {activeOrder && activeOrder.status !== "delivered" && (
-              <span className="live-dot" aria-label="Pedido activo" />
+            {((activeOrder && activeOrder.status !== "delivered") ||
+              pendingUnconfirmed) && (
+              <span
+                className={`live-dot ${pendingUnconfirmed ? "is-pending" : ""}`}
+                aria-label={
+                  pendingUnconfirmed
+                    ? "Pedido pendiente por confirmar"
+                    : "Pedido activo"
+                }
+              />
             )}
           </button>
         </nav>
@@ -821,9 +840,18 @@ function ClientHeader({
             type="button"
             className="cart-button"
             onClick={onCart}
-            aria-label={`Mi pedido, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
+            aria-label={`Mi pedido${
+              pendingUnconfirmed
+                ? ", tienes un pedido pendiente por confirmar"
+                : ""
+            }, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
           >
-            <ShoppingBag size={18} />
+            <span className="cart-button__bag">
+              <ShoppingBag size={18} />
+              {pendingUnconfirmed && (
+                <i className="cart-button__pending" aria-hidden="true" />
+              )}
+            </span>
             <span className="cart-button__label">Mi pedido</span>
             {cartCount > 0 && (
               <span key={cartCount} className="cart-button__count">
@@ -1899,6 +1927,12 @@ function CheckoutFlow({
     if (!successOrder) return false;
     const ok = await cancelPendingOrder(successOrder.id, restoreCart);
     if (ok) {
+      notify(
+        restoreCart
+          ? "Pedido cancelado. Tus productos volvieron al carrito."
+          : "Pedido cancelado.",
+        "success",
+      );
       setSuccessOrder(null);
       onClose();
     }
@@ -1919,6 +1953,7 @@ function CheckoutFlow({
     const ok = await cancelPendingOrder(pendingOrder.id, false);
     setPendingBusy(false);
     if (ok) {
+      notify("Pedido pendiente cancelado. Puedes continuar con el nuevo.", "success");
       setPendingConflictOpen(false);
       setStep(2);
     }
@@ -3676,16 +3711,25 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
 function MobileNav({
   page,
   activeOrder,
+  pendingOrder,
   onHome,
   onMenu,
   onTracking,
 }: {
   page: ClientPage;
   activeOrder: Order | undefined;
+  pendingOrder: Order | undefined;
   onHome: () => void;
   onMenu: () => void;
   onTracking: () => void;
 }) {
+  const pendingUnconfirmed = Boolean(
+    pendingOrder &&
+      !isWhatsappConfirmationVerified({
+        confirmedAt: pendingOrder.whatsappConfirmedAt,
+        confirmedBy: pendingOrder.whatsappConfirmedBy,
+      }),
+  );
   return (
     <nav className="mobile-nav" aria-label="Navegación móvil">
       <button
@@ -3707,7 +3751,12 @@ function MobileNav({
       >
         <span className="mobile-nav__icon-wrap">
           <Bike size={21} />
-          {activeOrder && activeOrder.status !== "delivered" && <i className="mobile-nav__dot" />}
+          {((activeOrder && activeOrder.status !== "delivered") ||
+            pendingUnconfirmed) && (
+            <i
+              className={`mobile-nav__dot ${pendingUnconfirmed ? "is-pending" : ""}`}
+            />
+          )}
         </span>
         <span>Pedido</span>
       </button>

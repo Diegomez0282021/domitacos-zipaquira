@@ -128,6 +128,41 @@
   font-weight: 700;
 }
 
+/* Aviso de pedido pendiente de validación sobre el botón «Mi pedido». */
+.cart-button__bag {
+  position: relative;
+  display: inline-flex;
+}
+
+.cart-button__pending {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 2px var(--agave);
+  animation: pending-dot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pending-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.3);
+  }
+}
+
+.live-dot.is-pending,
+.mobile-nav__dot.is-pending {
+  background: var(--orange);
+}
+
 /* Hero */
 .hero {
   position: relative;
