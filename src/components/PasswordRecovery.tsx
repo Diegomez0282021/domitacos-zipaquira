@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Modal, useToast } from "./UI";
+import { FormError } from "./FormError";
 import { supabase } from "../db/client";
 
 /**
@@ -148,11 +149,7 @@ export default function PasswordRecovery() {
               </div>
             </label>
 
-            {error && (
-              <p className="staff-login__error" role="alert">
-                {error}
-              </p>
-            )}
+            <FormError message={error} className="staff-login__error" />
 
             <button
               type="submit"

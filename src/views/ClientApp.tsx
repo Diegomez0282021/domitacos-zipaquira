@@ -1971,12 +1971,12 @@ function CheckoutFlow({
     pendingErrorFocus.current = null;
 
     container.scrollIntoView({ behavior: "smooth", block: "center" });
-    container.classList.remove("checkout-attention");
+    container.classList.remove("attention-flash");
     // Reinicia la animación aunque se haga clic varias veces seguidas.
     void (container as HTMLElement).offsetWidth;
-    container.classList.add("checkout-attention");
+    container.classList.add("attention-flash");
     window.setTimeout(
-      () => container.classList.remove("checkout-attention"),
+      () => container.classList.remove("attention-flash"),
       1400,
     );
 
