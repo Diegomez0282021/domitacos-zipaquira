@@ -34,9 +34,9 @@ on conflict (id) do update
       role = excluded.role;
 alter table public.profiles enable trigger profiles_prevent_role_escalation;
 
-insert into public.restaurant_tables (number, zone, seats)
-values (91, 'Salón', 4)
-on conflict (number) do nothing;
+insert into public.restaurant_tables (branch_id, number, zone, seats)
+values ('zipaquira-centro', 91, 'Salón', 4)
+on conflict (branch_id, number) do nothing;
 
 insert into public.orders (
   id, service_type, table_number, customer_name, payment_method,

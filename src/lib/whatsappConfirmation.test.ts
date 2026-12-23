@@ -6,13 +6,13 @@ import {
 } from "./whatsappConfirmation";
 
 describe("WhatsApp confirmation authorization", () => {
-  it("allows only admin, mesero, and delivery to confirm", () => {
+  it("allows admin, superadmin, mesero, and delivery to confirm", () => {
     expect(canConfirmWhatsapp("admin")).toBe(true);
+    expect(canConfirmWhatsapp("superadmin")).toBe(true);
     expect(canConfirmWhatsapp("mesero")).toBe(true);
     expect(canConfirmWhatsapp("delivery")).toBe(true);
     expect(canConfirmWhatsapp("client")).toBe(false);
     expect(canConfirmWhatsapp("kitchen")).toBe(false);
-    expect(canConfirmWhatsapp("superadmin")).toBe(false);
     expect(canConfirmWhatsapp(undefined)).toBe(false);
   });
 });

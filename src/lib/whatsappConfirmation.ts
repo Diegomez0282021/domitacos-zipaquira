@@ -5,7 +5,12 @@ export interface WhatsappConfirmationFields {
   confirmedBy: string | undefined;
 }
 
-const CONFIRMATION_ROLES: readonly Role[] = ["admin", "mesero", "delivery"];
+const CONFIRMATION_ROLES: readonly Role[] = [
+  "admin",
+  "superadmin",
+  "mesero",
+  "delivery",
+];
 
 export function canConfirmWhatsapp(
   role: Role | null | undefined,

@@ -1,6 +1,6 @@
 begin;
 
-select plan(107);
+select plan(111);
 
 -- ============================================================================
 -- Fixtures
@@ -46,7 +46,8 @@ values
   ('82000000-0000-0000-0000-000000000002', '81000000-0000-0000-0000-000000000002', 'delivery', null, 'Cliente B', '3001110002', 'Calle 2 # 2-02, Zipaquirá', 5.0, -74.0, 'cash', 10000, 0, 10000, 'pending', now() - interval '19 minutes', now() - interval '19 minutes'),
   ('82000000-0000-0000-0000-000000000003', '81000000-0000-0000-0000-000000000001', 'dine_in', 1, 'Cliente A', '3001110001', 'Mesa 1', null, null, 'cash', 10000, 0, 10000, 'pending', now() - interval '18 minutes', now() - interval '18 minutes'),
   ('82000000-0000-0000-0000-000000000004', '81000000-0000-0000-0000-000000000002', 'dine_in', 2, 'Cliente B', '3001110002', 'Mesa 2', null, null, 'cash', 10000, 0, 10000, 'pending', now() - interval '17 minutes', now() - interval '17 minutes'),
-  ('82000000-0000-0000-0000-000000000005', '81000000-0000-0000-0000-000000000001', 'dine_in', 3, 'Cliente A', '3001110001', 'Mesa 3', null, null, 'cash', 10000, 0, 10000, 'pending', now() - interval '16 minutes', now() - interval '16 minutes');
+  ('82000000-0000-0000-0000-000000000005', '81000000-0000-0000-0000-000000000001', 'dine_in', 3, 'Cliente A', '3001110001', 'Mesa 3', null, null, 'cash', 10000, 0, 10000, 'pending', now() - interval '16 minutes', now() - interval '16 minutes'),
+  ('82000000-0000-0000-0000-000000000006', '81000000-0000-0000-0000-000000000002', 'dine_in', 6, 'Cliente B', '3001110002', 'Mesa 6', null, null, 'cash', 10000, 0, 10000, 'pending', now() - interval '15 minutes', now() - interval '15 minutes');
 
 create temporary table rpc_result (payload jsonb);
 create temporary table first_place (payload jsonb);
@@ -57,13 +58,13 @@ grant all on rpc_result, first_place, mesero_place to authenticated;
 -- A. Esquema, permisos y triggers
 -- ============================================================================
 select ok(
-  to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer)') is not null,
-  'update_order_status RPC exists with concurrency and idempotency parameters'
+  to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer, text)') is not null,
+  'update_order_status RPC exists with concurrency, branch and idempotency parameters'
 );
 select ok(
   coalesce(has_function_privilege(
     'authenticated',
-    to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer)')::oid,
+    to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer, text)')::oid,
     'EXECUTE'
   ), false),
   'authenticated role can execute update_order_status'
@@ -71,19 +72,19 @@ select ok(
 select ok(
   not coalesce(has_function_privilege(
     'anon',
-    to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer)')::oid,
+    to_regprocedure('public.update_order_status(uuid, public.order_status, text, timestamptz, integer, text)')::oid,
     'EXECUTE'
   ), false),
   'anon role cannot execute update_order_status'
 );
 select ok(
-  to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text)') is not null,
-  'place_order exposes the 14-argument idempotent signature'
+  to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text, text)') is not null,
+  'place_order exposes the 15-argument branch-scoped idempotent signature'
 );
 select ok(
   coalesce(has_function_privilege(
     'authenticated',
-    to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text)')::oid,
+    to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text, text)')::oid,
     'EXECUTE'
   ), false),
   'authenticated role can execute place_order'
@@ -91,19 +92,19 @@ select ok(
 select ok(
   not coalesce(has_function_privilege(
     'anon',
-    to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text)')::oid,
+    to_regprocedure('public.place_order(public.service_type, integer, text, text, text, text, numeric, numeric, public.payment_method, integer, integer, jsonb, text, text, text)')::oid,
     'EXECUTE'
   ), false),
   'anon role cannot execute place_order'
 );
 select ok(
-  to_regprocedure('public.get_my_pending_order()') is not null,
+  to_regprocedure('public.get_my_pending_order(text)') is not null,
   'get_my_pending_order recovery RPC exists'
 );
 select ok(
   coalesce(has_function_privilege(
     'authenticated',
-    to_regprocedure('public.get_my_pending_order()')::oid,
+    to_regprocedure('public.get_my_pending_order(text)')::oid,
     'EXECUTE'
   ), false),
   'authenticated role can execute get_my_pending_order'
@@ -111,7 +112,7 @@ select ok(
 select ok(
   not coalesce(has_function_privilege(
     'anon',
-    to_regprocedure('public.get_my_pending_order()')::oid,
+    to_regprocedure('public.get_my_pending_order(text)')::oid,
     'EXECUTE'
   ), false),
   'anon role cannot execute get_my_pending_order'
@@ -175,6 +176,24 @@ select ok(
     'EXECUTE'
   ), false),
   'internal state machine helper is not executable by authenticated clients'
+);
+
+-- Defensa en profundidad: incluso un UPDATE directo con permisos de tabla
+-- (aquí como owner, saltando los GRANT de authenticated) es rechazado por el
+-- trigger si la transición no está permitida para el rol autenticado.
+select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000004', true);
+select throws_ok(
+  $$ update public.orders
+        set status = 'delivered'
+      where id = '82000000-0000-0000-0000-000000000006' $$,
+  '23514',
+  null::text,
+  'status trigger rejects a direct invalid transition even without REST grants'
+);
+select is(
+  (select status::text from public.orders where id = '82000000-0000-0000-0000-000000000006'),
+  'pending',
+  'rejected direct transition leaves the order unchanged'
 );
 
 -- ============================================================================
@@ -374,6 +393,19 @@ select is(
   (select status::text from public.orders where id = '82000000-0000-0000-0000-000000000003'),
   'ready',
   'rejected courier assignment leaves the dine-in order unchanged'
+);
+delete from rpc_result;
+insert into rpc_result
+select public.update_order_status('82000000-0000-0000-0000-000000000006'::uuid, 'delivered'::public.order_status);
+select is(
+  (select payload->>'status' from rpc_result),
+  'delivered',
+  'waiter can serve a pending dine-in order directly'
+);
+select is(
+  (select payload->>'version' from rpc_result),
+  '2',
+  'direct waiter serve bumps the version to 2'
 );
 
 -- ============================================================================
@@ -727,8 +759,9 @@ select is(
 );
 set local role authenticated;
 
--- Otro miembro del personal no puede reutilizar la clave del mesero.
-select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000004', true);
+-- Otro miembro del personal habilitado para crear pedidos tampoco puede
+-- reutilizar la clave del mesero.
+select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000003', true);
 select throws_ok(
   $$ select public.place_order(
        p_service_type => 'dine_in', p_table_number => 5,
@@ -737,7 +770,7 @@ select throws_ok(
        p_address_latitude => null, p_address_longitude => null,
        p_payment_method => 'cash', p_tip => 0, p_eta_minutes => 22,
        p_items => '[{"product_id":"pastor","quantity":1,"notes":""}]'::jsonb,
-       p_waiter => 'Cocina', p_idempotency_key => 'mesero-idem-key-0001'
+       p_waiter => 'Admin', p_idempotency_key => 'mesero-idem-key-0001'
      ) $$,
   '42501',
   'La clave de idempotencia no pertenece a este usuario',
@@ -779,12 +812,12 @@ select throws_ok(
 -- H. Recuperación del pedido pendiente propio
 -- ============================================================================
 select is(
-  public.get_my_pending_order()->'order'->>'id',
+  public.get_my_pending_order('zipaquira-centro')->'order'->>'id',
   (select payload->'order'->>'id' from first_place),
   'client recovers their latest pending own order'
 );
 select is(
-  jsonb_array_length(public.get_my_pending_order()->'items'),
+  jsonb_array_length(public.get_my_pending_order('zipaquira-centro')->'items'),
   1,
   'recovered pending order includes its items'
 );
@@ -798,21 +831,21 @@ select is(
 
 select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000002', true);
 select is(
-  public.get_my_pending_order(),
+  public.get_my_pending_order('zipaquira-centro'),
   null::jsonb,
   'client B cannot recover client A pending order'
 );
 
 select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000005', true);
 select is(
-  public.get_my_pending_order(),
+  public.get_my_pending_order('zipaquira-centro'),
   null::jsonb,
   'staff recovery only returns orders owned as a customer'
 );
 
 select set_config('request.jwt.claim.sub', '', true);
 select is(
-  public.get_my_pending_order(),
+  public.get_my_pending_order('zipaquira-centro'),
   null::jsonb,
   'recovery returns null without an authenticated session'
 );
@@ -827,7 +860,7 @@ select public.update_order_status((select (payload->'order'->>'id')::uuid from f
 
 select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000001', true);
 select is(
-  public.get_my_pending_order()->'order'->>'id',
+  public.get_my_pending_order('zipaquira-centro')->'order'->>'id',
   '82000000-0000-0000-0000-000000000005',
   'recovery skips delivered orders and returns the next pending own order'
 );

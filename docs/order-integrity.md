@@ -1,22 +1,26 @@
 # Integridad de pedidos: estados, idempotencia, recuperación y concurrencia
 
-Documento de la migración `supabase/migrations/20261222000100_order_integrity_and_recovery.sql`
-y de los cambios de frontend que la acompañan. El objetivo es que los pedidos
-no se dupliquen, no lleguen a estados inválidos y no se pierdan al recargar,
-omitir WhatsApp o reintentar envíos.
+Documento de la migración `supabase/migrations/20261222000100_order_integrity_and_recovery.sql`,
+de las migraciones posteriores que ampliaron la máquina de estados y el alcance
+por sucursal (`20261223000400_multi_branch.sql`,
+`20261223000800_waiter_direct_serve.sql`) y de los cambios de frontend que las
+acompañan. El objetivo es que los pedidos no se dupliquen, no lleguen a estados
+inválidos y no se pierdan al recargar, omitir WhatsApp o reintentar envíos.
 
 ## Archivos principales
 
 | Archivo | Responsabilidad |
 | --- | --- |
 | `supabase/migrations/20261222000100_order_integrity_and_recovery.sql` | Columnas de control, triggers, máquina de estados, RPCs y permisos. |
-| `supabase/tests/order_integrity.test.sql` | 107 aserciones pgTAP sobre estados, permisos, idempotencia y recuperación. |
+| `supabase/migrations/20261223000800_waiter_direct_serve.sql` | Permite al mesero servir una comanda de mesa directamente desde `pending` o `ready`, y actualiza el trigger/políticas asociadas. |
+| `supabase/tests/order_integrity.test.sql` | 111 aserciones pgTAP sobre estados, permisos, trigger de transición, idempotencia y recuperación. |
 | `supabase/tests/order_concurrency.test.ts` | 3 pruebas de concurrencia real con dos conexiones Postgres. |
-| `supabase/tests/whatsapp_verification_gate.test.sql` | Actualizado: ya no asume `UPDATE` directo sobre `orders`; usa `update_order_status`. |
+| `supabase/tests/whatsapp_verification_gate.test.sql` | 25 aserciones: `UPDATE` directo bloqueado, confirmación por rol (incluido `superadmin`) y uso de `update_order_status`. |
 | `src/lib/orderIdempotency.ts` | Generación, huella y persistencia de la clave del checkout. |
+| `src/lib/orderStatusMachine.ts` | Espejo en cliente de `order_status_transition_allowed` para el modo local/demo. |
 | `src/lib/orderRecovery.ts` | Reglas para considerar un pedido recuperable e integrarlo sin duplicarlo. |
 | `src/db/api.ts` | `place_order` con clave, `update_order_status`, `get_my_pending_order`. |
-| `src/store.tsx` | Estado `pendingOrder`, recuperación al cargar/refrescar y reconciliación de versión. |
+| `src/store.tsx` | Estado `pendingOrder`, recuperación al cargar/refrescar, reconciliación de versión, validación local de transiciones e idempotencia local. |
 | `src/views/ClientApp.tsx` | Reabre el recibo recuperado y reutiliza la clave en reintentos. |
 | `src/views/MeseroApp.tsx` | Guarda de envío y clave estable por comanda en «Enviar a cocina». |
 
@@ -40,26 +44,37 @@ Estados existentes del enum `order_status`: `pending`, `ready`, `picked_up`,
 | Tipo de servicio | Rol | Transiciones permitidas |
 | --- | --- | --- |
 | `dine_in` | `kitchen` | `pending → ready`, `ready → pending` |
-| `dine_in` | `mesero` | `pending ↔ ready`, `ready → delivered` |
-| `delivery` | `mesero` | `pending ↔ ready` |
+| `dine_in` | `mesero` | `pending ↔ ready`, `pending → delivered`, `ready → delivered` |
+| `delivery` | `mesero` | Ninguna (solo opera mesas) |
 | `delivery` | `kitchen` | `pending → ready`, `ready → pending` |
 | `delivery` | `delivery` | `ready → picked_up`, `picked_up → on_the_way`, `on_the_way → delivered` |
-| `dine_in` y `delivery` | `admin`, `superadmin` | `pending → ready`, `ready → pending`, `ready → delivered` (mesa) o `ready → picked_up → on_the_way → delivered` (domicilio) |
-| Cualquiera | `client` u otro | Ninguna |
+| `dine_in` | `admin`, `superadmin` | `pending ↔ ready`, `ready → delivered` |
+| `delivery` | `admin`, `superadmin` | `pending ↔ ready`, `ready → picked_up → on_the_way → delivered` |
+| Cualquiera | `client`, `preparing` u otro | Ninguna |
+
+El estado legado `preparing` no existe en el enum de Postgres y se normaliza a
+`pending` al leer filas; tampoco es un destino válido en la máquina de estados.
 
 Reglas adicionales de `update_order_status(p_order_id, p_status, p_courier,
-p_paid_at, p_expected_version)`:
+p_paid_at, p_expected_version, p_branch_id)`:
 
 - Devuelve `jsonb`: `{id, status, courier, paid_at, version, updated_at, applied}`.
+- Valida sesión, rol, sucursal del pedido, `courier` solo en domicilios y
+  `paid_at` solo al llegar a `delivered` antes de resolver un mismo estado.
 - Mismo estado destino: éxito idempotente `applied: false`, sin escribir ni
   incrementar `version`; se evalúa antes de comparar la versión esperada para
   que un doble clic no produzca un conflicto falso.
-- Errores: `28000` sin sesión, `42501` rol no autorizado, `40001` versión
-  esperada desactualizada, `23514` transición no permitida, `22023` courier en
-  pedido que no es a domicilio o `paid_at` en estado distinto de `delivered`,
-  `P0002` pedido inexistente.
+- Errores: `28000` sin sesión, `42501` rol no autorizado o sucursal ajena,
+  `40001` versión esperada desactualizada, `23514` transición no permitida,
+  `22023` courier en pedido que no es a domicilio o `paid_at` en estado distinto
+  de `delivered`, `P0002` pedido inexistente.
 - `courier` solo se asigna a pedidos `delivery`; `paid_at` solo se registra al
   llegar a `delivered` y se conserva el valor existente (`coalesce`).
+- En el modo local/demo, `src/lib/orderStatusMachine.ts` reproduce esta matriz y
+  `src/store.tsx → updateOrderStatus` rechaza transiciones inválidas, ignora
+  cambios de mismo estado sin tocar `updatedAt` y no deja el pedido en un estado
+  incorrecto; el trigger `orders_status_transition_guard` sigue siendo defensa
+  en profundidad aunque existiera un `UPDATE` directo.
 
 ## 2. Recuperación del pedido pendiente
 
@@ -70,9 +85,10 @@ tenía forma de recuperarlo.
 
 Ahora:
 
-- `get_my_pending_order()` (`STABLE`, `SECURITY DEFINER`) devuelve el pedido
-  no entregado más reciente cuyo `customer_id = auth.uid()` junto con sus
-  ítems, o `null`. Solo es ejecutable por `authenticated`.
+- `get_my_pending_order(p_branch_id)` (`STABLE`, `SECURITY DEFINER`, con
+  `p_branch_id` opcional) devuelve el pedido no entregado más reciente cuyo
+  `customer_id = auth.uid()` junto con sus ítems, o `null`. Solo es ejecutable
+  por `authenticated`.
 - La RLS restrictiva `orders_select` se mantiene intacta: el cliente sigue sin
   leer directamente pedidos sin verificación por WhatsApp.
 - `src/store.tsx` expone `pendingOrder`: pedido propio no entregado recuperado
@@ -104,8 +120,9 @@ Esquema:
   rellenado con el `auth.uid()` que creó el pedido (para pedidos previos se
   copió `customer_id` cuando existía).
 
-`place_order` (nueva firma de 14 argumentos; se eliminó la sobrecarga de 13
-para que PostgREST no tenga ambigüedad) recibe `p_idempotency_key`:
+`place_order` (firma vigente de 15 argumentos, con `p_idempotency_key` y
+`p_branch_id`; se eliminaron las sobrecargas anteriores para que PostgREST no
+tenga ambigüedad) recibe `p_idempotency_key`:
 
 - Clave ausente, vacía o fuera de 8–128 caracteres: error `22023`.
 - Si la clave ya existe y `created_by = auth.uid()`: devuelve exactamente el
@@ -114,6 +131,8 @@ para que PostgREST no tenga ambigüedad) recibe `p_idempotency_key`:
 - Inserción con `ON CONFLICT (idempotency_key) DO NOTHING RETURNING *` y
   lectura de respaldo si otro intento concurrente ganó la carrera: solo puede
   existir un pedido por clave.
+- La clave es única globalmente y el pedido queda asociado a `p_branch_id`; el
+  cliente y el mesero deben enviar la sede activa.
 
 Frontend:
 
@@ -128,6 +147,11 @@ Frontend:
   comanda.
 - `placeOrder` genera una clave si algún llamador no la pasa; la API valida la
   clave antes de llamar a la RPC.
+- En modo local/demo, `store.tsx` recuerda en memoria la clave → pedido creado
+  para `placeOrder` y `placeTableOrder`: un doble clic o reintento con la misma
+  clave devuelve el primer pedido y no lo inserta dos veces en `state.orders`.
+  La clave se valida con el mismo rango 8–128; un pedido local nuevo lleva
+  `branchId` para que el aislamiento por sede sea consistente tras recargar.
 
 ## 4. Auditoría de RLS, roles, RPCs y accesos directos
 
@@ -215,41 +239,49 @@ clara de conflicto.
 
 ### Pruebas SQL (pgTAP)
 
-Levantar Postgres local (o usar un proyecto de prueba) con las migraciones y el
-seed aplicados, y ejecutar:
+Levantar Postgres local (o usar un proyecto de prueba) con todas las
+migraciones de `supabase/migrations/` y `supabase/seed.sql` aplicados, y
+ejecutar cada suite con:
 
 ```powershell
-$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
-& $psql -h localhost -p 55432 -U postgres -d domitacos_test -v ON_ERROR_STOP=1 -X -q `
-  -c "set search_path = public, test_harness;" -f supabase/tests/order_integrity.test.sql
-& $psql -h localhost -p 55432 -U postgres -d domitacos_test -v ON_ERROR_STOP=1 -X -q `
-  -c "set search_path = public, test_harness;" -f supabase/tests/whatsapp_verification_gate.test.sql
-& $psql -h localhost -p 55432 -U postgres -d domitacos_test -v ON_ERROR_STOP=1 -X -q `
-  -c "set search_path = public, test_harness;" -f supabase/tests/staff_shift_and_removal.test.sql
+$psql = "C:\Program Files\PostgreSQL\17\bin\psql.exe"
+Get-ChildItem supabase/tests -Filter *.sql | Sort-Object Name | ForEach-Object {
+  & $psql -h 127.0.0.1 -p 55432 -U postgres -w -X -d domitacos_test -v ON_ERROR_STOP=1 -q `
+    -c "set search_path = public, test_harness;" -f $_.FullName
+}
 ```
 
-Resultados en la base local `domitacos_test` (PostgreSQL 18, puerto 55432):
+Resultados en la base local `domitacos_test` (PostgreSQL 17, puerto 55432,
+cluster temporal con autenticación `trust`):
 
-| Prueba | Antes de la migración | Después |
+| Prueba | Plan | Resultado |
 | --- | --- | --- |
-| `order_integrity.test.sql` | Falla en la aserción 20: `update_order_status` no existe | 107/107 aserciones OK |
-| `whatsapp_verification_gate.test.sql` | Asumía `UPDATE` directo; se actualizó para usar la RPC | 24/24 aserciones OK |
-| `staff_shift_and_removal.test.sql` | — | 16/16 aserciones OK |
+| `order_integrity.test.sql` | 111 | 111/111 OK |
+| `pending_order_lifecycle.test.sql` | 10 | 10/10 OK |
+| `product_gallery.test.sql` | 26 | 26/26 OK |
+| `product_images_storage.test.sql` | 16 | 16/16 OK |
+| `role_operation_matrix.test.sql` | 9 | 9/9 OK |
+| `role_security.test.sql` | 18 | 18/18 OK |
+| `security_hardening.test.sql` | 11 | 11/11 OK |
+| `staff_shift_and_removal.test.sql` | 16 | 16/16 OK |
+| `whatsapp_verification_gate.test.sql` | 25 | 25/25 OK |
 
 `order_integrity.test.sql` cubre: permisos y revocaciones, política
-`orders_update` eliminada, triggers de versión y transición, bloqueo de
-`UPDATE` directo y de RPC para clientes, matriz de transiciones por rol
-(kitchen, delivery, mesero, admin, superadmin), mismo estado idempotente,
-historial y versión, validación de `courier`/`paid_at`, versión desactualizada
-`40001`, doble y triple clic en `place_order`, replay con payload distinto,
-clave ajena `42501`, clave faltante/corta `22023`, validaciones de teléfono y
-ubicación, y aislamiento de `get_my_pending_order` (entre clientes, sin sesión,
-pedidos entregados).
+`orders_update` eliminada, triggers de versión y transición (incluido un
+`UPDATE` directo inválido rechazado con `23514` aunque se salten los GRANT),
+bloqueo de `UPDATE` directo y de RPC para clientes, matriz de transiciones por
+rol (kitchen, delivery, mesero, admin, superadmin), servir directo una comanda
+`pending → delivered` como `mesero`, mismo estado idempotente, historial y
+versión, validación de `courier`/`paid_at`, versión desactualizada `40001`,
+doble y triple clic en `place_order`, replay con payload distinto, clave ajena
+`42501`, clave faltante/corta `22023`, validaciones de teléfono y ubicación, y
+aislamiento de `get_my_pending_order` por cliente, sucursal, sin sesión y
+pedidos entregados.
 
 ### Pruebas de concurrencia real
 
 ```powershell
-$env:TEST_DATABASE_URL = "postgresql://postgres@localhost:55432/domitacos_test"
+$env:TEST_DATABASE_URL = "postgresql://postgres@127.0.0.1:55432/domitacos_test"
 npx vitest run supabase/tests/order_concurrency.test.ts
 ```
 
@@ -269,8 +301,9 @@ Sin `TEST_DATABASE_URL` estas 3 pruebas se marcan como omitidas para no romper
 
 ```powershell
 npm test
-# Resultado: 14 archivos, 79 pruebas aprobadas (sin TEST_DATABASE_URL; las 3 de concurrencia se omiten).
-# Con TEST_DATABASE_URL: 14 archivos, 79/79 aprobadas.
+# Resultado: 21 archivos aprobados, 1 omitido (22); 135 pruebas aprobadas,
+# 3 omitidas (las de concurrencia sin TEST_DATABASE_URL).
+# Con TEST_DATABASE_URL: 22 archivos, 138/138 aprobadas.
 
 npm run build
 # tsc + vite build: OK.
@@ -281,6 +314,11 @@ Cobertura agregada:
 - `src/lib/orderIdempotency.test.ts` (8): claves válidas/únicas, rango 8–128,
   huella estable, cambio de huella, reutilización tras recarga, nueva clave al
   cambiar el intento y limpieza segura.
+- `src/lib/orderStatusMachine.test.ts` (4): matriz completa 6 roles × 2
+  servicios × 5 estados × 5 estados contra la lista permitida (paridad con
+  `order_status_transition_allowed`), mismo estado nunca permitido, `delivered`
+  terminal y saltos inválidos de rol/estado bloqueados (incluido `mesero` en
+  domicilio y `client`/`preparing`).
 - `src/lib/orderRecovery.test.ts` (4): pedido propio no entregado recuperable,
   integración sin duplicados, conservación de la versión más reciente y no
   reversión de un pedido entregado.
@@ -293,8 +331,21 @@ Cobertura agregada:
   saltarse la verificación de WhatsApp, actualización en vivo y limpieza al
   entregarse, envío de versión esperada y reconciliación ante conflicto, y
   deduplicación de comandas de mesa.
+- `src/store.local.test.tsx` (4, modo local/demo): doble clic y reintento de
+  `placeOrder` y `placeTableOrder` con la misma clave devuelven el primer
+  pedido sin duplicar ni ítems ni entradas; `updateOrderStatus` rechaza
+  transiciones inválidas por rol/estado sin mutar el pedido, trata el mismo
+  estado como no-op sin tocar `updatedAt`, respeta la ruta completa de
+  domicilio, bloquea asignar domiciliario a una mesa, permite al `mesero`
+  servir una comanda `pending → delivered` y mantiene `delivered` terminal.
+- `src/lib/whatsappConfirmation.test.ts`: alineado con la RPC
+  `confirm_order_whatsapp` vigente; `superadmin` puede confirmar (la prueba SQL
+  `whatsapp_verification_gate.test.sql` también lo verifica).
 
-> Nota: la prueba `order_integrity.test.sql` usa los shims locales de pgTAP y
-> utilidades de `auth`/`my_role` preparados para la instancia de prueba; no se
-> versionaron en el repo. En Supabase real basta aplicar la migración y ejecutar
-> las pruebas contra una base de prueba con el mismo esquema.
+> Nota: las suites SQL usan los shims locales de pgTAP y utilidades de
+> `auth`/`my_role` preparados para la instancia de prueba; no se versionaron en
+> el repo. En Supabase real basta aplicar las migraciones y ejecutar las pruebas
+> contra una base de prueba con el mismo esquema. `src/test/setup.ts` instala un
+> `localStorage` en memoria cuando jsdom no lo entrega (Node 26 sin
+> `--localstorage-file`), para que las pruebas de persistencia corran igual que
+> en Node 20 (CI).
