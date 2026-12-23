@@ -10,13 +10,23 @@ import {
 } from "react";
 import {
   createInitialState,
+  createSeedOrdersForBranch,
+  createSeedProductsForBranch,
+  createSeedReviewsForBranch,
+  createSeedStaffForBranch,
+  DEFAULT_BRANCH_ID,
   DELIVERY_FEE,
+  NORTH_BRANCH_ID,
+  seedBranches,
+  seedBranchNews,
   seedReviews,
   STORE,
   tableZone,
 } from "./data";
 import type {
   AppState,
+  Branch,
+  BranchNews,
   CartLine,
   CustomerDetails,
   Order,
@@ -53,9 +63,12 @@ import {
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
+  deleteBranchNewsRemote,
   deleteProductRemote,
   deleteReviewRemote,
   ensureClientSession,
+  fetchBranches,
+  fetchBranchNews,
   fetchBusinessSettings,
   fetchOrders,
   fetchProducts,
@@ -65,6 +78,7 @@ import {
   getCustomerSession,
   getPendingOrderRemote,
   getStaffSession,
+  insertBranchNewsRemote,
   insertReviewRemote,
   insertStaffRemote,
   removeStaffMemberRemote,
@@ -84,7 +98,8 @@ import {
   signInUnifiedRemote,
   signOutStaff,
   signUpCustomerRemote,
-  updateBusinessSettingsRemote,
+  updateBranchNewsRemote,
+  updateBranchRemote,
   updateOrderStatusRemote,
   updateStaffMemberRemote,
   updatePasswordRemote,
@@ -98,6 +113,7 @@ import {
 const STORAGE_KEY = "domitacos-demo-v2";
 const UI_STORAGE_KEY = "domitacos-ui-v1";
 const STORE_INFO_KEY = "domitacos-store-v1";
+const BRANCH_STORAGE_KEY = "domitacos-branch-v1";
 const DB_ERROR_EVENT = "domitacos:db-error";
 
 function loadStoreInfo(): StoreInfo {
@@ -134,6 +150,17 @@ interface AppContextValue {
   ready: boolean;
   storeInfo: StoreInfo;
   updateStoreInfo: (info: StoreInfo) => Promise<void>;
+  activeBranch: Branch | undefined;
+  branchConfirmed: boolean;
+  canSwitchBranch: boolean;
+  switchBranch: (branchId: string) => Promise<void>;
+  chooseBranch: (branchId: string) => Promise<void>;
+  updateBranch: (branch: Branch) => Promise<void>;
+  addBranchNews: (
+    news: Omit<BranchNews, "id" | "publishedAt">,
+  ) => Promise<void>;
+  updateBranchNews: (news: BranchNews) => Promise<void>;
+  deleteBranchNews: (id: string) => Promise<void>;
   staffSession: StaffSession | null;
   canConfirmOrderWhatsApp: boolean;
   fetchStaffAccountProfiles: () => Promise<StaffAccountProfile[]>;
@@ -247,55 +274,333 @@ async function startMeseroShiftAfterLogin(
   }
 }
 
+// ── Sucursal activa ─────────────────────────────────────────────────────────
+
+interface BranchPreference {
+  branchId: string;
+  confirmed: boolean;
+}
+
+function loadBranchPreference(): BranchPreference | null {
+  try {
+    const saved = window.localStorage.getItem(BRANCH_STORAGE_KEY);
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as Partial<BranchPreference>;
+    if (typeof parsed.branchId !== "string" || !parsed.branchId.trim()) {
+      return null;
+    }
+    return {
+      branchId: parsed.branchId,
+      confirmed: parsed.confirmed === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveBranchPreference(branchId: string, confirmed: boolean): void {
+  try {
+    window.localStorage.setItem(
+      BRANCH_STORAGE_KEY,
+      JSON.stringify({ branchId, confirmed } satisfies BranchPreference),
+    );
+  } catch {
+    // La preferencia es una comodidad; no bloquea la operación.
+  }
+}
+
+/**
+ * Roles operativos que siempre trabajan en la sucursal asignada por el admin.
+ * No pueden cambiar de sede desde la interfaz ni mediante switchBranch().
+ */
+function isBranchLockedRole(role: Role | null | undefined): boolean {
+  return role === "kitchen" || role === "mesero";
+}
+
+function resolveBranchForSession(
+  session: StaffSession | null,
+  branches: Branch[],
+  preference: BranchPreference | null,
+): string {
+  const list = branches.length ? branches : seedBranches;
+  const active = list.filter((branch) => branch.isActive);
+  const selectable = active.length ? active : list;
+  // 1. Taquero/cocina y mesero quedan fijados a la sucursal que les asignó
+  //    el administrador; nunca usan una preferencia vieja del navegador.
+  if (session && isBranchLockedRole(session.role)) {
+    if (
+      session.branchId &&
+      selectable.some((branch) => branch.id === session.branchId)
+    ) {
+      return session.branchId;
+    }
+    return selectable[0]?.id ?? list[0]?.id ?? DEFAULT_BRANCH_ID;
+  }
+  // 2. Preferencia guardada por el usuario (cliente, admin, superadmin, domiciliario).
+  if (
+    preference &&
+    selectable.some((branch) => branch.id === preference.branchId)
+  ) {
+    return preference.branchId;
+  }
+  // 3. Sucursal asignada en la credencial del integrante (por defecto al entrar).
+  if (
+    session &&
+    session.branchId &&
+    selectable.some((branch) => branch.id === session.branchId)
+  ) {
+    return session.branchId;
+  }
+  // 4. Primera sucursal activa.
+  return selectable[0]?.id ?? list[0]?.id ?? DEFAULT_BRANCH_ID;
+}
+
+function branchDeliveryFee(branchId: string): number {
+  return (
+    seedBranches.find((branch) => branch.id === branchId)?.deliveryFee ??
+    DELIVERY_FEE
+  );
+}
+
+function orderMatchesBranch(order: Order, branchId: string): boolean {
+  return !order.branchId || order.branchId === branchId;
+}
+
+function productMatchesBranch(product: Product, branchId: string): boolean {
+  return !product.branchId || product.branchId === branchId;
+}
+
+function normalizeLocalOrders(orders: Order[], branchId: string): Order[] {
+  const deliveryFee = branchDeliveryFee(branchId);
+  return orders.map((order) => {
+    const status =
+      order.status === "preparing" ? ("pending" as const) : order.status;
+    const fee = order.serviceType === "dine_in" ? 0 : deliveryFee;
+    const tip = Math.max(0, order.tip ?? 0);
+    // Los pedidos a domicilio entregados por el domiciliario ya están
+    // cobrados; completamos el dato en estados guardados antes de este flujo.
+    const paidAt =
+      order.paidAt ??
+      (status === "delivered" && order.serviceType === "delivery"
+        ? order.updatedAt ?? order.createdAt
+        : undefined);
+    return {
+      ...order,
+      branchId: branchId,
+      status,
+      deliveryFee: fee,
+      paidAt,
+      total: order.subtotal + fee + tip,
+    };
+  });
+}
+
 // ── Estado local (modo localStorage) ────────────────────────────────────────
 
-function loadLocalState(): AppState {
+interface LocalBranchData {
+  products: Product[];
+  orders: Order[];
+  staff: StaffMember[];
+  reviews: Review[];
+}
+
+interface LocalStoreDoc {
+  version: 2;
+  branches: Branch[];
+  branchNews: BranchNews[];
+  activeBranchId: string;
+  branchConfirmed: boolean;
+  branchesData: Record<string, LocalBranchData>;
+  cart: CartLine[];
+  customer: CustomerDetails;
+  activeOrderId: string | null;
+  trackingRequested: boolean;
+  role: Role;
+  theme: Theme;
+}
+
+interface LocalBoot {
+  state: AppState;
+  branchesData: Record<string, LocalBranchData>;
+  branchConfirmed: boolean;
+}
+
+function seedLocalBranchData(branchId: string): LocalBranchData {
+  return {
+    products: createSeedProductsForBranch(branchId),
+    orders: createSeedOrdersForBranch(branchId),
+    staff: createSeedStaffForBranch(branchId),
+    reviews: createSeedReviewsForBranch(branchId),
+  };
+}
+
+function createLocalDoc(
+  branchId: string,
+  branchConfirmed: boolean,
+): LocalStoreDoc {
+  const initial = createInitialState(branchId);
+  return {
+    version: 2,
+    branches: seedBranches,
+    branchNews: seedBranchNews,
+    activeBranchId: branchId,
+    branchConfirmed,
+    branchesData: {
+      [DEFAULT_BRANCH_ID]: seedLocalBranchData(DEFAULT_BRANCH_ID),
+      [NORTH_BRANCH_ID]: seedLocalBranchData(NORTH_BRANCH_ID),
+    },
+    cart: initial.cart,
+    customer: initial.customer,
+    activeOrderId: initial.activeOrderId,
+    trackingRequested: initial.trackingRequested,
+    role: initial.role,
+    theme: initial.theme,
+  };
+}
+
+function stateFromLocalDoc(doc: LocalStoreDoc): AppState {
+  const branchId = doc.activeBranchId;
+  const data = doc.branchesData[branchId] ?? seedLocalBranchData(branchId);
+  return {
+    products: data.products,
+    orders: data.orders,
+    cart: doc.cart,
+    customer: doc.customer,
+    activeOrderId: doc.activeOrderId,
+    trackingRequested: doc.trackingRequested,
+    role: doc.role,
+    theme: doc.theme,
+    staff: data.staff,
+    reviews: data.reviews,
+    branches: doc.branches?.length ? doc.branches : seedBranches,
+    branchNews: Array.isArray(doc.branchNews) ? doc.branchNews : seedBranchNews,
+    activeBranchId: branchId,
+  };
+}
+
+function loadLocalBoot(): LocalBoot {
+  const preference = loadBranchPreference();
+  let doc: LocalStoreDoc | null = null;
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      const parsed = JSON.parse(saved) as AppState;
+      const parsed = JSON.parse(saved) as Partial<LocalStoreDoc> &
+        Partial<AppState> & { products?: Product[] };
       if (
+        parsed &&
+        "version" in parsed &&
+        parsed.version === 2 &&
+        parsed.branchesData &&
+        typeof parsed.branchesData === "object"
+      ) {
+        const storedDoc = parsed as LocalStoreDoc;
+        const branches = storedDoc.branches?.length
+          ? storedDoc.branches
+          : seedBranches;
+        const fallbackBranch = resolveBranchForSession(
+          null,
+          branches,
+          preference,
+        );
+        const activeBranchId = branches.some(
+          (branch) => branch.id === storedDoc.activeBranchId,
+        )
+          ? storedDoc.activeBranchId
+          : fallbackBranch;
+        doc = {
+          ...storedDoc,
+          branches,
+          branchNews: Array.isArray(storedDoc.branchNews)
+            ? storedDoc.branchNews
+            : seedBranchNews,
+          activeBranchId,
+          branchConfirmed:
+            preference?.confirmed ?? storedDoc.branchConfirmed === true,
+          branchesData: Object.fromEntries(
+            Object.entries(storedDoc.branchesData).map(([id, data]) => [
+              id,
+              {
+                ...data,
+                orders: normalizeLocalOrders(data.orders ?? [], id),
+              },
+            ]),
+          ),
+        };
+      } else if (
         parsed &&
         Array.isArray(parsed.products) &&
         Array.isArray(parsed.orders) &&
         Array.isArray(parsed.staff) &&
         parsed.customer?.serviceType
       ) {
-        return {
-          ...parsed,
-          theme: parsed.theme === "dark" ? "dark" : "light",
-          reviews: Array.isArray(parsed.reviews) ? parsed.reviews : seedReviews,
-          // La cocina ahora trabaja con dos estados: pendiente y listo.
-          // Las comandas antiguas que quedaron "en preparación" vuelven a pendientes.
-          // El domicilio tiene una tarifa fija de $6.000.
-          orders: parsed.orders.map((order) => {
-            const status =
-              order.status === "preparing" ? ("pending" as const) : order.status;
-            const deliveryFee =
-              order.serviceType === "dine_in" ? 0 : DELIVERY_FEE;
-            const tip = Math.max(0, order.tip ?? 0);
-            // Los pedidos a domicilio entregados por el domiciliario ya están
-            // cobrados; completamos el dato en estados guardados antes de este flujo.
-            const paidAt =
-              order.paidAt ??
-              (status === "delivered" && order.serviceType === "delivery"
-                ? order.updatedAt ?? order.createdAt
-                : undefined);
-            return {
-              ...order,
-              status,
-              deliveryFee,
-              paidAt,
-              total: order.subtotal + deliveryFee + tip,
-            };
-          }),
+        const legacy = parsed as AppState;
+        const legacyBranchId = DEFAULT_BRANCH_ID;
+        doc = {
+          version: 2,
+          branches: seedBranches,
+          branchNews: seedBranchNews,
+          activeBranchId: legacyBranchId,
+          branchConfirmed: preference?.confirmed ?? false,
+          branchesData: {
+            [legacyBranchId]: {
+              products: legacy.products,
+              orders: normalizeLocalOrders(legacy.orders, legacyBranchId),
+              staff: legacy.staff,
+              reviews: Array.isArray(legacy.reviews)
+                ? legacy.reviews
+                : seedReviews,
+            },
+            [NORTH_BRANCH_ID]: seedLocalBranchData(NORTH_BRANCH_ID),
+          },
+          cart: legacy.cart ?? [],
+          customer: legacy.customer,
+          activeOrderId: legacy.activeOrderId ?? null,
+          trackingRequested: legacy.trackingRequested === true,
+          role: legacy.role ?? "client",
+          theme: legacy.theme === "dark" ? "dark" : "light",
         };
       }
     }
   } catch {
     // A fresh demo state is safer than a broken local copy.
   }
-  return createInitialState();
+
+  const branches = doc?.branches ?? seedBranches;
+  const activeBranchId = resolveBranchForSession(null, branches, preference);
+  if (doc) {
+    const storedDoc = doc;
+    if (
+      !storedDoc.branchesData[activeBranchId] ||
+      !branches.some((branch) => branch.id === storedDoc.activeBranchId)
+    ) {
+      doc = {
+        ...storedDoc,
+        activeBranchId,
+        branchesData: {
+          ...storedDoc.branchesData,
+          [activeBranchId]:
+            storedDoc.branchesData[activeBranchId] ??
+            seedLocalBranchData(activeBranchId),
+        },
+      };
+    } else if (preference) {
+      doc = { ...storedDoc, activeBranchId };
+    }
+    doc = { ...doc, branchConfirmed: doc.branchConfirmed };
+    const state = stateFromLocalDoc(doc);
+    return {
+      state,
+      branchesData: doc.branchesData,
+      branchConfirmed: doc.branchConfirmed,
+    };
+  }
+
+  const fresh = createLocalDoc(activeBranchId, preference?.confirmed ?? false);
+  return {
+    state: stateFromLocalDoc(fresh),
+    branchesData: fresh.branchesData,
+    branchConfirmed: fresh.branchConfirmed,
+  };
 }
 
 // ── Estado de interfaz (modo Supabase) ──────────────────────────────────────
@@ -329,6 +634,9 @@ function blankState(): AppState {
     theme: "light",
     staff: [],
     reviews: [],
+    branches: seedBranches,
+    branchNews: seedBranchNews,
+    activeBranchId: DEFAULT_BRANCH_ID,
   };
 }
 
@@ -367,20 +675,56 @@ function isRole(value: unknown): value is Role {
   );
 }
 
-function initialState(): AppState {
-  return dataMode === "supabase" ? loadUiState() : loadLocalState();
-}
-
 // ── Provider ────────────────────────────────────────────────────────────────
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(initialState);
+  const bootRef = useRef<LocalBoot | null>(null);
+  const [state, setState] = useState<AppState>(() => {
+    if (dataMode === "supabase") return loadUiState();
+    const boot = loadLocalBoot();
+    bootRef.current = boot;
+    return boot.state;
+  });
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const activeBranchRef = useRef(state.activeBranchId);
+  activeBranchRef.current = state.activeBranchId;
+  const [branchConfirmed, setBranchConfirmed] = useState<boolean>(() => {
+    if (dataMode === "supabase") {
+      return loadBranchPreference()?.confirmed ?? false;
+    }
+    return bootRef.current?.branchConfirmed ?? false;
+  });
   const [ready, setReady] = useState(dataMode === "local");
   const [staffSession, setStaffSession] = useState<StaffSession | null>(null);
   const [customerSession, setCustomerSession] = useState<CustomerSession | null>(
     null,
   );
-  const [storeInfo, setStoreInfo] = useState<StoreInfo>(loadStoreInfo);
+  const [legacyStoreInfo, setLegacyStoreInfo] =
+    useState<StoreInfo>(loadStoreInfo);
+  const activeBranch = useMemo(() => {
+    const list = state.branches?.length ? state.branches : seedBranches;
+    return (
+      list.find((branch) => branch.id === state.activeBranchId) ??
+      list.find((branch) => branch.isActive) ??
+      list[0]
+    );
+  }, [state.branches, state.activeBranchId]);
+  const storeInfo = useMemo<StoreInfo>(() => {
+    if (!activeBranch) return legacyStoreInfo;
+    return {
+      name: activeBranch.name,
+      address: activeBranch.address,
+      city: activeBranch.city,
+      phone: activeBranch.phone,
+      hours: activeBranch.hours,
+      deliveryFee: activeBranch.deliveryFee,
+    };
+  }, [activeBranch, legacyStoreInfo]);
+  // Taquero/cocina y mesero operan solo en la sede asignada; cliente,
+  // domiciliario, admin y superadmin pueden consultar/cambiar de sede.
+  const activeRole = dataMode === "supabase" ? (staffSession?.role ?? state.role) : state.role;
+  const canSwitchBranch = !isBranchLockedRole(activeRole);
   const [authOpen, setAuthOpen] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const hydrated = useRef(false);
@@ -403,32 +747,68 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * directa oculta los pedidos sin verificar; esta RPC solo devuelve pedidos
    * del usuario autenticado actual. Las respuestas viejas se descartan.
    */
-  const syncPendingOrder = useCallback(async () => {
-    if (dataMode !== "supabase") return;
-    const requestId = ++recoveryRequestRef.current;
-    try {
-      const pending = await getPendingOrderRemote();
-      if (requestId !== recoveryRequestRef.current) return;
-      const next =
-        pending && isRecoverablePendingOrder(pending) ? pending : null;
-      storeRecoveredOrder(next);
-      if (next) {
-        setState((prev) => ({
-          ...prev,
-          orders: mergeRecoveredOrder(prev.orders, next),
-        }));
+  const syncPendingOrder = useCallback(
+    async (branchId = activeBranchRef.current) => {
+      if (dataMode !== "supabase") return;
+      const requestId = ++recoveryRequestRef.current;
+      try {
+        const pending = await getPendingOrderRemote(branchId);
+        if (requestId !== recoveryRequestRef.current) return;
+        if (activeBranchRef.current !== branchId) return;
+        const next =
+          pending &&
+          (pending.branchId ?? branchId) === branchId &&
+          isRecoverablePendingOrder(pending)
+            ? pending
+            : null;
+        storeRecoveredOrder(next);
+        if (next) {
+          setState((prev) => ({
+            ...prev,
+            orders: mergeRecoveredOrder(prev.orders, next),
+          }));
+        }
+      } catch (error) {
+        // Un fallo puntual de recuperación no borra el pedido ya recuperado.
+        reportDbError(error);
       }
-    } catch (error) {
-      // Un fallo puntual de recuperación no borra el pedido ya recuperado.
-      reportDbError(error);
-    }
-  }, [storeRecoveredOrder]);
+    },
+    [storeRecoveredOrder],
+  );
 
-  // Persistencia: en local se guarda todo; en Supabase solo la interfaz.
+  // Persistencia: en local se guarda el documento multi-sucursal; en Supabase
+  // solo la interfaz del navegador.
   useEffect(() => {
+    // En Supabase esperamos a que termine la hidratación para no pisar la
+    // preferencia de sucursal del usuario con el estado inicial.
+    if (dataMode !== "local" && !ready) return;
     try {
       if (dataMode === "local") {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const branchesData: Record<string, LocalBranchData> = {
+          ...(bootRef.current?.branchesData ?? {}),
+          [state.activeBranchId]: {
+            products: state.products,
+            orders: state.orders,
+            staff: state.staff,
+            reviews: state.reviews,
+          },
+        };
+        const doc: LocalStoreDoc = {
+          version: 2,
+          branches: state.branches,
+          branchNews: state.branchNews,
+          activeBranchId: state.activeBranchId,
+          branchConfirmed,
+          branchesData,
+          cart: state.cart,
+          customer: state.customer,
+          activeOrderId: state.activeOrderId,
+          trackingRequested: state.trackingRequested,
+          role: state.role,
+          theme: state.theme,
+        };
+        bootRef.current = { state, branchesData, branchConfirmed };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
       } else {
         const snapshot: UiSnapshot = {
           cart: state.cart,
@@ -440,39 +820,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
         window.localStorage.setItem(UI_STORAGE_KEY, JSON.stringify(snapshot));
       }
+      const currentRole =
+        dataMode === "supabase" ? (staffSession?.role ?? state.role) : state.role;
+      if (!isBranchLockedRole(currentRole)) {
+        saveBranchPreference(state.activeBranchId, branchConfirmed);
+      }
     } catch {
       // Persistence is a convenience; the prototype still works without it.
     }
-  }, [state]);
+  }, [state, branchConfirmed, ready, staffSession]);
 
-  const refreshProducts = useCallback(async () => {
-    if (dataMode !== "supabase") return;
-    try {
-      const products = await fetchProducts();
-      setState((prev) => ({ ...prev, products }));
-    } catch (error) {
-      reportDbError(error);
-    }
-  }, []);
+  const refreshProducts = useCallback(
+    async (branchId = activeBranchRef.current) => {
+      if (dataMode !== "supabase") return;
+      try {
+        const products = await fetchProducts(branchId);
+        if (activeBranchRef.current !== branchId) return;
+        setState((prev) => ({ ...prev, products }));
+      } catch (error) {
+        reportDbError(error);
+      }
+    },
+    [],
+  );
 
-  const refreshOrders = useCallback(async (): Promise<Order[] | null> => {
-    if (dataMode !== "supabase") return null;
-    const ordersPromise = fetchOrders();
-    const recoveryPromise = syncPendingOrder();
-    try {
-      const orders = await ordersPromise;
-      await recoveryPromise;
-      const merged = mergeRecoveredOrder(orders, recoveredOrderRef.current);
-      setState((prev) => ({
-        ...prev,
-        orders: merged,
-      }));
-      return merged;
-    } catch (error) {
-      reportDbError(error);
-      return null;
-    }
-  }, [syncPendingOrder]);
+  const refreshOrders = useCallback(
+    async (branchId = activeBranchRef.current): Promise<Order[] | null> => {
+      if (dataMode !== "supabase") return null;
+      const ordersPromise = fetchOrders(branchId);
+      const recoveryPromise = syncPendingOrder(branchId);
+      try {
+        const orders = await ordersPromise;
+        await recoveryPromise;
+        if (activeBranchRef.current !== branchId) return null;
+        const merged = mergeRecoveredOrder(orders, recoveredOrderRef.current);
+        setState((prev) => ({
+          ...prev,
+          orders: merged,
+        }));
+        return merged;
+      } catch (error) {
+        reportDbError(error);
+        return null;
+      }
+    },
+    [syncPendingOrder],
+  );
 
   useEffect(() => {
     if (dataMode !== "supabase" || !ready) return;
@@ -487,21 +880,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [ready, refreshOrders]);
 
-  const refreshStaff = useCallback(async () => {
+  const refreshStaff = useCallback(
+    async (branchId = activeBranchRef.current) => {
+      if (dataMode !== "supabase") return;
+      try {
+        const staff = await fetchStaff(branchId);
+        if (activeBranchRef.current !== branchId) return;
+        setState((prev) => ({ ...prev, staff }));
+      } catch (error) {
+        reportDbError(error);
+      }
+    },
+    [],
+  );
+
+  const refreshReviews = useCallback(
+    async (branchId = activeBranchRef.current) => {
+      if (dataMode !== "supabase") return;
+      try {
+        const reviews = await fetchReviews(branchId);
+        if (activeBranchRef.current !== branchId) return;
+        setState((prev) => ({ ...prev, reviews }));
+      } catch (error) {
+        reportDbError(error);
+      }
+    },
+    [],
+  );
+
+  const refreshBranches = useCallback(async () => {
     if (dataMode !== "supabase") return;
     try {
-      const staff = await fetchStaff();
-      setState((prev) => ({ ...prev, staff }));
+      const branches = await fetchBranches();
+      if (branches.length) {
+        setState((prev) => ({ ...prev, branches }));
+      }
     } catch (error) {
       reportDbError(error);
     }
   }, []);
 
-  const refreshReviews = useCallback(async () => {
+  const refreshBranchNews = useCallback(async () => {
     if (dataMode !== "supabase") return;
     try {
-      const reviews = await fetchReviews();
-      setState((prev) => ({ ...prev, reviews }));
+      const branchNews = await fetchBranchNews();
+      setState((prev) => ({ ...prev, branchNews }));
     } catch (error) {
       reportDbError(error);
     }
@@ -509,15 +932,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshData = useCallback(async () => {
     if (dataMode !== "supabase") return;
+    const branchId = activeBranchRef.current;
     const session = staffSession ?? (await getStaffSession());
     if (session && !staffSession) setStaffSession(session);
     const [products, reviews, orders, staff] = await Promise.all([
-      fetchProducts(),
-      fetchReviews(),
-      fetchOrders(),
-      session ? fetchStaff() : Promise.resolve([] as StaffMember[]),
-      session ? Promise.resolve() : syncPendingOrder(),
+      fetchProducts(branchId),
+      fetchReviews(branchId),
+      fetchOrders(branchId),
+      session ? fetchStaff(branchId) : Promise.resolve([] as StaffMember[]),
+      session ? Promise.resolve() : syncPendingOrder(branchId),
     ]);
+    if (activeBranchRef.current !== branchId) return;
     setState((prev) => ({
       ...prev,
       products,
@@ -540,8 +965,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // La credencial define el panel: al recargar, el personal vuelve a su
           // vista asignada en lugar de quedar en la tienda.
           setState((prev) => ({ ...prev, role: session.role }));
-        }
-        else {
+        } else {
           // Un cliente con cuenta inicia sesión persistente; si no, se usa la
           // sesión anónima para que la tienda siga funcionando.
           const customer = await getCustomerSession().catch(() => null);
@@ -557,9 +981,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
 
+        const rawBranches = await fetchBranches().catch(() => [] as Branch[]);
+        const branches = rawBranches.length ? rawBranches : seedBranches;
+        const branchNews = await fetchBranchNews().catch(
+          () => seedBranchNews,
+        );
+        const preference = loadBranchPreference();
+        const branchId = resolveBranchForSession(session, branches, preference);
+        const confirmed = Boolean(session) || (preference?.confirmed ?? false);
+        activeBranchRef.current = branchId;
+        setBranchConfirmed(confirmed);
+
         const settings = await fetchBusinessSettings().catch(() => null);
         if (settings) {
-          setStoreInfo((prev) => ({
+          setLegacyStoreInfo((prev) => ({
             ...prev,
             name: settings.name || prev.name,
             address: settings.address || prev.address,
@@ -569,13 +1004,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         const [products, reviews, orders, staff] = await Promise.all([
-          fetchProducts(),
-          fetchReviews(),
-          fetchOrders(),
-          session ? fetchStaff() : Promise.resolve([] as StaffMember[]),
-          session ? Promise.resolve() : syncPendingOrder(),
+          fetchProducts(branchId),
+          fetchReviews(branchId),
+          fetchOrders(branchId),
+          session ? fetchStaff(branchId) : Promise.resolve([] as StaffMember[]),
+          session ? Promise.resolve() : syncPendingOrder(branchId),
         ]);
 
+        if (activeBranchRef.current !== branchId) return;
         setState((prev) => {
           const mergedOrders = mergeRecoveredOrder(
             orders,
@@ -583,10 +1019,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           );
           // Si el usuario ya pidió algo mientras cargaba, no lo pisamos.
           const pendingRemote = prev.orders.filter(
-            (order) => !mergedOrders.some((item) => item.id === order.id),
+            (order) =>
+              order.branchId === branchId &&
+              !mergedOrders.some((item) => item.id === order.id),
           );
           return {
             ...prev,
+            branches,
+            branchNews,
+            activeBranchId: branchId,
             products,
             reviews,
             orders: [...pendingRemote, ...mergedOrders],
@@ -599,7 +1040,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setReady(true);
       }
     })();
-  }, []);
+  }, [syncPendingOrder]);
 
   // Realtime: cocina, mesero y cliente ven los cambios sin recargar.
   useEffect(() => {
@@ -634,6 +1075,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         () => {
           void refreshReviews();
         },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "branches" },
+        () => {
+          void refreshBranches();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "branch_news" },
+        () => {
+          void refreshBranchNews();
+        },
       );
 
     // Staff rows are protected by staff-only RLS, so only authenticated team
@@ -653,25 +1108,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       void client.removeChannel(channel);
     };
-  }, [ready, staffSession, refreshOrders, refreshProducts, refreshReviews, refreshStaff]);
+  }, [
+    ready,
+    staffSession,
+    refreshOrders,
+    refreshProducts,
+    refreshReviews,
+    refreshStaff,
+    refreshBranches,
+    refreshBranchNews,
+  ]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (dataMode !== "supabase") return { ok: true };
     setAuthBusy(true);
     try {
       const session = await signInStaff(email, password);
+      const branches = stateRef.current.branches.length
+        ? stateRef.current.branches
+        : seedBranches;
+      const branchId = resolveBranchForSession(
+        session,
+        branches,
+        loadBranchPreference(),
+      );
+      activeBranchRef.current = branchId;
       setCustomerSession(null);
       setStaffSession(session);
+      setBranchConfirmed(true);
+      if (!isBranchLockedRole(session.role)) {
+        saveBranchPreference(branchId, true);
+      }
       clearRecoveredOrder();
       clearCheckoutIdempotencyKey();
-      setState((prev) => ({ ...prev, role: session.role }));
+      setState((prev) => ({
+        ...prev,
+        role: session.role,
+        activeBranchId: branchId,
+        ...(prev.activeBranchId !== branchId
+          ? {
+              cart: [],
+              activeOrderId: null,
+              trackingRequested: false,
+              orders: [],
+              products: [],
+              reviews: [],
+              staff: [],
+            }
+          : {}),
+      }));
       await startMeseroShiftAfterLogin(session);
       const [staff, orders, products, reviews] = await Promise.all([
-        fetchStaff(),
-        fetchOrders(),
-        fetchProducts(),
-        fetchReviews(),
+        fetchStaff(branchId),
+        fetchOrders(branchId),
+        fetchProducts(branchId),
+        fetchReviews(branchId),
       ]);
+      if (activeBranchRef.current !== branchId) return { ok: true };
       setState((prev) => ({ ...prev, staff, orders, products, reviews }));
       return { ok: true };
     } catch (error) {
@@ -685,18 +1178,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (dataMode !== "supabase") return;
     setAuthBusy(true);
     try {
+      const branchId = activeBranchRef.current;
       await signOutStaff();
       setStaffSession(null);
       setCustomerSession(null);
       clearRecoveredOrder();
       clearCheckoutIdempotencyKey();
-      setState((prev) => ({ ...prev, role: "client", staff: [] }));
+      setState((prev) => ({
+        ...prev,
+        role: "client",
+        staff: [],
+        orders: [],
+        cart: [],
+        activeOrderId: null,
+        trackingRequested: false,
+      }));
       await ensureClientSession();
       const [orders, reviews] = await Promise.all([
-        fetchOrders(),
-        fetchReviews(),
-        syncPendingOrder(),
+        fetchOrders(branchId),
+        fetchReviews(branchId),
+        syncPendingOrder(branchId),
       ]);
+      if (activeBranchRef.current !== branchId) return;
       setState((prev) => ({
         ...prev,
         orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
@@ -711,6 +1214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const applyCustomerSession = useCallback(
     async (session: CustomerSession) => {
+      const branchId = activeBranchRef.current;
       setCustomerSession(session);
       setStaffSession(null);
       setAuthOpen(false);
@@ -718,20 +1222,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       clearCheckoutIdempotencyKey();
       try {
         const [orders, products, reviews] = await Promise.all([
-          fetchOrders(),
-          fetchProducts(),
-          fetchReviews(),
-          syncPendingOrder(),
+          fetchOrders(branchId),
+          fetchProducts(branchId),
+          fetchReviews(branchId),
+          syncPendingOrder(branchId),
         ]);
+        if (activeBranchRef.current !== branchId) return;
         const mergedOrders = mergeRecoveredOrder(
           orders,
           recoveredOrderRef.current,
         );
         const active =
-          orders.find((order) => order.status !== "delivered") ?? orders[0];
+          mergedOrders.find(
+            (order) =>
+              order.status !== "delivered" &&
+              orderMatchesBranch(order, branchId),
+          ) ?? mergedOrders[0];
         setState((prev) => ({
           ...prev,
           role: "client",
+          activeBranchId: branchId,
           orders: mergedOrders,
           products,
           reviews,
@@ -745,23 +1255,271 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [clearRecoveredOrder, syncPendingOrder],
   );
 
-  const updateStoreInfo = useCallback(async (info: StoreInfo) => {
+  const updateBranch = useCallback(async (branch: Branch) => {
+    const normalized: Branch = {
+      ...branch,
+      name: branch.name.trim(),
+      address: branch.address.trim(),
+      city: branch.city.trim(),
+      phone: branch.phone.trim(),
+      hours: branch.hours.trim(),
+      deliveryFee: Math.max(0, Math.round(branch.deliveryFee)),
+      sortOrder: Math.round(branch.sortOrder),
+    };
     if (dataMode === "supabase") {
-      await updateBusinessSettingsRemote({
-        name: info.name,
-        address: info.address,
-        phone: info.phone,
-        hours: info.hours,
-      });
-    } else {
       try {
-        window.localStorage.setItem(STORE_INFO_KEY, JSON.stringify(info));
-      } catch {
-        // La preferencia es una comodidad; no bloquea el cambio en pantalla.
+        await updateBranchRemote(normalized);
+      } catch (error) {
+        reportDbError(error);
+        throw error instanceof Error ? error : new Error(messageFrom(error));
       }
     }
-    setStoreInfo(info);
+    setState((prev) => ({
+      ...prev,
+      branches: (prev.branches.some((item) => item.id === normalized.id)
+        ? prev.branches
+        : [...prev.branches, normalized]
+      ).map((item) => (item.id === normalized.id ? normalized : item)),
+    }));
   }, []);
+
+  const switchBranch = useCallback(
+    async (branchId: string) => {
+      const currentState = stateRef.current;
+      const role =
+        dataMode === "supabase"
+          ? (staffSession?.role ?? currentState.role)
+          : currentState.role;
+      if (isBranchLockedRole(role)) return;
+      const list = currentState.branches?.length
+        ? currentState.branches
+        : seedBranches;
+      const target = list.find((branch) => branch.id === branchId);
+      if (!target || !target.isActive) return;
+
+      const alreadyActive = branchId === currentState.activeBranchId;
+      activeBranchRef.current = branchId;
+      setBranchConfirmed(true);
+      saveBranchPreference(branchId, true);
+      if (alreadyActive) return;
+
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
+      const cleared = {
+        activeBranchId: branchId,
+        cart: [],
+        activeOrderId: null,
+        trackingRequested: false,
+      };
+
+      if (dataMode !== "supabase") {
+        const branchesData = { ...(bootRef.current?.branchesData ?? {}) };
+        branchesData[currentState.activeBranchId] = {
+          products: currentState.products,
+          orders: currentState.orders,
+          staff: currentState.staff,
+          reviews: currentState.reviews,
+        };
+        const targetData =
+          branchesData[branchId] ?? seedLocalBranchData(branchId);
+        branchesData[branchId] = targetData;
+        const nextState: AppState = {
+          ...currentState,
+          ...cleared,
+          products: targetData.products,
+          orders: targetData.orders,
+          staff: targetData.staff,
+          reviews: targetData.reviews,
+          branches: currentState.branches?.length
+            ? currentState.branches
+            : seedBranches,
+          branchNews: Array.isArray(currentState.branchNews)
+            ? currentState.branchNews
+            : seedBranchNews,
+        };
+        stateRef.current = nextState;
+        bootRef.current = {
+          state: nextState,
+          branchesData,
+          branchConfirmed: true,
+        };
+        setState(nextState);
+        return;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        ...cleared,
+        products: [],
+        orders: [],
+        staff: [],
+        reviews: [],
+      }));
+
+      try {
+        const session =
+          staffSession ?? (await getStaffSession().catch(() => null));
+        if (session && !staffSession) setStaffSession(session);
+        const [productsResult, reviewsResult, ordersResult, staffResult, , newsResult] =
+          await Promise.allSettled([
+            fetchProducts(branchId),
+            fetchReviews(branchId),
+            fetchOrders(branchId),
+            session
+              ? fetchStaff(branchId)
+              : Promise.resolve([] as StaffMember[]),
+            session ? Promise.resolve() : syncPendingOrder(branchId),
+            fetchBranchNews(),
+          ]);
+
+        for (const result of [
+          productsResult,
+          reviewsResult,
+          ordersResult,
+          staffResult,
+          newsResult,
+        ]) {
+          if (result.status === "rejected") reportDbError(result.reason);
+        }
+        if (activeBranchRef.current !== branchId) return;
+
+        const products =
+          productsResult.status === "fulfilled" ? productsResult.value : [];
+        const reviews =
+          reviewsResult.status === "fulfilled" ? reviewsResult.value : [];
+        const orders =
+          ordersResult.status === "fulfilled" ? ordersResult.value : [];
+        const staff =
+          staffResult.status === "fulfilled" ? staffResult.value : [];
+
+        setState((prev) =>
+          prev.activeBranchId !== branchId
+            ? prev
+            : {
+                ...prev,
+                activeBranchId: branchId,
+                products,
+                reviews,
+                staff,
+                orders: mergeRecoveredOrder(
+                  orders,
+                  recoveredOrderRef.current,
+                ),
+                branchNews:
+                  newsResult.status === "fulfilled"
+                    ? newsResult.value
+                    : prev.branchNews,
+              },
+        );
+      } catch (error) {
+        reportDbError(error);
+      }
+    },
+    [clearRecoveredOrder, staffSession, syncPendingOrder],
+  );
+
+  const chooseBranch = useCallback(
+    async (branchId: string) => {
+      await switchBranch(branchId);
+    },
+    [switchBranch],
+  );
+
+  const updateStoreInfo = useCallback(
+    async (info: StoreInfo) => {
+      const current = stateRef.current;
+      const list = current.branches?.length
+        ? current.branches
+        : seedBranches;
+      const target =
+        list.find((branch) => branch.id === current.activeBranchId) ??
+        activeBranch;
+      if (target) {
+        await updateBranch({
+          ...target,
+          name: info.name,
+          address: info.address,
+          city: info.city,
+          phone: info.phone,
+          hours: info.hours,
+          deliveryFee: info.deliveryFee ?? target.deliveryFee,
+        });
+        return;
+      }
+      setLegacyStoreInfo(info);
+    },
+    [activeBranch, updateBranch],
+  );
+
+  const addBranchNews = useCallback(
+    async (news: Omit<BranchNews, "id" | "publishedAt">) => {
+      const publishedAt = Date.now();
+      if (dataMode === "supabase") {
+        try {
+          await insertBranchNewsRemote({ ...news, publishedAt });
+          await refreshBranchNews();
+        } catch (error) {
+          reportDbError(error);
+          throw error instanceof Error ? error : new Error(messageFrom(error));
+        }
+        return;
+      }
+      const id =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `news-${publishedAt}-${Math.random().toString(36).slice(2, 8)}`;
+      setState((prev) => ({
+        ...prev,
+        branchNews: [
+          { ...news, id, publishedAt },
+          ...prev.branchNews,
+        ],
+      }));
+    },
+    [refreshBranchNews],
+  );
+
+  const updateBranchNews = useCallback(
+    async (news: BranchNews) => {
+      if (dataMode === "supabase") {
+        try {
+          await updateBranchNewsRemote(news);
+          await refreshBranchNews();
+        } catch (error) {
+          reportDbError(error);
+          throw error instanceof Error ? error : new Error(messageFrom(error));
+        }
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        branchNews: prev.branchNews.map((item) =>
+          item.id === news.id ? news : item,
+        ),
+      }));
+    },
+    [refreshBranchNews],
+  );
+
+  const deleteBranchNews = useCallback(
+    async (id: string) => {
+      if (dataMode === "supabase") {
+        try {
+          await deleteBranchNewsRemote(id);
+          await refreshBranchNews();
+        } catch (error) {
+          reportDbError(error);
+          throw error instanceof Error ? error : new Error(messageFrom(error));
+        }
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        branchNews: prev.branchNews.filter((item) => item.id !== id),
+      }));
+    },
+    [refreshBranchNews],
+  );
 
   const openAuth = useCallback(() => {
     if (dataMode === "supabase") setAuthOpen(true);
@@ -780,27 +1538,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const result = await signInUnifiedRemote(email, password);
         if (result.kind === "staff") {
+          const branches = stateRef.current.branches.length
+            ? stateRef.current.branches
+            : seedBranches;
+          const branchId = resolveBranchForSession(
+            result.staff,
+            branches,
+            loadBranchPreference(),
+          );
+          activeBranchRef.current = branchId;
           setCustomerSession(null);
           setStaffSession(result.staff);
+          setBranchConfirmed(true);
+          if (!isBranchLockedRole(result.staff.role)) {
+            saveBranchPreference(branchId, true);
+          }
           setAuthOpen(false);
           clearRecoveredOrder();
           clearCheckoutIdempotencyKey();
-          setState((prev) => ({ ...prev, role: result.staff.role }));
+          setState((prev) => ({
+            ...prev,
+            role: result.staff.role,
+            activeBranchId: branchId,
+            ...(prev.activeBranchId !== branchId
+              ? {
+                  cart: [],
+                  activeOrderId: null,
+                  trackingRequested: false,
+                  orders: [],
+                  products: [],
+                  reviews: [],
+                  staff: [],
+                }
+              : {}),
+          }));
           await startMeseroShiftAfterLogin(result.staff);
           try {
             const [staff, orders, products, reviews] = await Promise.all([
-              fetchStaff(),
-              fetchOrders(),
-              fetchProducts(),
-              fetchReviews(),
+              fetchStaff(branchId),
+              fetchOrders(branchId),
+              fetchProducts(branchId),
+              fetchReviews(branchId),
             ]);
-            setState((prev) => ({
-              ...prev,
-              staff,
-              orders,
-              products,
-              reviews,
-            }));
+            if (activeBranchRef.current === branchId) {
+              setState((prev) => ({
+                ...prev,
+                staff,
+                orders,
+                products,
+                reviews,
+              }));
+            }
           } catch (error) {
             reportDbError(error);
           }
@@ -887,6 +1675,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOutCustomer = useCallback(async () => {
     if (dataMode !== "supabase") return;
     try {
+      const branchId = activeBranchRef.current;
       await signOutStaff();
       setCustomerSession(null);
       setStaffSession(null);
@@ -895,16 +1684,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         role: "client",
+        staff: [],
         activeOrderId: null,
         orders: [],
         cart: [],
       }));
       await ensureClientSession();
       const [orders, reviews] = await Promise.all([
-        fetchOrders(),
-        fetchReviews(),
-        syncPendingOrder(),
+        fetchOrders(branchId),
+        fetchReviews(branchId),
+        syncPendingOrder(branchId),
       ]);
+      if (activeBranchRef.current !== branchId) return;
       setState((prev) => ({
         ...prev,
         orders: mergeRecoveredOrder(orders, recoveredOrderRef.current),
@@ -997,7 +1788,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const fetchStaffAccountProfiles =
     useCallback(async (): Promise<StaffAccountProfile[]> => {
       if (dataMode !== "supabase") return [];
-      return fetchStaffAccountProfilesRemote();
+      return fetchStaffAccountProfilesRemote(activeBranchRef.current);
     }, []);
 
   const setServiceMode = useCallback((serviceType: ServiceType) => {
@@ -1010,7 +1801,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addToCart = useCallback((productId: string, quantity = 1, notes = "") => {
     setState((prev) => {
       const product = prev.products.find((item) => item.id === productId);
-      if (!product || !product.available) return prev;
+      if (
+        !product ||
+        !product.available ||
+        !productMatchesBranch(product, prev.activeBranchId)
+      ) {
+        return prev;
+      }
       const existing = prev.cart.find(
         (line) => line.productId === productId && line.notes === notes,
       );
@@ -1033,6 +1830,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
               (line) => !(line.productId === productId && line.notes === notes),
             ),
           };
+        }
+        const product = prev.products.find((item) => item.id === productId);
+        if (
+          !product ||
+          !product.available ||
+          !productMatchesBranch(product, prev.activeBranchId)
+        ) {
+          return prev;
         }
         const exists = prev.cart.some(
           (line) => line.productId === productId && line.notes === notes,
@@ -1101,7 +1906,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           (line) =>
             line.quantity > 0 &&
             prev.products.some(
-              (product) => product.id === line.productId && product.available,
+              (product) =>
+                product.id === line.productId &&
+                product.available &&
+                productMatchesBranch(product, prev.activeBranchId),
             ),
         )
         .map((line) => ({ ...line })),
@@ -1116,6 +1924,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       idempotencyKey?: string,
     ): Promise<Order | null> => {
       if (!state.cart.length) return null;
+      const branchId = activeBranchRef.current;
 
       if (dataMode === "supabase") {
         const dineIn = customer.serviceType === "dine_in";
@@ -1125,6 +1934,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const key = idempotencyKey?.trim() || createIdempotencyKey();
         try {
           const order = await placeOrderRemote({
+            branchId,
             serviceType: customer.serviceType,
             tableNumber,
             customerName: customer.name,
@@ -1149,13 +1959,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // lo valide o lo entregue; así se puede recuperar sin recargar.
           recoveryRequestRef.current += 1;
           storeRecoveredOrder(isRecoverablePendingOrder(order) ? order : null);
-          setState((prev) => ({
-            ...prev,
-            orders: [order, ...prev.orders.filter((item) => item.id !== order.id)],
-            cart: [],
-            customer,
-            activeOrderId: order.id,
-          }));
+          setState((prev) =>
+            prev.activeBranchId !== branchId
+              ? prev
+              : {
+                  ...prev,
+                  orders: [
+                    order,
+                    ...prev.orders.filter((item) => item.id !== order.id),
+                  ],
+                  cart: [],
+                  customer,
+                  activeOrderId: order.id,
+                },
+          );
           return order;
         } catch (error) {
           // El checkout necesita conocer el motivo real para no mostrar una
@@ -1166,8 +1983,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const items = state.cart
         .map((line) => {
-          const product = state.products.find((item) => item.id === line.productId);
-          if (!product) return null;
+          const product = state.products.find(
+            (item) =>
+              item.id === line.productId &&
+              productMatchesBranch(item, state.activeBranchId),
+          );
+          if (!product || !product.available) return null;
           return {
             productId: product.id,
             name: product.name,
@@ -1183,7 +2004,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       const subtotal = items.reduce((sum, line) => sum + line.price * line.quantity, 0);
       const dineIn = customer.serviceType === "dine_in";
-      const deliveryFee = dineIn ? 0 : DELIVERY_FEE;
+      const activeBranchData = state.branches.find(
+        (branch) => branch.id === state.activeBranchId,
+      );
+      const deliveryFee = dineIn
+        ? 0
+        : (activeBranchData?.deliveryFee ?? branchDeliveryFee(state.activeBranchId));
       const tipAmount = Math.max(0, Math.round(tip));
       const maxCode = state.orders.reduce((max, order) => {
         const numeric = Number(order.code.replace(/\D/g, ""));
@@ -1196,6 +2022,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         dineIn ? (customer.tableZone ?? tableZone(tableNumber)) : undefined;
       const order: Order = {
         id: `ord-${maxCode + 1}`,
+        branchId: state.activeBranchId,
         code,
         createdAt: now,
         updatedAt: now,
@@ -1230,7 +2057,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       return order;
     },
-    [state.cart, state.orders, state.products, storeRecoveredOrder],
+    [state.activeBranchId, state.branches, state.cart, state.orders, state.products, storeRecoveredOrder],
   );
 
   const updateOrderStatus = useCallback(
@@ -1240,7 +2067,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       courier?: string,
     ): Promise<boolean> => {
       const updatedAt = Date.now();
-      const existing = state.orders.find((order) => order.id === orderId);
+      const branchId = activeBranchRef.current;
+      const existing = state.orders.find(
+        (order) => order.id === orderId && orderMatchesBranch(order, branchId),
+      );
+      if (!existing) return false;
       // El domiciliario cobra al confirmar la entrega. En mesa el cobro se
       // registra aparte con payTable, así que no marcamos pagado aquí.
       const autoPaidAt =
@@ -1291,13 +2122,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           courier,
           autoPaidAt,
           existing?.version,
+          branchId,
         );
         applyResult(result);
         return true;
       } catch (error) {
         const isVersionConflict =
           (error as { code?: string } | null)?.code === "40001";
-        const freshOrders = await refreshOrders();
+        const freshOrders = await refreshOrders(branchId);
         // Conflicto de versión: reintenta una sola vez con la versión real.
         // La RPC vuelve a validar rol y transición en el servidor.
         if (isVersionConflict && freshOrders) {
@@ -1310,12 +2142,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 courier,
                 autoPaidAt,
                 fresh.version,
+                branchId,
               );
               applyResult(result);
               return true;
             } catch (retryError) {
               reportDbError(retryError);
-              await refreshOrders();
+              await refreshOrders(branchId);
               return false;
             }
           }
@@ -1332,6 +2165,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const role = dataMode === "supabase" ? staffSession?.role : state.role;
       if (!canConfirmWhatsapp(role)) {
         throw new Error("Tu perfil no puede validar pedidos por WhatsApp.");
+      }
+      const branchId = activeBranchRef.current;
+      const localOrder = state.orders.find((order) => order.id === orderId);
+      if (localOrder && !orderMatchesBranch(localOrder, branchId)) {
+        throw new Error("El pedido pertenece a otra sucursal.");
       }
 
       if (dataMode === "supabase") {
@@ -1384,13 +2222,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const placeTableOrder = useCallback(
     async (input: TableOrderInput): Promise<Order | null> => {
+      const branchId = activeBranchRef.current;
+      if (input.branchId && input.branchId !== branchId) return null;
+      const branchInput: TableOrderInput = { ...input, branchId };
+
       if (dataMode === "supabase") {
         try {
-          const order = await placeTableOrderRemote(input);
-          setState((prev) => ({
-            ...prev,
-            orders: [order, ...prev.orders.filter((item) => item.id !== order.id)],
-          }));
+          const order = await placeTableOrderRemote(branchInput);
+          setState((prev) =>
+            prev.activeBranchId !== branchId
+              ? prev
+              : {
+                  ...prev,
+                  orders: [
+                    order,
+                    ...prev.orders.filter((item) => item.id !== order.id),
+                  ],
+                },
+          );
           return order;
         } catch (error) {
           reportDbError(error);
@@ -1401,7 +2250,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const items = input.items
         .filter((line) => line.quantity > 0)
         .map((line) => {
-          const product = state.products.find((item) => item.id === line.productId);
+          const product = state.products.find(
+            (item) =>
+              item.id === line.productId &&
+              productMatchesBranch(item, state.activeBranchId),
+          );
           if (!product || !product.available) return null;
           return {
             productId: product.id,
@@ -1427,6 +2280,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const customerName = input.customerName.trim() || `Mesa ${input.tableNumber}`;
       const order: Order = {
         id: `ord-${maxCode + 1}`,
+        branchId: state.activeBranchId,
         code,
         createdAt: now,
         updatedAt: now,
@@ -1453,13 +2307,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       return order;
     },
-    [state.orders, state.products],
+    [state.activeBranchId, state.orders, state.products],
   );
 
   const payTable = useCallback(
     async (tableNumber: number, method: PaymentMethod): Promise<number> => {
+      const branchId = activeBranchRef.current;
       const pending = state.orders.filter(
         (order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt &&
@@ -1472,6 +2328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt &&
@@ -1489,12 +2346,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode !== "supabase") return expected;
 
       try {
-        const amount = await payTableRemote(tableNumber, method);
-        void refreshOrders();
+        const amount = await payTableRemote(tableNumber, method, branchId);
+        void refreshOrders(branchId);
         return amount || expected;
       } catch (error) {
         reportDbError(error);
-        await refreshOrders();
+        await refreshOrders(branchId);
         return 0;
       }
     },
@@ -1503,14 +2360,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const payOrder = useCallback(
     async (orderId: string, method: PaymentMethod): Promise<number> => {
-      const order = state.orders.find((item) => item.id === orderId);
+      const branchId = activeBranchRef.current;
+      const order = state.orders.find(
+        (item) =>
+          item.id === orderId && orderMatchesBranch(item, branchId),
+      );
       if (!order || order.paidAt) return 0;
 
       const paidAt = Date.now();
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((item) =>
-          item.id === orderId
+          item.id === orderId && orderMatchesBranch(item, branchId)
             ? {
                 ...item,
                 paidAt,
@@ -1524,12 +2385,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode !== "supabase") return order.total;
 
       try {
-        const amount = await payOrderRemote(orderId, method);
-        void refreshOrders();
+        const amount = await payOrderRemote(orderId, method, branchId);
+        void refreshOrders(branchId);
         return amount || order.total;
       } catch (error) {
         reportDbError(error);
-        await refreshOrders();
+        await refreshOrders(branchId);
         return 0;
       }
     },
@@ -1538,8 +2399,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const reopenTable = useCallback(
     async (tableNumber: number): Promise<boolean> => {
+      const branchId = activeBranchRef.current;
       const hasPaid = state.orders.some(
         (order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt &&
@@ -1550,6 +2413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt
@@ -1561,12 +2425,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode !== "supabase") return true;
 
       try {
-        const ok = await reopenTableRemote(tableNumber);
-        void refreshOrders();
+        const ok = await reopenTableRemote(tableNumber, branchId);
+        void refreshOrders(branchId);
         return ok;
       } catch (error) {
         reportDbError(error);
-        await refreshOrders();
+        await refreshOrders(branchId);
         return false;
       }
     },
@@ -1575,8 +2439,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const releaseTable = useCallback(
     async (tableNumber: number): Promise<boolean> => {
+      const branchId = activeBranchRef.current;
       const tableOrders = state.orders.filter(
         (order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt,
@@ -1593,6 +2459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
+          orderMatchesBranch(order, branchId) &&
           order.serviceType === "dine_in" &&
           order.tableNumber === tableNumber &&
           !order.tableReleasedAt
@@ -1604,12 +2471,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode !== "supabase") return true;
 
       try {
-        const ok = await releaseTableRemote(tableNumber);
-        void refreshOrders();
+        const ok = await releaseTableRemote(tableNumber, branchId);
+        void refreshOrders(branchId);
         return ok;
       } catch (error) {
         reportDbError(error);
-        await refreshOrders();
+        await refreshOrders(branchId);
         return false;
       }
     },
@@ -1618,13 +2485,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const saveProduct = useCallback(
     async (product: Product) => {
+      const branchId = activeBranchRef.current;
       const gallery = product.images?.filter((image) =>
         Boolean(image.url?.trim()),
       );
-      const normalized: Product =
-        gallery && gallery.length > 0
-          ? { ...product, image: gallery[0].url, images: gallery }
-          : { ...product, images: gallery };
+      const normalized: Product = {
+        ...product,
+        branchId,
+        ...(gallery && gallery.length > 0
+          ? { image: gallery[0].url, images: gallery }
+          : { images: gallery }),
+      };
 
       setState((prev) => {
         const exists = prev.products.some((item) => item.id === normalized.id);
@@ -1641,10 +2512,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode !== "supabase") return;
       try {
         await upsertProductRemote(normalized);
-        await refreshProducts();
+        await refreshProducts(branchId);
       } catch (error) {
         reportDbError(error);
-        await refreshProducts();
+        await refreshProducts(branchId);
       }
     },
     [refreshProducts],
@@ -1667,6 +2538,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteProduct = useCallback(
     async (id: string) => {
+      const branchId = activeBranchRef.current;
       setState((prev) => ({
         ...prev,
         products: prev.products.filter((product) => product.id !== id),
@@ -1675,11 +2547,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (dataMode !== "supabase") return;
       try {
-        await deleteProductRemote(id);
-        await refreshProducts();
+        await deleteProductRemote(id, branchId);
+        await refreshProducts(branchId);
       } catch (error) {
         reportDbError(error);
-        await refreshProducts();
+        await refreshProducts(branchId);
       }
     },
     [refreshProducts],
@@ -1687,7 +2559,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleProductAvailability = useCallback(
     async (id: string) => {
-      const current = state.products.find((product) => product.id === id);
+      const branchId = activeBranchRef.current;
+      const current = state.products.find(
+        (product) =>
+          product.id === id && productMatchesBranch(product, branchId),
+      );
       if (!current) return;
       const nextAvailable = !current.available;
 
@@ -1702,10 +2578,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (dataMode !== "supabase") return;
       try {
-        await setProductAvailabilityRemote(id, nextAvailable);
+        await setProductAvailabilityRemote(id, nextAvailable, branchId);
       } catch (error) {
         reportDbError(error);
-        await refreshProducts();
+        await refreshProducts(branchId);
       }
     },
     [state.products, refreshProducts],
@@ -1713,25 +2589,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addStaffMember = useCallback(
     async (member: StaffMember) => {
+      const activeBranchId = activeBranchRef.current;
+      const branchId = member.branchId || activeBranchId;
+      const nextMember: StaffMember = { ...member, branchId };
       if (dataMode === "supabase") {
         try {
-          await insertStaffRemote(member);
-          await refreshStaff();
+          await insertStaffRemote(nextMember);
+          if (branchId === activeBranchRef.current) {
+            await refreshStaff(activeBranchRef.current);
+          }
           return;
         } catch (error) {
           reportDbError(error);
           throw error instanceof Error ? error : new Error(messageFrom(error));
         }
       }
-      setState((prev) => ({ ...prev, staff: [member, ...prev.staff] }));
+      if (branchId === activeBranchId) {
+        setState((prev) => ({ ...prev, staff: [nextMember, ...prev.staff] }));
+        return;
+      }
+      const boot = bootRef.current;
+      if (!boot) return;
+      const target = boot.branchesData[branchId] ?? seedLocalBranchData(branchId);
+      bootRef.current = {
+        ...boot,
+        branchesData: {
+          ...boot.branchesData,
+          [branchId]: { ...target, staff: [nextMember, ...target.staff] },
+        },
+      };
     },
     [refreshStaff],
   );
 
   const updateStaffMember = useCallback(
     async (member: StaffMember) => {
+      const activeBranchId = activeBranchRef.current;
+      const branchId = member.branchId || activeBranchId;
       const updated: StaffMember = {
         ...member,
+        branchId,
         name: member.name.trim(),
         phone: member.phone.trim(),
         shift: member.shift.trim(),
@@ -1739,30 +2636,75 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (dataMode === "supabase") {
         try {
           await updateStaffMemberRemote(updated);
-          await refreshStaff();
+          // Si el integrante cambió de sucursal, hay que recargar la sede activa:
+          // si salió de ella debe desaparecer del equipo visible.
+          await refreshStaff(activeBranchRef.current);
+          return;
         } catch (error) {
           reportDbError(error);
           throw error instanceof Error ? error : new Error(messageFrom(error));
         }
+      }
+      const previousBranchId =
+        stateRef.current.staff.find((current) => current.id === updated.id)
+          ?.branchId ?? activeBranchId;
+      if (branchId === previousBranchId) {
+        setState((prev) => ({
+          ...prev,
+          staff: prev.staff.map((current) =>
+            current.id === updated.id ? updated : current,
+          ),
+        }));
         return;
       }
-      setState((prev) => ({
-        ...prev,
-        staff: prev.staff.map((current) =>
-          current.id === updated.id ? updated : current,
-        ),
-      }));
+      const boot = bootRef.current;
+      if (!boot) return;
+      const branchesData = { ...boot.branchesData };
+      const removeFrom = (id: string) => {
+        const data =
+          id === activeBranchId && bootRef.current
+            ? {
+                products: stateRef.current.products,
+                orders: stateRef.current.orders,
+                staff: stateRef.current.staff,
+                reviews: stateRef.current.reviews,
+              }
+            : branchesData[id];
+        return data
+          ? { ...data, staff: data.staff.filter((item) => item.id !== updated.id) }
+          : undefined;
+      };
+      const removedFrom = removeFrom(previousBranchId);
+      if (removedFrom) branchesData[previousBranchId] = removedFrom;
+      const target = branchesData[branchId] ?? seedLocalBranchData(branchId);
+      branchesData[branchId] = {
+        ...target,
+        staff: [updated, ...target.staff.filter((item) => item.id !== updated.id)],
+      };
+      bootRef.current = { ...boot, branchesData };
+      if (previousBranchId === activeBranchId) {
+        setState((prev) => ({
+          ...prev,
+          staff: prev.staff.filter((item) => item.id !== updated.id),
+        }));
+      } else if (branchId === activeBranchId) {
+        setState((prev) => ({
+          ...prev,
+          staff: [updated, ...prev.staff.filter((item) => item.id !== updated.id)],
+        }));
+      }
     },
     [refreshStaff],
   );
 
   const removeStaffMember = useCallback(
     async (id: string) => {
+      const branchId = activeBranchRef.current;
       if (dataMode === "supabase") {
         try {
-          const removed = await removeStaffMemberRemote(id);
+          const removed = await removeStaffMemberRemote(id, branchId);
           if (!removed) throw new Error("No se encontró la ficha del equipo.");
-          await refreshStaff();
+          await refreshStaff(branchId);
         } catch (error) {
           reportDbError(error);
           throw error instanceof Error ? error : new Error(messageFrom(error));
@@ -1779,7 +2721,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleStaffStatus = useCallback(
     async (id: string) => {
-      const current = state.staff.find((member) => member.id === id);
+      const branchId = activeBranchRef.current;
+      const current = state.staff.find(
+        (member) =>
+          member.id === id &&
+          (!member.branchId || member.branchId === branchId),
+      );
       if (!current) return;
       const nextStatus: StaffMember["status"] =
         current.status === "active"
@@ -1800,7 +2747,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await setStaffStatusRemote(id, nextStatus);
       } catch (error) {
         reportDbError(error);
-        await refreshStaff();
+        await refreshStaff(branchId);
       }
     },
     [state.staff, refreshStaff],
@@ -1808,15 +2755,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addReview = useCallback(
     async (review: Omit<Review, "id" | "createdAt">) => {
+      const branchId = activeBranchRef.current;
       if (dataMode === "supabase") {
         try {
           await insertReviewRemote({
+            branchId,
             name: review.name,
             rating: review.rating,
             comment: review.comment,
             orderId: review.orderId,
           });
-          await refreshReviews();
+          await refreshReviews(branchId);
           return;
         } catch (error) {
           reportDbError(error);
@@ -1829,6 +2778,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         reviews: [
           {
             ...review,
+            branchId,
             id: `review-${Date.now()}`,
             createdAt: Date.now(),
           },
@@ -1841,6 +2791,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteReview = useCallback(
     async (reviewId: string) => {
+      const branchId = activeBranchRef.current;
       setState((prev) => ({
         ...prev,
         reviews: prev.reviews.filter((review) => review.id !== reviewId),
@@ -1848,10 +2799,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (dataMode !== "supabase") return;
       try {
-        await deleteReviewRemote(reviewId);
+        await deleteReviewRemote(reviewId, branchId);
       } catch (error) {
         reportDbError(error);
-        await refreshReviews();
+        await refreshReviews(branchId);
       }
     },
     [refreshReviews],
@@ -1865,6 +2816,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...prev,
         cart: [],
         activeOrderId: null,
+        trackingRequested: false,
         customer: {
           name: "",
           phone: "",
@@ -1875,7 +2827,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       return;
     }
-    setState((prev) => ({ ...createInitialState(), role: prev.role }));
+    const current = stateRef.current;
+    const branchId = current.activeBranchId;
+    const fresh = createInitialState(branchId);
+    const branchesData: Record<string, LocalBranchData> = {
+      [DEFAULT_BRANCH_ID]: seedLocalBranchData(DEFAULT_BRANCH_ID),
+      [NORTH_BRANCH_ID]: seedLocalBranchData(NORTH_BRANCH_ID),
+    };
+    const next: AppState = {
+      ...fresh,
+      role: current.role,
+      theme: current.theme,
+      activeBranchId: branchId,
+      branches: seedBranches,
+      branchNews: seedBranchNews,
+    };
+    const confirmed = bootRef.current?.branchConfirmed ?? false;
+    stateRef.current = next;
+    activeBranchRef.current = branchId;
+    bootRef.current = { state: next, branchesData, branchConfirmed: confirmed };
+    setState(next);
   }, [clearRecoveredOrder]);
 
   const productById = useCallback(
@@ -1886,7 +2857,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const activeOrder = useMemo(
     () => {
       const order = state.orders.find(
-        (item) => item.id === state.activeOrderId,
+        (item) =>
+          item.id === state.activeOrderId &&
+          orderMatchesBranch(item, state.activeBranchId),
       );
       if (
         !order ||
@@ -1899,14 +2872,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return order;
     },
-    [state.orders, state.activeOrderId],
+    [state.orders, state.activeOrderId, state.activeBranchId],
   );
   const pendingOrder = useMemo(() => {
     if (!recoveredOrder) return undefined;
+    if (!orderMatchesBranch(recoveredOrder, state.activeBranchId)) {
+      return undefined;
+    }
     const live = state.orders.find((item) => item.id === recoveredOrder.id);
     const current = live ?? recoveredOrder;
     return isRecoverablePendingOrder(current) ? current : undefined;
-  }, [state.orders, recoveredOrder]);
+  }, [state.orders, state.activeBranchId, recoveredOrder]);
   const canConfirmOrderWhatsApp = canConfirmWhatsapp(
     dataMode === "supabase" ? staffSession?.role : state.role,
   );
@@ -1917,6 +2893,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ready,
       storeInfo,
       updateStoreInfo,
+      activeBranch,
+      branchConfirmed,
+      canSwitchBranch,
+      switchBranch,
+      chooseBranch,
+      updateBranch,
+      addBranchNews,
+      updateBranchNews,
+      deleteBranchNews,
       staffSession,
       canConfirmOrderWhatsApp,
       fetchStaffAccountProfiles,
@@ -1974,6 +2959,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ready,
       storeInfo,
       updateStoreInfo,
+      activeBranch,
+      branchConfirmed,
+      canSwitchBranch,
+      switchBranch,
+      chooseBranch,
+      updateBranch,
+      addBranchNews,
+      updateBranchNews,
+      deleteBranchNews,
       staffSession,
       canConfirmOrderWhatsApp,
       fetchStaffAccountProfiles,

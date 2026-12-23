@@ -1,5 +1,7 @@
 import type {
   AppState,
+  Branch,
+  BranchNews,
   Order,
   OrderItem,
   OrderStatus,
@@ -12,6 +14,60 @@ import type {
 
 export const DELIVERY_FEE = 6000;
 export const WAITER_NAME = "Camila Beltrán";
+export const DEFAULT_BRANCH_ID = "zipaquira-centro";
+export const NORTH_BRANCH_ID = "zipaquira-norte";
+
+export const seedBranches: Branch[] = [
+  {
+    id: DEFAULT_BRANCH_ID,
+    name: "DomiTacos Zipaquirá Centro",
+    address: "Calle 4 # 6-12, Centro",
+    city: "Zipaquirá, Cundinamarca",
+    phone: "310 555 2214",
+    hours: "12:00 p.m. – 10:00 p.m.",
+    deliveryFee: DELIVERY_FEE,
+    isActive: true,
+    isNew: false,
+    sortOrder: 1,
+  },
+  {
+    id: NORTH_BRANCH_ID,
+    name: "DomiTacos Zipaquirá Norte",
+    address: "Carrera 9 # 12-40, Local 2",
+    city: "Zipaquirá, Cundinamarca",
+    phone: "310 555 2215",
+    hours: "12:00 p.m. – 10:00 p.m.",
+    deliveryFee: 7000,
+    isActive: true,
+    isNew: true,
+    sortOrder: 2,
+  },
+];
+
+export const seedBranchNews: BranchNews[] = [
+  {
+    id: "news-centro-1",
+    branchId: DEFAULT_BRANCH_ID,
+    title: "Tacos recién hechos en el Centro de Zipaquirá",
+    body:
+      "El trompo está encendido todos los días. Pide a domicilio o visítanos en Calle 4 # 6-12.",
+    badge: "Sede Centro",
+    ctaLabel: "Ver menú del Centro",
+    isActive: true,
+    publishedAt: Date.now() - 1000 * 60 * 60 * 48,
+  },
+  {
+    id: "news-norte-1",
+    branchId: NORTH_BRANCH_ID,
+    title: "¡Ya abrimos en el norte de Zipaquirá!",
+    body:
+      "Nuestra segunda sede te espera en Carrera 9 # 12-40 con el mismo menú preparado al momento.",
+    badge: "Nueva sede",
+    ctaLabel: "Ver menú del Norte",
+    isActive: true,
+    publishedAt: Date.now() - 1000 * 60 * 60 * 24,
+  },
+];
 
 export const seedReviews: Review[] = [
   {
@@ -117,6 +173,64 @@ export const seedStaff: StaffMember[] = [
     phone: "317 880 4432",
     shift: "2:00 p.m. – 10:00 p.m.",
     status: "break",
+    deliveries: 0,
+    rating: 4.8,
+  },
+];
+
+export const seedStaffNorth: StaffMember[] = [
+  {
+    id: "staff-paula",
+    branchId: NORTH_BRANCH_ID,
+    name: "Paula Mendoza",
+    role: "Administradora",
+    phone: "310 555 0192",
+    shift: "10:00 a.m. – 8:00 p.m.",
+    status: "active",
+    deliveries: 0,
+    rating: 4.9,
+  },
+  {
+    id: "staff-oscar",
+    branchId: NORTH_BRANCH_ID,
+    name: "Óscar Cifuentes",
+    role: "Taquero",
+    phone: "312 884 2210",
+    shift: "12:00 p.m. – 8:00 p.m.",
+    status: "active",
+    deliveries: 0,
+    rating: 4.9,
+  },
+  {
+    id: "staff-daniela",
+    branchId: NORTH_BRANCH_ID,
+    name: "Daniela Rincón",
+    role: "Cocina",
+    phone: "320 447 9134",
+    shift: "12:00 p.m. – 8:00 p.m.",
+    status: "active",
+    deliveries: 0,
+    rating: 4.8,
+  },
+  {
+    id: "staff-julian",
+    branchId: NORTH_BRANCH_ID,
+    name: "Julián Castro",
+    role: "Domiciliario",
+    phone: "311 206 8856",
+    shift: "12:00 p.m. – 8:00 p.m.",
+    status: "active",
+    deliveries: 180,
+    rating: 4.8,
+  },
+  {
+    id: "staff-sofia",
+    branchId: NORTH_BRANCH_ID,
+    name: "Sofía Pardo",
+    role: "Mesero",
+    phone: "317 880 5521",
+    shift: "2:00 p.m. – 10:00 p.m.",
+    status: "active",
     deliveries: 0,
     rating: 4.8,
   },
@@ -259,6 +373,35 @@ export const seedProducts: Product[] = [
   },
 ];
 
+export const seedProductsNorth: Product[] = seedProducts.map((product) => ({
+  ...product,
+  branchId: NORTH_BRANCH_ID,
+  available: product.id === "guacamole" ? false : product.available,
+}));
+
+export const seedReviewsNorth: Review[] = [
+  {
+    id: "review-norte-1",
+    branchId: NORTH_BRANCH_ID,
+    name: "Sofía M.",
+    rating: 5,
+    comment:
+      "La sede del norte quedó hermosa y los tacos llegan calientes. Ya no tengo que cruzar toda Zipaquirá.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 24 * 5,
+    verified: true,
+  },
+  {
+    id: "review-norte-2",
+    branchId: NORTH_BRANCH_ID,
+    name: "Camilo T.",
+    rating: 5,
+    comment:
+      "Pedí la quesabirria en la nueva sede y el consomé estaba espectacular. Atención muy rápida.",
+    createdAt: Date.now() - 1000 * 60 * 60 * 24 * 2,
+    verified: true,
+  },
+];
+
 const imageById = Object.fromEntries(seedProducts.map((p) => [p.id, p.image]));
 const nameById = Object.fromEntries(seedProducts.map((p) => [p.id, p]));
 const priceById = Object.fromEntries(seedProducts.map((p) => [p.id, p.price]));
@@ -276,6 +419,7 @@ function item(productId: string, quantity: number, notes = ""): OrderItem {
 }
 
 interface OrderInput {
+  branchId?: string;
   code: string;
   status: OrderStatus;
   minutesAgo: number;
@@ -295,13 +439,18 @@ interface OrderInput {
 }
 
 function order(input: OrderInput): Order {
+  const branchId = input.branchId ?? DEFAULT_BRANCH_ID;
   const createdAt = Date.now() - input.minutesAgo * 60_000;
   const subtotal = input.items.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const serviceType = input.serviceType ?? "delivery";
   const dineIn = serviceType === "dine_in";
   const table = dineIn ? (input.tableNumber ?? 1) : undefined;
   const zone = dineIn ? (input.tableZone ?? tableZone(table)) : undefined;
-  const deliveryFee = dineIn ? 0 : DELIVERY_FEE;
+  const deliveryFee = dineIn
+    ? 0
+    : branchId === NORTH_BRANCH_ID
+      ? 7000
+      : DELIVERY_FEE;
   const paidAt =
     input.paidMinutesAgo !== undefined
       ? Date.now() - input.paidMinutesAgo * 60_000
@@ -310,6 +459,7 @@ function order(input: OrderInput): Order {
         : undefined;
   return {
     id: `ord-${input.code}`,
+    branchId,
     code: `DT-${input.code}`,
     createdAt,
     updatedAt: createdAt + Math.round(input.minutesAgo * 0.35) * 60_000,
@@ -508,10 +658,99 @@ export function createSeedOrders(): Order[] {
   ];
 }
 
-export function createInitialState(): AppState {
+export function createSeedOrdersNorth(): Order[] {
+  return [
+    order({
+      branchId: NORTH_BRANCH_ID,
+      code: "1104",
+      status: "ready",
+      minutesAgo: 7,
+      serviceType: "dine_in",
+      tableNumber: 4,
+      tableZone: "Salón",
+      customerName: "Familia Quintero",
+      phone: "315 660 1120",
+      items: [
+        item("pastor", 2, "Sin cebolla"),
+        item("quesabirria", 2, "Consomé extra"),
+        item("horchata", 2),
+      ],
+      waiter: WAITER_NAME,
+    }),
+    order({
+      branchId: NORTH_BRANCH_ID,
+      code: "1103",
+      status: "pending",
+      minutesAgo: 11,
+      customerName: "Daniela Moreno",
+      phone: "310 774 9032",
+      address: "Carrera 9 # 14-18, Apto 302",
+      addressNotes: "Conjunto Norte · Torre 1",
+      items: [item("birria", 2), item("gobernador", 1), item("horchata", 1)],
+    }),
+    order({
+      branchId: NORTH_BRANCH_ID,
+      code: "1102",
+      status: "on_the_way",
+      minutesAgo: 26,
+      customerName: "Jorge Salazar",
+      phone: "313 550 8871",
+      address: "Calle 12 # 8-40, Casa 7",
+      addressNotes: "Barrio El Prado Norte",
+      items: [item("pastor", 3), item("nachos", 1), item("guacamole", 1)],
+      courier: "Julián Castro",
+    }),
+    order({
+      branchId: NORTH_BRANCH_ID,
+      code: "1101",
+      status: "delivered",
+      minutesAgo: 58,
+      customerName: "Paola Rincón",
+      phone: "320 228 7741",
+      address: "Carrera 11 # 9-22, Apto 601",
+      items: [item("quesabirria", 2), item("carnitas", 2), item("horchata", 2)],
+      courier: "Julián Castro",
+    }),
+  ];
+}
+
+export function createSeedProductsForBranch(branchId: string): Product[] {
+  return branchId === NORTH_BRANCH_ID
+    ? seedProductsNorth
+    : seedProducts.map((product) => ({
+        ...product,
+        branchId: DEFAULT_BRANCH_ID,
+      }));
+}
+
+export function createSeedStaffForBranch(branchId: string): StaffMember[] {
+  return branchId === NORTH_BRANCH_ID
+    ? seedStaffNorth
+    : seedStaff.map((member) => ({ ...member, branchId: DEFAULT_BRANCH_ID }));
+}
+
+export function createSeedReviewsForBranch(branchId: string): Review[] {
+  if (branchId === NORTH_BRANCH_ID) return seedReviewsNorth;
+  return seedReviews.map((review) => ({
+    ...review,
+    branchId: DEFAULT_BRANCH_ID,
+  }));
+}
+
+export function createSeedOrdersForBranch(branchId: string): Order[] {
+  return branchId === NORTH_BRANCH_ID
+    ? createSeedOrdersNorth()
+    : createSeedOrders();
+}
+
+export function createInitialState(
+  branchId: string = DEFAULT_BRANCH_ID,
+): AppState {
+  const activeBranchId =
+    branchId === NORTH_BRANCH_ID ? NORTH_BRANCH_ID : DEFAULT_BRANCH_ID;
   return {
-    products: seedProducts,
-    orders: createSeedOrders(),
+    products: createSeedProductsForBranch(activeBranchId),
+    orders: createSeedOrdersForBranch(activeBranchId),
     cart: [],
     customer: {
       name: "Camila Restrepo",
@@ -522,11 +761,14 @@ export function createInitialState(): AppState {
       address: "Carrera 8 # 10-34, Apto 502",
       addressNotes: "Barrio El Prado · Torre B · Dejar en portería",
     },
-    activeOrderId: "ord-1043",
+    activeOrderId: activeBranchId === DEFAULT_BRANCH_ID ? "ord-1043" : null,
     trackingRequested: false,
     role: "client",
     theme: "light",
-    staff: seedStaff,
-    reviews: seedReviews,
+    staff: createSeedStaffForBranch(activeBranchId),
+    reviews: createSeedReviewsForBranch(activeBranchId),
+    branches: seedBranches,
+    branchNews: seedBranchNews,
+    activeBranchId,
   };
 }

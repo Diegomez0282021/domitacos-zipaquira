@@ -19,6 +19,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Avatar, Brand, Modal, RoleSwitcher, useToast } from "../components/UI";
+import BranchSwitcher from "../components/BranchSwitcher";
 import { compactMoney, downloadFile, formatClock, money, PAYMENT_LABELS, toCsv } from "../lib";
 import { dataMode, type DataMode } from "../db/client";
 import { fetchRegisteredClientsCount } from "../db/api";
@@ -94,7 +95,7 @@ function dataSourceLabel(mode: DataMode): string {
 }
 
 export default function SuperAdminApp() {
-  const { state, refreshData } = useApp();
+  const { state, refreshData, storeInfo, activeBranch } = useApp();
   const { notify } = useToast();
   const [period, setPeriod] = useState<"6m" | "12m">("6m");
   const [projectionOpen, setProjectionOpen] = useState(false);
@@ -251,9 +252,21 @@ export default function SuperAdminApp() {
       ? Math.round(((chartTotal - previousTotal) / previousTotal) * 100)
       : null;
 
+  const branchName = (activeBranch?.name ?? storeInfo.name).replace(
+    /^DomiTacos\s+/i,
+    "",
+  );
+  const branchSlug = branchName
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
   const downloadExecutiveReport = () => {
     const rows: Array<Array<string | number>> = [
       ["Reporte ejecutivo DomiTacos", new Date().toLocaleString("es-CO")],
+      ["Sucursal", branchName],
       ["Fuente de datos", dataSourceLabel(dataMode)],
       [],
       ["Indicador", "Valor"],
@@ -288,7 +301,7 @@ export default function SuperAdminApp() {
       ]),
     ];
     downloadFile(
-      `domitacos-reporte-real-${new Date().toISOString().slice(0, 10)}.csv`,
+      `domitacos-reporte-${branchSlug || "sede"}-${new Date().toISOString().slice(0, 10)}.csv`,
       toCsv(rows),
     );
     notify("Reporte con datos reales descargado en CSV");
@@ -300,7 +313,10 @@ export default function SuperAdminApp() {
       await refreshData();
       await loadRegisteredClients();
       setUpdatedAt(Date.now());
-      notify("Datos actualizados desde la base de datos", "info");
+      notify(
+        `Datos de ${branchName} actualizados desde la base de datos`,
+        "info",
+      );
     } catch {
       notify("No se pudieron actualizar los datos. Revisa la conexión.", "error");
     } finally {
@@ -359,6 +375,7 @@ export default function SuperAdminApp() {
         </div>
         <div className="super-topbar__right">
           <span className="super-view-label">Datos del negocio</span>
+          <BranchSwitcher />
           <RoleSwitcher tone="light" />
           <div className="super-user">
             <Avatar name="Alejandra Ríos" size="sm" tone="dark" />
@@ -375,6 +392,7 @@ export default function SuperAdminApp() {
           <div>
             <span className="eyebrow eyebrow--small">
               {dataMode === "supabase" ? "Registros de Supabase" : "Registros locales"} ·{" "}
+              Sede {branchName} ·{" "}
               {new Date().toLocaleDateString("es-CO", {
                 day: "numeric",
                 month: "long",
@@ -383,8 +401,8 @@ export default function SuperAdminApp() {
             </span>
             <h1>El negocio, <em>con datos reales.</em></h1>
             <p>
-              Ventas cobradas, pedidos y operación calculados desde los registros.
-              Los pedidos sin cobro no se cuentan como venta.
+              Estadísticas de <strong>{branchName}</strong>. Los pedidos sin cobro no se
+              cuentan como venta. Cambia de sucursal arriba para comparar cada sede.
             </p>
           </div>
           <button
@@ -794,6 +812,7 @@ export default function SuperAdminApp() {
 
       <ModalProjection
         open={projectionOpen}
+        branchName={branchName}
         onClose={() => setProjectionOpen(false)}
         onDownload={() => {
           const rows: Array<Array<string | number>> = [
@@ -815,10 +834,12 @@ export default function SuperAdminApp() {
 
 function ModalProjection({
   open,
+  branchName,
   onClose,
   onDownload,
 }: {
   open: boolean;
+  branchName: string;
   onClose: () => void;
   onDownload: () => void;
 }) {
@@ -877,7 +898,7 @@ function ModalProjection({
         <article>
           <span className="projection-branches__icon"><Store size={17} /></span>
           <div>
-            <strong>Zipaquirá · actual</strong>
+            <strong>{branchName} · actual</strong>
             <small>12 mesas · salón, terraza y barra</small>
           </div>
           <span className="projection-branches__tag">Operando</span>

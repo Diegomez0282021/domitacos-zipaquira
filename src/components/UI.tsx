@@ -527,7 +527,7 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className={`modal modal--${position}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <button
         type="button"
@@ -538,7 +538,8 @@ export function Modal({
       <div className={`modal__panel ${className}`} id={titleId}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

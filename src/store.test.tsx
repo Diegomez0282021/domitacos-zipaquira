@@ -3,10 +3,13 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider, useApp } from "./store";
+import { seedBranchNews, seedBranches, NORTH_BRANCH_ID } from "./data";
 import type { Order, Product } from "./types";
 
 const apiMocks = vi.hoisted(() => ({
   ensureClientSession: vi.fn(),
+  fetchBranches: vi.fn(),
+  fetchBranchNews: vi.fn(),
   fetchBusinessSettings: vi.fn(),
   fetchOrders: vi.fn(),
   fetchProducts: vi.fn(),
@@ -15,9 +18,11 @@ const apiMocks = vi.hoisted(() => ({
   getCustomerSession: vi.fn(),
   getPendingOrderRemote: vi.fn(),
   getStaffSession: vi.fn(),
+  insertStaffRemote: vi.fn(),
   placeOrderRemote: vi.fn(),
   placeTableOrderRemote: vi.fn(),
   updateOrderStatusRemote: vi.fn(),
+  updateStaffMemberRemote: vi.fn(),
 }));
 
 vi.mock("./db/client", () => ({
@@ -123,6 +128,8 @@ describe("order recovery and idempotency store", () => {
     window.localStorage.clear();
     latest = null;
     for (const mock of Object.values(apiMocks)) mock.mockReset();
+    apiMocks.fetchBranches.mockResolvedValue(seedBranches);
+    apiMocks.fetchBranchNews.mockResolvedValue(seedBranchNews);
     apiMocks.fetchBusinessSettings.mockResolvedValue(null);
     apiMocks.fetchOrders.mockResolvedValue([]);
     apiMocks.fetchProducts.mockResolvedValue([]);
@@ -275,6 +282,7 @@ describe("order recovery and idempotency store", () => {
       undefined,
       undefined,
       2,
+      "zipaquira-centro",
     );
     const current = currentApp().state.orders.find((o) => o.id === order.id);
     expect(current?.status).toBe("ready");
@@ -312,6 +320,7 @@ describe("order recovery and idempotency store", () => {
       undefined,
       undefined,
       2,
+      "zipaquira-centro",
     );
     expect(apiMocks.fetchOrders).toHaveBeenCalledTimes(2);
     expect(apiMocks.getPendingOrderRemote).toHaveBeenCalledTimes(2);
@@ -347,9 +356,266 @@ describe("order recovery and idempotency store", () => {
       await currentApp().placeTableOrder(input);
     });
 
-    expect(apiMocks.placeTableOrderRemote).toHaveBeenCalledWith(input);
+    expect(apiMocks.placeTableOrderRemote).toHaveBeenCalledWith({
+      ...input,
+      branchId: "zipaquira-centro",
+    });
     expect(
       currentApp().state.orders.filter((o) => o.id === tableOrder.id),
     ).toHaveLength(1);
+  });
+
+  it("requires a branch choice, clears the cart on switch, and loads only that branch's data", async () => {
+    const centroProduct = { ...product, id: "taco-centro", branchId: "zipaquira-centro" };
+    const norteProduct = {
+      ...product,
+      id: "taco-norte",
+      name: "Taco Norte",
+      branchId: NORTH_BRANCH_ID,
+    };
+    apiMocks.fetchProducts.mockImplementation(async (branchId: string) =>
+      branchId === NORTH_BRANCH_ID ? [norteProduct] : [centroProduct],
+    );
+
+    renderApp();
+    await waitForReady();
+    await waitFor(() => expect(currentApp().state.products).toHaveLength(1));
+
+    expect(currentApp().branchConfirmed).toBe(false);
+    expect(currentApp().state.activeBranchId).toBe("zipaquira-centro");
+
+    act(() => {
+      currentApp().addToCart(centroProduct.id, 2);
+    });
+    await waitFor(() => expect(currentApp().state.cart).toHaveLength(1));
+
+    await act(async () => {
+      await currentApp().chooseBranch(NORTH_BRANCH_ID);
+    });
+
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe(NORTH_BRANCH_ID),
+    );
+    await waitFor(() =>
+      expect(currentApp().state.products.map((item) => item.id)).toEqual([
+        "taco-norte",
+      ]),
+    );
+    expect(currentApp().branchConfirmed).toBe(true);
+    expect(currentApp().state.cart).toEqual([]);
+    expect(apiMocks.fetchProducts).toHaveBeenCalledWith(NORTH_BRANCH_ID);
+    expect(JSON.parse(window.localStorage.getItem("domitacos-branch-v1") ?? "{}")).toEqual({
+      branchId: NORTH_BRANCH_ID,
+      confirmed: true,
+    });
+  });
+
+  it("locks kitchen/taquero to the admin-assigned branch even with a saved preference", async () => {
+    window.localStorage.setItem(
+      "domitacos-branch-v1",
+      JSON.stringify({ branchId: "zipaquira-centro", confirmed: true }),
+    );
+    apiMocks.getStaffSession.mockResolvedValue({
+      id: "staff-kitchen",
+      email: "cocina@domitacos.co",
+      role: "kitchen",
+      fullName: "Daniela Rincón",
+      branchId: NORTH_BRANCH_ID,
+    });
+    apiMocks.fetchProducts.mockImplementation(async (branchId: string) => [
+      { ...product, branchId },
+    ]);
+
+    renderApp();
+    await waitForReady();
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe(NORTH_BRANCH_ID),
+    );
+
+    expect(currentApp().state.role).toBe("kitchen");
+    expect(currentApp().canSwitchBranch).toBe(false);
+    expect(currentApp().activeBranch?.id).toBe(NORTH_BRANCH_ID);
+    expect(currentApp().storeInfo.phone).toBe("310 555 2215");
+    expect(apiMocks.fetchOrders).toHaveBeenCalledWith(NORTH_BRANCH_ID);
+    expect(apiMocks.fetchOrders).not.toHaveBeenCalledWith("zipaquira-centro");
+    expect(apiMocks.fetchProducts).toHaveBeenCalledWith(NORTH_BRANCH_ID);
+    expect(apiMocks.fetchProducts).not.toHaveBeenCalledWith("zipaquira-centro");
+    expect(
+      currentApp().state.products.every(
+        (item) => item.branchId === NORTH_BRANCH_ID,
+      ),
+    ).toBe(true);
+
+    await act(async () => {
+      await currentApp().switchBranch("zipaquira-centro");
+    });
+
+    expect(currentApp().state.activeBranchId).toBe(NORTH_BRANCH_ID);
+    expect(currentApp().activeBranch?.id).toBe(NORTH_BRANCH_ID);
+    expect(apiMocks.fetchOrders).not.toHaveBeenCalledWith("zipaquira-centro");
+    expect(apiMocks.fetchProducts).not.toHaveBeenCalledWith("zipaquira-centro");
+  });
+
+  it("locks mesero to the admin-assigned branch and keeps their orders scoped", async () => {
+    window.localStorage.setItem(
+      "domitacos-branch-v1",
+      JSON.stringify({ branchId: NORTH_BRANCH_ID, confirmed: true }),
+    );
+    apiMocks.getStaffSession.mockResolvedValue({
+      id: "staff-mesero",
+      email: "mesero@domitacos.co",
+      role: "mesero",
+      fullName: "Kevin Torres",
+      branchId: "zipaquira-centro",
+    });
+    const centroOrder = makeOrder({
+      id: "22222222-2222-4222-8222-222222222222",
+      branchId: "zipaquira-centro",
+    });
+    apiMocks.fetchOrders.mockImplementation(async (branchId: string) =>
+      branchId === "zipaquira-centro" ? [centroOrder] : [],
+    );
+
+    renderApp();
+    await waitForReady();
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe("zipaquira-centro"),
+    );
+
+    expect(currentApp().state.role).toBe("mesero");
+    expect(currentApp().canSwitchBranch).toBe(false);
+    expect(apiMocks.fetchOrders).toHaveBeenCalledWith("zipaquira-centro");
+    expect(apiMocks.fetchOrders).not.toHaveBeenCalledWith(NORTH_BRANCH_ID);
+    await waitFor(() =>
+      expect(currentApp().state.orders.map((order) => order.id)).toEqual([
+        centroOrder.id,
+      ]),
+    );
+
+    await act(async () => {
+      await currentApp().switchBranch(NORTH_BRANCH_ID);
+    });
+
+    expect(currentApp().state.activeBranchId).toBe("zipaquira-centro");
+    expect(currentApp().state.orders.map((order) => order.id)).toEqual([
+      centroOrder.id,
+    ]);
+    expect(apiMocks.fetchOrders).not.toHaveBeenCalledWith(NORTH_BRANCH_ID);
+  });
+
+  it("lets admin and superadmin switch branches to review per-branch statistics", async () => {
+    apiMocks.getStaffSession.mockResolvedValue({
+      id: "staff-superadmin",
+      email: "superadmin@domitacos.co",
+      role: "superadmin",
+      fullName: "Alejandra Ríos",
+      branchId: null,
+    });
+    apiMocks.fetchProducts.mockImplementation(async (branchId: string) => [
+      { ...product, id: `taco-${branchId}`, branchId },
+    ]);
+    const centroOrder = makeOrder({
+      id: "33333333-3333-4333-8333-333333333333",
+      branchId: "zipaquira-centro",
+      total: 36000,
+    });
+    const norteOrder = makeOrder({
+      id: "44444444-4444-4444-8444-444444444444",
+      branchId: NORTH_BRANCH_ID,
+      total: 42000,
+    });
+    apiMocks.fetchOrders.mockImplementation(async (branchId: string) =>
+      branchId === NORTH_BRANCH_ID ? [norteOrder] : [centroOrder],
+    );
+
+    renderApp();
+    await waitForReady();
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe("zipaquira-centro"),
+    );
+    expect(currentApp().canSwitchBranch).toBe(true);
+    await waitFor(() =>
+      expect(currentApp().state.orders.map((order) => order.id)).toEqual([
+        centroOrder.id,
+      ]),
+    );
+
+    await act(async () => {
+      await currentApp().switchBranch(NORTH_BRANCH_ID);
+    });
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe(NORTH_BRANCH_ID),
+    );
+    await waitFor(() =>
+      expect(currentApp().state.orders.map((order) => order.id)).toEqual([
+        norteOrder.id,
+      ]),
+    );
+    expect(currentApp().canSwitchBranch).toBe(true);
+    expect(currentApp().state.products.map((item) => item.branchId)).toEqual([
+      NORTH_BRANCH_ID,
+    ]);
+    expect(apiMocks.fetchOrders).toHaveBeenCalledWith(NORTH_BRANCH_ID);
+  });
+
+  it("lets the admin assign a Domiciliario to another branch and switch branches", async () => {
+    apiMocks.getStaffSession.mockResolvedValue({
+      id: "staff-admin",
+      email: "admin@domitacos.co",
+      role: "admin",
+      fullName: "Valentina Ruiz",
+      branchId: "zipaquira-centro",
+    });
+    renderApp();
+    await waitForReady();
+
+    expect(currentApp().canSwitchBranch).toBe(true);
+    await act(async () => {
+      await currentApp().switchBranch(NORTH_BRANCH_ID);
+    });
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe(NORTH_BRANCH_ID),
+    );
+
+    await act(async () => {
+      await currentApp().addStaffMember({
+        id: "staff-domi",
+        branchId: "zipaquira-centro",
+        name: "Diego Ramírez",
+        role: "Domiciliario",
+        phone: "300 111 2233",
+        shift: "12:00 p.m. – 8:00 p.m.",
+        status: "active",
+        deliveries: 0,
+        rating: 5,
+      });
+    });
+    expect(apiMocks.insertStaffRemote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "staff-domi",
+        role: "Domiciliario",
+        branchId: "zipaquira-centro",
+      }),
+    );
+
+    await act(async () => {
+      await currentApp().updateStaffMember({
+        id: "staff-domi",
+        branchId: NORTH_BRANCH_ID,
+        name: "Diego Ramírez",
+        role: "Domiciliario",
+        phone: "300 111 2233",
+        shift: "12:00 p.m. – 8:00 p.m.",
+        status: "active",
+        deliveries: 0,
+        rating: 5,
+      });
+    });
+    expect(apiMocks.updateStaffMemberRemote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "staff-domi",
+        branchId: NORTH_BRANCH_ID,
+      }),
+    );
   });
 });

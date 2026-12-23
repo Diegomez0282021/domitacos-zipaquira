@@ -40,10 +40,21 @@ const itemLines = (order: Order) =>
  * Incluye código, datos de contacto y detalle completo para contrastar
  * contra el pedido creado en el sistema.
  */
-export function buildOrderWhatsAppMessage(order: Order) {
+export interface WhatsAppBranchContact {
+  name?: string;
+  phone?: string;
+}
+
+export function buildOrderWhatsAppMessage(
+  order: Order,
+  branch?: WhatsAppBranchContact,
+) {
   const lines = [
     "Hola DomiTacos, quiero confirmar mi pedido:",
     "",
+    ...(branch?.name ? [`Sucursal: ${branch.name}`] : []),
+    ...(branch?.phone ? [`Contacto: ${branch.phone}`] : []),
+    ...(branch?.name || branch?.phone ? [""] : []),
     `Código: ${order.code}`,
     `Cliente: ${order.customerName}`,
     `Teléfono: ${order.phone}`,
@@ -87,18 +98,26 @@ export function buildOrderWhatsAppMessage(order: Order) {
   return lines.join("\n");
 }
 
-export function buildRestaurantWhatsAppLink(message: string) {
-  return `https://wa.me/${RESTAURANT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+export function buildRestaurantWhatsAppLink(message: string, phone?: string) {
+  const number = phone ? customerWhatsAppNumber(phone) : "";
+  return `https://wa.me/${number || RESTAURANT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildRestaurantOrderWhatsAppLink(order: Order) {
-  return buildRestaurantWhatsAppLink(buildOrderWhatsAppMessage(order));
+export function buildRestaurantOrderWhatsAppLink(
+  order: Order,
+  branch?: WhatsAppBranchContact,
+) {
+  return buildRestaurantWhatsAppLink(
+    buildOrderWhatsAppMessage(order, branch),
+    branch?.phone,
+  );
 }
 
 export function buildGeneralWhatsAppLink(
   message = "Hola DomiTacos, quiero hacer un pedido.",
+  phone?: string,
 ) {
-  return buildRestaurantWhatsAppLink(message);
+  return buildRestaurantWhatsAppLink(message, phone);
 }
 
 /**
@@ -122,12 +141,15 @@ export function buildCustomerWhatsAppChatLink(phone: string) {
  * Mensaje que el equipo envía al cliente para verificar que el pedido
  * realmente existe antes de prepararlo o despacharlo.
  */
-export function buildCustomerOrderWhatsAppLink(order: Order) {
+export function buildCustomerOrderWhatsAppLink(
+  order: Order,
+  branchName?: string,
+) {
   const phone = customerWhatsAppNumber(order.phone);
   if (!phone) return "";
 
   const message = [
-    `Hola ${order.customerName.split(" ")[0]}, te escribimos de DomiTacos.`,
+    `Hola ${order.customerName.split(" ")[0]}, te escribimos de ${branchName || "DomiTacos"}.`,
     `Registramos el pedido ${order.code} por ${money(order.total)}.`,
     "¿Nos confirmas que lo realizaste para continuar con la preparación?",
     "Si no reconoces este pedido, ignora este mensaje.",

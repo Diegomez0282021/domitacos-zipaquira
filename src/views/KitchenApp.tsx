@@ -392,7 +392,7 @@ export default function KitchenApp() {
         <div className="kitchen-topbar__center">
           <span className="kitchen-live">
             <span className="live-dot" />
-            Cocina Zipaquirá
+            Cocina {storeInfo.name}
           </span>
           <span className="kitchen-clock">{formatClock(now)}</span>
         </div>
