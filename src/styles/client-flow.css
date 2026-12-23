@@ -1534,6 +1534,35 @@
   margin-top: 13px;
 }
 
+.tracking-pending__expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -6px 0 14px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tracking-pending__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 18px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.tracking-pending__summary span:first-child {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: -0.03em;
+}
+
 @keyframes success-pop {
   from {
     opacity: 0;
