@@ -2220,8 +2220,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         applyResult(result);
         return true;
       } catch (error) {
-        const isVersionConflict =
-          (error as { code?: string } | null)?.code === "40001";
+        const errorCode = (error as { code?: string } | null)?.code;
+        const isVersionConflict = errorCode === "40001";
         const freshOrders = await refreshOrders(branchId);
         // Conflicto de versión: reintenta una sola vez con la versión real.
         // La RPC vuelve a validar rol y transición en el servidor.
@@ -2241,6 +2241,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
               return true;
             } catch (retryError) {
               reportDbError(retryError);
+              await refreshOrders(branchId);
+              return false;
+            }
+          }
+        }
+        // Compatibilidad con bases donde aún no se aplicó la migración que
+        // permite al mesero pasar de pending a delivered directamente:
+        // se usan las dos transiciones permitidas (pending -> ready -> delivered).
+        if (
+          errorCode === "23514" &&
+          status === "delivered" &&
+          freshOrders
+        ) {
+          const fresh = freshOrders.find((order) => order.id === orderId);
+          if (
+            fresh &&
+            fresh.serviceType === "dine_in" &&
+            (fresh.status === "pending" || fresh.status === "preparing")
+          ) {
+            try {
+              const readyResult = await updateOrderStatusRemote(
+                orderId,
+                "ready",
+                courier,
+                undefined,
+                fresh.version,
+                branchId,
+              );
+              const deliveredResult = await updateOrderStatusRemote(
+                orderId,
+                "delivered",
+                courier,
+                autoPaidAt,
+                readyResult.version,
+                branchId,
+              );
+              applyResult(deliveredResult);
+              return true;
+            } catch (fallbackError) {
+              reportDbError(fallbackError);
               await refreshOrders(branchId);
               return false;
             }

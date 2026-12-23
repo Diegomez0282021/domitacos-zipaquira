@@ -331,6 +331,77 @@ describe("order recovery and idempotency store", () => {
     expect(current?.version).toBe(5);
   });
 
+  it("falls back to ready then delivered when the database does not allow direct pending to delivered", async () => {
+    const order = makeOrder({
+      version: 2,
+      status: "pending",
+      serviceType: "dine_in",
+      tableNumber: 4,
+    });
+    apiMocks.fetchOrders.mockResolvedValue([order]);
+    const transitionError = new Error(
+      "Ese cambio de estado no está permitido para este pedido.",
+    ) as Error & { code?: string };
+    transitionError.code = "23514";
+    apiMocks.updateOrderStatusRemote
+      .mockRejectedValueOnce(transitionError)
+      .mockResolvedValueOnce({
+        id: order.id,
+        status: "ready",
+        version: 3,
+        updatedAt: Date.parse("2026-12-22T10:10:00.000Z"),
+        applied: true,
+      })
+      .mockResolvedValueOnce({
+        id: order.id,
+        status: "delivered",
+        version: 4,
+        updatedAt: Date.parse("2026-12-22T10:11:00.000Z"),
+        applied: true,
+      });
+
+    renderApp();
+    await waitForReady();
+    await waitFor(() => expect(currentApp().state.orders).toHaveLength(1));
+
+    let ok = false;
+    await act(async () => {
+      ok = await currentApp().updateOrderStatus(order.id, "delivered");
+    });
+
+    expect(ok).toBe(true);
+    expect(apiMocks.updateOrderStatusRemote).toHaveBeenNthCalledWith(
+      1,
+      order.id,
+      "delivered",
+      undefined,
+      undefined,
+      2,
+      "zipaquira-centro",
+    );
+    expect(apiMocks.updateOrderStatusRemote).toHaveBeenNthCalledWith(
+      2,
+      order.id,
+      "ready",
+      undefined,
+      undefined,
+      2,
+      "zipaquira-centro",
+    );
+    expect(apiMocks.updateOrderStatusRemote).toHaveBeenNthCalledWith(
+      3,
+      order.id,
+      "delivered",
+      undefined,
+      undefined,
+      3,
+      "zipaquira-centro",
+    );
+    const current = currentApp().state.orders.find((o) => o.id === order.id);
+    expect(current?.status).toBe("delivered");
+    expect(current?.version).toBe(4);
+  });
+
   it("sends the composer idempotency key and does not duplicate the table order in state", async () => {
     const tableOrder = makeOrder({
       id: "33333333-3333-4333-8333-333333333333",
