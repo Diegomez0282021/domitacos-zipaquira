@@ -1,6 +1,6 @@
 begin;
 
-select plan(24);
+select plan(25);
 
 insert into auth.users (
   instance_id,
@@ -43,7 +43,8 @@ insert into public.orders (
 values
   ('72000000-0000-0000-0000-000000000001', '71000000-0000-0000-0000-000000000001', 'delivery', 'WhatsApp Client', '3000000000', 'Calle 1', 'cash', 10000, 0, 10000),
   ('72000000-0000-0000-0000-000000000002', '71000000-0000-0000-0000-000000000001', 'delivery', 'WhatsApp Client', '3000000000', 'Calle 1', 'cash', 10000, 0, 10000),
-  ('72000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', 'delivery', 'WhatsApp Client', '3000000000', 'Calle 1', 'cash', 10000, 0, 10000)
+  ('72000000-0000-0000-0000-000000000003', '71000000-0000-0000-0000-000000000001', 'delivery', 'WhatsApp Client', '3000000000', 'Calle 1', 'cash', 10000, 0, 10000),
+  ('72000000-0000-0000-0000-000000000004', '71000000-0000-0000-0000-000000000001', 'delivery', 'WhatsApp Client', '3000000000', 'Calle 1', 'cash', 10000, 0, 10000)
 on conflict (id) do nothing;
 
 insert into public.order_items (order_id, name, price, quantity)
@@ -146,11 +147,14 @@ select throws_ok(
   'kitchen cannot confirm an order'
 );
 select set_config('request.jwt.claim.sub', '71000000-0000-0000-0000-000000000006', true);
-select throws_ok(
-  $$ select * from public.confirm_order_whatsapp('72000000-0000-0000-0000-000000000001') $$,
-  '42501',
-  'No tienes permiso para validar pedidos por WhatsApp',
-  'superadmin is not implicitly authorized to confirm'
+select lives_ok(
+  $$ select * from public.confirm_order_whatsapp('72000000-0000-0000-0000-000000000004') $$,
+  'superadmin can confirm an order'
+);
+select is(
+  (select whatsapp_confirmed_by from public.orders where id = '72000000-0000-0000-0000-000000000004'),
+  '71000000-0000-0000-0000-000000000006'::uuid,
+  'superadmin is recorded as the confirmer'
 );
 
 select set_config('request.jwt.claim.sub', '71000000-0000-0000-0000-000000000002', true);

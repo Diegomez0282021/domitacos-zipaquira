@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   test: {
+    setupFiles: ["./src/test/setup.ts"],
     // Las skills instaladas en .opencode traen sus propias pruebas.
     exclude: ["**/node_modules/**", "**/dist/**", "**/.opencode/**"],
   },

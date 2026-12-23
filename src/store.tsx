@@ -51,7 +51,9 @@ import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
 import {
   clearCheckoutIdempotencyKey,
   createIdempotencyKey,
+  isValidIdempotencyKey,
 } from "./lib/orderIdempotency";
+import { orderStatusTransitionAllowed } from "./lib/orderStatusMachine";
 import {
   blobToDataUrl,
   prepareProductImage,
@@ -758,6 +760,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [recoveredOrder, setRecoveredOrder] = useState<Order | null>(null);
   const recoveredOrderRef = useRef<Order | null>(null);
   const recoveryRequestRef = useRef(0);
+  // En modo local no hay restricción única en Postgres: recordamos los
+  // pedidos ya creados por clave para que un doble clic no los duplique.
+  const localIdempotencyRef = useRef<Map<string, Order>>(new Map());
 
   const storeRecoveredOrder = useCallback((order: Order | null) => {
     recoveredOrderRef.current = order;
@@ -2016,15 +2021,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       tip = 0,
       idempotencyKey?: string,
     ): Promise<Order | null> => {
-      if (!state.cart.length) return null;
       const branchId = activeBranchRef.current;
+      const key = idempotencyKey?.trim() || createIdempotencyKey();
+      if (dataMode !== "supabase" && isValidIdempotencyKey(key)) {
+        const existingOrder = localIdempotencyRef.current.get(key);
+        if (existingOrder) return existingOrder;
+      }
+      if (!state.cart.length) return null;
 
       if (dataMode === "supabase") {
         const dineIn = customer.serviceType === "dine_in";
         const tableNumber = dineIn ? (customer.tableNumber ?? 7) : undefined;
         const zone = dineIn ? (customer.tableZone ?? tableZone(tableNumber)) : undefined;
         const tipAmount = Math.max(0, Math.round(tip));
-        const key = idempotencyKey?.trim() || createIdempotencyKey();
         try {
           const order = await placeOrderRemote({
             branchId,
@@ -2072,6 +2081,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
           // confirmación falsa ni un aviso genérico.
           throw error instanceof Error ? error : new Error(messageFrom(error));
         }
+      }
+
+      if (!isValidIdempotencyKey(key)) {
+        throw new Error("El pedido requiere una clave de idempotencia válida");
       }
 
       const items = state.cart
@@ -2141,9 +2154,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         etaMinutes: dineIn ? 22 : 38,
       };
 
+      localIdempotencyRef.current.set(key, order);
       setState((prev) => ({
         ...prev,
-        orders: [order, ...prev.orders],
+        orders: [order, ...prev.orders.filter((item) => item.id !== order.id)],
         cart: [],
         customer,
         activeOrderId: order.id,
@@ -2171,6 +2185,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
         status === "delivered" && courier && !existing?.paidAt
           ? updatedAt
           : undefined;
+
+      if (dataMode !== "supabase") {
+        // Modo local/demo: misma validación que update_order_status y el
+        // trigger de Postgres para no dejar el pedido en un estado inválido.
+        const allowedRoles: Role[] = [
+          "admin",
+          "superadmin",
+          "kitchen",
+          "mesero",
+          "delivery",
+        ];
+        if (!allowedRoles.includes(state.role)) return false;
+        if (courier && existing.serviceType !== "delivery") return false;
+        if (existing.status === status) return true;
+        if (
+          !orderStatusTransitionAllowed(
+            existing.serviceType,
+            existing.status,
+            status,
+            state.role,
+          )
+        ) {
+          return false;
+        }
+        setState((prev) => ({
+          ...prev,
+          orders: prev.orders.map((order) =>
+            order.id === orderId
+              ? {
+                  ...order,
+                  status,
+                  updatedAt,
+                  courier: courier ?? order.courier,
+                  paidAt: order.paidAt ?? autoPaidAt,
+                }
+              : order,
+          ),
+        }));
+        return true;
+      }
+
       setState((prev) => ({
         ...prev,
         orders: prev.orders.map((order) =>
@@ -2185,8 +2240,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : order,
         ),
       }));
-
-      if (dataMode !== "supabase") return true;
 
       const applyResult = (result: OrderStatusUpdateResult) => {
         setState((prev) => ({
@@ -2290,7 +2343,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
-    [refreshOrders, state.orders],
+    [refreshOrders, state.orders, state.role],
   );
 
   const confirmOrderWhatsApp = useCallback(
@@ -2380,6 +2433,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const key = input.idempotencyKey?.trim() || createIdempotencyKey();
+      if (!isValidIdempotencyKey(key)) return null;
+      const existingOrder = localIdempotencyRef.current.get(key);
+      if (existingOrder) return existingOrder;
+
       const items = input.items
         .filter((line) => line.quantity > 0)
         .map((line) => {
@@ -2434,9 +2492,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         waiter: input.waiter,
       };
 
+      localIdempotencyRef.current.set(key, order);
       setState((prev) => ({
         ...prev,
-        orders: [order, ...prev.orders],
+        orders: [order, ...prev.orders.filter((item) => item.id !== order.id)],
       }));
       return order;
     },

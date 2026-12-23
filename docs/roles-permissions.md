@@ -26,9 +26,9 @@ Un rol nunca debe poder hacer una operación que la otra capa le niegue.
 | Ver menú público | ✅ | ✅ | ✅ | ✅ |
 | Crear comanda de mesa (`place_order` como personal) | ❌ | ✅ | ❌ | ✅ |
 | Preparar pedido (`pending ↔ ready`) | ✅ | ✅ | ❌ | ✅ |
-| Servir mesa (`ready → delivered` en mesa) | ❌ | ✅ | ❌ | ✅ |
+| Servir mesa (`pending\|ready → delivered` en mesa) | ❌ | ✅ | ❌ | ✅ |
 | Ruta a domicilio (`ready → picked_up → on_the_way → delivered`) | ❌ | ❌ | ✅ | ✅ |
-| Confirmar WhatsApp (`confirm_order_whatsapp`) | ❌ | ✅ | ✅ | ✅ (solo `admin`) |
+| Confirmar WhatsApp (`confirm_order_whatsapp`) | ❌ | ✅ | ✅ | ✅ (`admin` y `superadmin`) |
 | Cobrar mesa o pedido (`pay_table`, `pay_order`) | ❌ | ✅ | ❌ | ✅ |
 | Liberar/reabrir mesa (`release_table`, `reopen_table`) | ❌ | ✅ | ❌ | ✅ |
 | Iniciar turno de mesero (`start_mesero_shift`) | ❌ | ✅ | ❌ | ❌ |
@@ -42,8 +42,11 @@ Notas:
 
 - El cambio de estado siempre pasa por `update_order_status`, que valida rol,
   transición y versión. No hay `UPDATE` directo sobre `orders`.
-- `confirm_order_whatsapp` no está disponible para `kitchen` ni para
-  `superadmin`; es una decisión operativa documentada.
+- `confirm_order_whatsapp` está disponible para `admin`, `superadmin`,
+  `mesero` y `delivery`, pero no para `kitchen` ni `client`. La migración
+  `20261223000400_multi_branch.sql` amplió la autorización a `superadmin`
+  (con validación de sucursal), y el frontend (`canConfirmWhatsapp`) refleja la
+  misma lista.
 - La lectura pública de productos solo muestra los disponibles; el personal ve
   todo.
 - Los pedidos creados por clientes no llegan a prepararse en cocina hasta que

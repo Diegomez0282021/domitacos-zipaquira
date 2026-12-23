@@ -35,7 +35,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261223000800_waiter_direct_serve.sql` | Permite al mesero marcar una comanda de mesa como servida directamente desde pendiente o lista, para un flujo de un solo paso. |
 | `supabase/migrations/20261223000900_security_hardening.sql` | Endurecimiento S1/S10: cada usuario solo lee su propio perfil (admin/superadmin listan todos) y la limpieza de expirados solo borra pedidos propios salvo admin/superadmin o pg_cron. |
 | `supabase/seed.sql` | Datos iniciales por sucursal: menú, 12 mesas, personal y reseñas para Centro y Norte. |
-| `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
+| `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (111 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
 | `supabase/tests/whatsapp_verification_gate.test.sql` | Pruebas pgTAP de la validación por WhatsApp y transiciones de estado. |
 | `supabase/tests/staff_shift_and_removal.test.sql` | Pruebas pgTAP de check-in, baja segura y protección del último administrador. |
@@ -308,7 +308,7 @@ En modo `supabase`:
 | Recuperar pedido pendiente | RPC `get_my_pending_order`: devuelve el último pedido no entregado propio (`customer_id = auth.uid()`) con sus ítems, aunque la RLS de lectura aún lo oculte por falta de verificación. |
 | Cobrar mesa / pedido | RPC `pay_table` / `pay_order` (atómicas). |
 | Liberar / reabrir mesa | RPC `release_table` / `reopen_table`. |
-| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `mesero` y `delivery`; registra el perfil y la hora del primer verificador. |
+| Confirmar por WhatsApp | RPC `confirm_order_whatsapp`, autorizada para `admin`, `superadmin`, `mesero` y `delivery`; valida la sucursal del pedido y registra el perfil y la hora del primer verificador. |
 | Gestionar turnos del equipo | `update` en `staff` para admin; RPC `start_mesero_shift` activa solo la ficha vinculada al perfil Mesero autenticado. |
 | Retirar un miembro | RPC `remove_staff_member`: elimina la ficha, degrada el perfil vinculado a `client` y conserva la cuenta Auth y pedidos anteriores. |
 | Subir y gestionar fotos de producto | `storage.from('product-images').upload(...)` con RLS de admin/superadmin; la galería ordenada se guarda en `product_images` vía RPC `replace_product_images` y la portada se sincroniza en `products.image`. |
@@ -337,8 +337,8 @@ select setval('public.order_code_seq', 1051, false); -- el próximo será DT-105
 
 Reglas importantes:
 
-- Solo `admin`, `mesero` y `delivery` pueden validar manualmente un mensaje de
-  WhatsApp. `kitchen`, `client` y `superadmin` no tienen ese permiso. Abrir el
+- Solo `admin`, `superadmin`, `mesero` y `delivery` pueden validar manualmente
+  un mensaje de WhatsApp. `kitchen` y `client` no tienen ese permiso. Abrir el
   enlace `wa.me` no confirma el envío ni la recepción del mensaje.
 - La confirmación se guarda con el perfil y la hora del primer verificador;
   las fechas antiguas sin perfil no habilitan el seguimiento. Los campos de

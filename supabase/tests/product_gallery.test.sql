@@ -33,11 +33,11 @@ on conflict (id) do update
 alter table public.profiles enable trigger profiles_prevent_role_escalation;
 
 insert into public.products
-  (id, name, description, price, category, image, available, popular)
+  (branch_id, id, name, description, price, category, image, available, popular)
 values
-  ('gallery-taco', 'Taco Galería', 'Producto de prueba', 10000, 'Tacos', 'images/original.jpg', true, false),
-  ('gallery-hidden', 'Taco Oculto', 'Producto de prueba', 10000, 'Tacos', 'images/original.jpg', false, false)
-on conflict (id) do nothing;
+  ('zipaquira-centro', 'gallery-taco', 'Taco Galería', 'Producto de prueba', 10000, 'Tacos', 'images/original.jpg', true, false),
+  ('zipaquira-centro', 'gallery-hidden', 'Taco Oculto', 'Producto de prueba', 10000, 'Tacos', 'images/original.jpg', false, false)
+on conflict (branch_id, id) do nothing;
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.product_images'::regclass),
@@ -70,8 +70,8 @@ select ok(
   'cover sync trigger exists'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.replace_product_images(text,jsonb)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.replace_product_images(text,jsonb)', 'EXECUTE'),
+  has_function_privilege('authenticated', 'public.replace_product_images(text,jsonb,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.replace_product_images(text,jsonb,text)', 'EXECUTE'),
   'replace_product_images is executable only by authenticated users'
 );
 select ok(
