@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   Smartphone,
   Users,
+  Volume2,
+  VolumeX,
   Wallet,
   X,
 } from "lucide-react";
@@ -37,8 +39,9 @@ import type {
   TableZone,
 } from "../types";
 import WaiterKdsBoard from "../components/WaiterKdsBoard";
-import { buildWaiterBoard, type WaiterKdsColumn } from "../lib/waiterBoard";
+import { buildWaiterBoard, newReadyOrderIds, type WaiterKdsColumn } from "../lib/waiterBoard";
 import { printThermalTickets } from "../lib/thermalTicket";
+import { getAudioContext, playWaiterBell } from "../lib/audio";
 import {
   formatClock,
   minutesAgo,
@@ -57,6 +60,16 @@ import { staffShiftLabel } from "../lib/staffManagement";
 import { createIdempotencyKey } from "../lib/orderIdempotency";
 
 const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
+
+const WAITER_SOUND_KEY = "domitacos-waiter-bell";
+
+function readWaiterSoundPreference(): boolean {
+  try {
+    return window.localStorage.getItem(WAITER_SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
 
 const CATEGORIES: Array<"Todas" | Category> = [
   "Todas",
@@ -104,6 +117,11 @@ export default function MeseroApp() {
     tableNumber: number;
     round: boolean;
   } | null>(null);
+  const [soundOn, setSoundOn] = useState(readWaiterSoundPreference);
+  const [bellPulse, setBellPulse] = useState(false);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const seenReadyRef = useRef<Set<string> | null>(null);
+  const bellTimerRef = useRef<number | null>(null);
 
   const currentStaff = useMemo(() => {
     if (!staffSession) return undefined;
@@ -182,6 +200,58 @@ export default function MeseroApp() {
   const readyOrders = waiterBoard.ready;
   const servedHistory = waiterBoard.history;
   const readyOrdersCount = readyOrders.length;
+
+  // Campana: suena solo cuando una comanda pasa a "lista" con la app abierta.
+  useEffect(() => {
+    const readyIds = readyOrders.map((order) => order.id);
+    const seen = seenReadyRef.current;
+    if (seen === null) {
+      // Al abrir la app no suena por comandas que ya estaban listas.
+      seenReadyRef.current = new Set(readyIds);
+      return;
+    }
+    const freshIds = newReadyOrderIds(seen, readyOrders);
+    readyIds.forEach((id) => seen.add(id));
+    if (freshIds.length === 0) return;
+
+    if (soundOn) {
+      const context = getAudioContext(audioContextRef);
+      if (context) playWaiterBell(context);
+    }
+    setBellPulse(true);
+    if (bellTimerRef.current) window.clearTimeout(bellTimerRef.current);
+    bellTimerRef.current = window.setTimeout(() => setBellPulse(false), 3200);
+
+    const fresh = readyOrders.filter((order) => freshIds.includes(order.id));
+    notify(
+      fresh.length === 1
+        ? `${fresh[0].code} · mesa ${fresh[0].tableNumber} lista para servir`
+        : `${fresh.length} comandas listas para servir`,
+      "success",
+    );
+  }, [readyOrders, soundOn, notify]);
+
+  useEffect(
+    () => () => {
+      if (bellTimerRef.current) window.clearTimeout(bellTimerRef.current);
+    },
+    [],
+  );
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    try {
+      window.localStorage.setItem(WAITER_SOUND_KEY, next ? "on" : "off");
+    } catch {
+      // La preferencia es best-effort; la app funciona sin almacenamiento.
+    }
+    notify(next ? "Campana activada" : "Campana silenciada", "info");
+    if (next) {
+      const context = getAudioContext(audioContextRef);
+      if (context) playWaiterBell(context);
+    }
+  };
 
   const occupiedTables = tableGroups.filter((group) => group.orders.length > 0);
   const unpaidTables = occupiedTables.filter((group) => group.bill.dueTotal > 0);
@@ -307,6 +377,20 @@ export default function MeseroApp() {
           <button
             type="button"
             className="icon-button icon-button--soft"
+            onClick={toggleSound}
+            aria-label={
+              soundOn
+                ? "Silenciar campana de comandas"
+                : "Activar campana de comandas"
+            }
+            aria-pressed={soundOn}
+            title={soundOn ? "Campana activada" : "Campana silenciada"}
+          >
+            {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
+          <button
+            type="button"
+            className={`icon-button icon-button--soft ${bellPulse ? "is-ringing" : ""}`}
             aria-label="Notificaciones"
             onClick={() =>
               notify(

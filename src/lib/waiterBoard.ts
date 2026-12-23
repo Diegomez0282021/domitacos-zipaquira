@@ -55,3 +55,26 @@ export function buildWaiterBoard(
     history,
   };
 }
+
+/**
+ * IDs de comandas que acaban de pasar a `ready` y aún no se habían visto.
+ * Sirve para sonar la campana solo con comandas nuevas, no con las que ya
+ * estaban listas al abrir la app.
+ */
+export function newReadyOrderIds(
+  previousIds: ReadonlySet<string>,
+  orders: readonly Pick<
+    Order,
+    "id" | "status" | "serviceType" | "tableReleasedAt"
+  >[],
+): string[] {
+  return orders
+    .filter(
+      (order) =>
+        order.serviceType === "dine_in" &&
+        order.status === "ready" &&
+        !order.tableReleasedAt &&
+        !previousIds.has(order.id),
+    )
+    .map((order) => order.id);
+}
