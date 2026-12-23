@@ -34,3 +34,36 @@ export function formatCountdown(ms: number): string {
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
+
+/**
+ * Hay un pedido anterior que aún espera validación por WhatsApp y todavía no
+ * expiró: antes de crear otro conviene preguntarle al cliente qué hacer.
+ */
+export function hasUnconfirmedPendingOrder(
+  order:
+    | Partial<
+        Pick<
+          Order,
+          "whatsappConfirmedAt" | "whatsappConfirmedBy" | "confirmationExpiresAt"
+        >
+      >
+    | undefined,
+  now: number,
+): boolean {
+  if (!order) return false;
+  if (
+    isWhatsappConfirmationVerified({
+      confirmedAt: order.whatsappConfirmedAt,
+      confirmedBy: order.whatsappConfirmedBy,
+    })
+  ) {
+    return false;
+  }
+  if (
+    order.confirmationExpiresAt !== undefined &&
+    order.confirmationExpiresAt <= now
+  ) {
+    return false;
+  }
+  return true;
+}
