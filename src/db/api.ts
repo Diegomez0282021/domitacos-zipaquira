@@ -10,10 +10,14 @@ import {
   type ProductImageExtension,
 } from "../lib/productImage";
 import {
+  branchFromRow,
+  branchNewsFromRow,
   orderFromRows,
   productFromRow,
   reviewFromRow,
   staffFromRow,
+  type BranchNewsRow,
+  type BranchRow,
   type OrderItemPayload,
   type OrderItemRow,
   type OrderRow,
@@ -24,7 +28,10 @@ import {
   type ReviewRow,
   type StaffRow,
 } from "./rows";
+import { DEFAULT_BRANCH_ID } from "../data";
 import type {
+  Branch,
+  BranchNews,
   Order,
   OrderStatus,
   PaymentMethod,
@@ -45,6 +52,8 @@ export interface StaffSession {
   email: string;
   role: Role;
   fullName: string;
+  /** Sucursal asignada para roles operativos (null en admin/superadmin). */
+  branchId?: string | null;
 }
 
 export const STAFF_ROLES: Role[] = [
@@ -84,17 +93,25 @@ interface OrderWithItems extends OrderRow {
 
 const ORDER_LIMIT = 2000;
 
-let tablesCache: { at: number; zones: Map<number, TableZone> } | null = null;
+const tablesCache = new Map<
+  string,
+  { at: number; zones: Map<number, TableZone> }
+>();
 
-export async function fetchTables(force = false): Promise<Map<number, TableZone>> {
-  if (!force && tablesCache && Date.now() - tablesCache.at < 5 * 60_000) {
-    return tablesCache.zones;
+export async function fetchTables(
+  force = false,
+  branchId?: string,
+): Promise<Map<number, TableZone>> {
+  const cacheKey = branchId ?? "*";
+  const cached = tablesCache.get(cacheKey);
+  if (!force && cached && Date.now() - cached.at < 5 * 60_000) {
+    return cached.zones;
   }
 
   const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from("restaurant_tables")
-    .select("number, zone");
+  let query = supabase.from("restaurant_tables").select("number, zone");
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query;
   if (error) fail(error);
   const zones = new Map<number, TableZone>();
   for (const row of (data ?? []) as Array<{ number: number; zone: string }>) {
@@ -102,8 +119,107 @@ export async function fetchTables(force = false): Promise<Map<number, TableZone>
       zones.set(row.number, row.zone);
     }
   }
-  tablesCache = { at: Date.now(), zones };
+  tablesCache.set(cacheKey, { at: Date.now(), zones });
   return zones;
+}
+
+export async function fetchBranches(): Promise<Branch[]> {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("branches")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) fail(error);
+  return ((data ?? []) as BranchRow[]).map(branchFromRow);
+}
+
+export async function fetchBranchNews(branchId?: string): Promise<BranchNews[]> {
+  const supabase = requireSupabase();
+  let query = supabase.from("branch_news").select("*");
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query.order("published_at", {
+    ascending: false,
+  });
+  if (error) fail(error);
+  return ((data ?? []) as BranchNewsRow[]).map(branchNewsFromRow);
+}
+
+export async function updateBranchRemote(branch: Branch): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("branches")
+    .update({
+      name: branch.name.trim(),
+      address: branch.address.trim(),
+      city: branch.city.trim(),
+      phone: branch.phone.trim(),
+      hours: branch.hours.trim(),
+      delivery_fee: Math.max(0, Math.round(branch.deliveryFee)),
+      is_active: branch.isActive,
+      is_new: branch.isNew,
+      sort_order: branch.sortOrder,
+    })
+    .eq("id", branch.id);
+  if (error) fail(error);
+}
+
+export async function createBranchRemote(branch: Branch): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("branches").insert({
+    id: branch.id,
+    name: branch.name.trim(),
+    address: branch.address.trim(),
+    city: branch.city.trim(),
+    phone: branch.phone.trim(),
+    hours: branch.hours.trim(),
+    delivery_fee: Math.max(0, Math.round(branch.deliveryFee)),
+    is_active: branch.isActive,
+    is_new: branch.isNew,
+    sort_order: branch.sortOrder,
+  });
+  if (error) fail(error);
+}
+
+export async function insertBranchNewsRemote(
+  news: Omit<BranchNews, "id" | "publishedAt"> & { publishedAt?: number },
+): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("branch_news").insert({
+    branch_id: news.branchId || null,
+    title: news.title.trim(),
+    body: news.body.trim(),
+    badge: news.badge?.trim() || null,
+    cta_label: news.ctaLabel?.trim() || null,
+    is_active: news.isActive,
+    ...(news.publishedAt
+      ? { published_at: new Date(news.publishedAt).toISOString() }
+      : {}),
+  });
+  if (error) fail(error);
+}
+
+export async function updateBranchNewsRemote(news: BranchNews): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase
+    .from("branch_news")
+    .update({
+      branch_id: news.branchId || null,
+      title: news.title.trim(),
+      body: news.body.trim(),
+      badge: news.badge?.trim() || null,
+      cta_label: news.ctaLabel?.trim() || null,
+      is_active: news.isActive,
+      published_at: new Date(news.publishedAt).toISOString(),
+    })
+    .eq("id", news.id);
+  if (error) fail(error);
+}
+
+export async function deleteBranchNewsRemote(id: string): Promise<void> {
+  const supabase = requireSupabase();
+  const { error } = await supabase.from("branch_news").delete().eq("id", id);
+  if (error) fail(error);
 }
 
 export async function fetchBusinessSettings(): Promise<{
@@ -141,11 +257,11 @@ export async function updateBusinessSettingsRemote(input: {
   if (error) fail(error);
 }
 
-export async function fetchProducts(): Promise<Product[]> {
+export async function fetchProducts(branchId?: string): Promise<Product[]> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from("products")
-    .select("*")
+  let productQuery = supabase.from("products").select("*");
+  if (branchId) productQuery = productQuery.eq("branch_id", branchId);
+  const { data, error } = await productQuery
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   if (error) fail(error);
@@ -154,33 +270,37 @@ export async function fetchProducts(): Promise<Product[]> {
 
   // La galería se consulta aparte para que el menú siga funcionando con
   // products.image mientras la migración de product_images no esté aplicada.
-  const { data: imageData, error: imageError } = await supabase
+  let imageQuery = supabase
     .from("product_images")
-    .select("id, product_id, image_url, storage_path, sort_order, created_at")
+    .select("id, branch_id, product_id, image_url, storage_path, sort_order, created_at");
+  if (branchId) imageQuery = imageQuery.eq("branch_id", branchId);
+  const { data: imageData, error: imageError } = await imageQuery
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (!imageError && imageData) {
     const byProduct = new Map<string, ProductImageRow[]>();
     for (const image of imageData as ProductImageRow[]) {
-      const list = byProduct.get(image.product_id) ?? [];
+      const key = `${image.branch_id ?? branchId ?? ""}:${image.product_id}`;
+      const list = byProduct.get(key) ?? [];
       list.push(image);
-      byProduct.set(image.product_id, list);
+      byProduct.set(key, list);
     }
     for (const row of rows) {
-      row.product_images = byProduct.get(row.id) ?? [];
+      const key = `${row.branch_id ?? branchId ?? ""}:${row.id}`;
+      row.product_images = byProduct.get(key) ?? [];
     }
   }
 
   return rows.map(productFromRow);
 }
 
-export async function fetchOrders(): Promise<Order[]> {
+export async function fetchOrders(branchId?: string): Promise<Order[]> {
   const supabase = requireSupabase();
-  const zones = await fetchTables();
-  const { data, error } = await supabase
-    .from("orders")
-    .select("*, order_items(*)")
+  const zones = await fetchTables(false, branchId);
+  let query = supabase.from("orders").select("*, order_items(*)");
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(ORDER_LIMIT);
   if (error) fail(error);
@@ -189,23 +309,25 @@ export async function fetchOrders(): Promise<Order[]> {
   );
 }
 
-export async function fetchStaff(): Promise<StaffMember[]> {
+export async function fetchStaff(branchId?: string): Promise<StaffMember[]> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from("staff")
-    .select("*")
-    .order("created_at", { ascending: true });
+  let query = supabase.from("staff").select("*");
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query.order("created_at", { ascending: true });
   if (error) fail(error);
   return ((data ?? []) as StaffRow[]).map(staffFromRow);
 }
 
-export async function fetchStaffAccountProfilesRemote(): Promise<
-  StaffAccountProfile[]
-> {
+export async function fetchStaffAccountProfilesRemote(
+  branchId?: string,
+): Promise<StaffAccountProfile[]> {
   const supabase = requireSupabase();
+  void branchId;
+  // Todas las cuentas de personal pueden vincularse a cualquier sucursal;
+  // el administrador decide la sede asignada en la ficha del equipo.
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, role")
+    .select("id, full_name, role, branch_id")
     .in("role", ["admin", "kitchen", "mesero", "delivery"])
     .order("full_name", { ascending: true });
   if (error) fail(error);
@@ -233,11 +355,11 @@ export async function fetchRegisteredClientsCount(): Promise<number> {
   return count ?? 0;
 }
 
-export async function fetchReviews(): Promise<Review[]> {
+export async function fetchReviews(branchId?: string): Promise<Review[]> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from("reviews")
-    .select("*")
+  let query = supabase.from("reviews").select("*");
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) fail(error);
@@ -271,7 +393,7 @@ export async function getStaffSession(): Promise<StaffSession | null> {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, role")
+    .select("id, full_name, role, branch_id")
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) fail(profileError);
@@ -284,6 +406,7 @@ export async function getStaffSession(): Promise<StaffSession | null> {
     email: user.email ?? "",
     role: row.role,
     fullName: row.full_name ?? user.email ?? "Equipo DomiTacos",
+    branchId: row.branch_id ?? null,
   };
 }
 
@@ -503,6 +626,7 @@ export async function updatePasswordRemote(password: string): Promise<void> {
 // ── Pedidos ─────────────────────────────────────────────────────────────────
 
 export interface PlaceOrderInput {
+  branchId?: string;
   serviceType: ServiceType;
   tableNumber?: number;
   customerName: string;
@@ -553,7 +677,7 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
   }
 
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("place_order", {
+  const payload: Record<string, unknown> = {
     p_service_type: input.serviceType,
     p_table_number: input.tableNumber ?? null,
     p_customer_name: input.customerName,
@@ -572,7 +696,9 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
     })),
     p_waiter: input.waiter ?? null,
     p_idempotency_key: idempotencyKey,
-  });
+  };
+  if (input.branchId) payload.p_branch_id = input.branchId;
+  const { data, error } = await supabase.rpc("place_order", payload);
   if (error) {
     if (error.code === "42501") {
       throw new Error("La clave de idempotencia no pertenece a esta sesión.");
@@ -580,14 +706,16 @@ export async function placeOrderRemote(input: PlaceOrderInput): Promise<Order> {
     fail(error);
   }
 
-  const payload = parseOrderPayload(data);
-  if (!payload) {
+  const parsed = parseOrderPayload(data);
+  if (!parsed) {
     throw new Error("La base de datos no devolvió el pedido creado.");
   }
   // Si falla la lectura de mesas, no perdemos el pedido ya creado: la zona
   // se resuelve con el mapa local de respaldo.
-  const zones = await fetchTables().catch(() => new Map<number, TableZone>());
-  return orderFromRows(payload.order, payload.items, zones);
+  const zones = await fetchTables(false, input.branchId).catch(
+    () => new Map<number, TableZone>(),
+  );
+  return orderFromRows(parsed.order, parsed.items, zones);
 }
 
 export async function placeTableOrderRemote(
@@ -596,6 +724,7 @@ export async function placeTableOrderRemote(
   const idempotencyKey =
     input.idempotencyKey?.trim() || createIdempotencyKey();
   return placeOrderRemote({
+    branchId: input.branchId,
     serviceType: "dine_in",
     tableNumber: input.tableNumber,
     customerName: input.customerName,
@@ -612,14 +741,20 @@ export async function placeTableOrderRemote(
 }
 
 /** Pedido propio no entregado, recuperado aunque la RLS aún no lo exponga. */
-export async function getPendingOrderRemote(): Promise<Order | null> {
+export async function getPendingOrderRemote(
+  branchId?: string,
+): Promise<Order | null> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("get_my_pending_order");
+  const { data, error } = branchId
+    ? await supabase.rpc("get_my_pending_order", { p_branch_id: branchId })
+    : await supabase.rpc("get_my_pending_order");
   if (error) fail(error);
   const payload = parseOrderPayload(data);
   if (!payload) return null;
 
-  const zones = await fetchTables().catch(() => new Map<number, TableZone>());
+  const zones = await fetchTables(false, branchId).catch(
+    () => new Map<number, TableZone>(),
+  );
   return orderFromRows(payload.order, payload.items, zones);
 }
 
@@ -728,16 +863,19 @@ export async function updateOrderStatusRemote(
   courier?: string,
   paidAt?: number,
   expectedVersion?: number,
+  branchId?: string,
 ): Promise<OrderStatusUpdateResult> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("update_order_status", {
+  const payload: Record<string, unknown> = {
     p_order_id: orderId,
     p_status: status,
     p_courier: courier ?? null,
     p_paid_at:
       paidAt !== undefined ? new Date(paidAt).toISOString() : null,
     p_expected_version: expectedVersion ?? null,
-  });
+  };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("update_order_status", payload);
   if (error) {
     const mapped = orderStatusErrorMessage(error);
     if (mapped) {
@@ -794,12 +932,15 @@ export async function confirmWhatsappRemote(
 export async function payTableRemote(
   tableNumber: number,
   method: PaymentMethod,
+  branchId?: string,
 ): Promise<number> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("pay_table", {
+  const payload: Record<string, unknown> = {
     p_table_number: tableNumber,
     p_method: method,
-  });
+  };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("pay_table", payload);
   if (error) fail(error);
   return Number(data ?? 0);
 }
@@ -807,30 +948,39 @@ export async function payTableRemote(
 export async function payOrderRemote(
   orderId: string,
   method: PaymentMethod,
+  branchId?: string,
 ): Promise<number> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("pay_order", {
+  const payload: Record<string, unknown> = {
     p_order_id: orderId,
     p_method: method,
-  });
+  };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("pay_order", payload);
   if (error) fail(error);
   return Number(data ?? 0);
 }
 
-export async function releaseTableRemote(tableNumber: number): Promise<boolean> {
+export async function releaseTableRemote(
+  tableNumber: number,
+  branchId?: string,
+): Promise<boolean> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("release_table", {
-    p_table_number: tableNumber,
-  });
+  const payload: Record<string, unknown> = { p_table_number: tableNumber };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("release_table", payload);
   if (error) fail(error);
   return Boolean(data);
 }
 
-export async function reopenTableRemote(tableNumber: number): Promise<boolean> {
+export async function reopenTableRemote(
+  tableNumber: number,
+  branchId?: string,
+): Promise<boolean> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("reopen_table", {
-    p_table_number: tableNumber,
-  });
+  const payload: Record<string, unknown> = { p_table_number: tableNumber };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("reopen_table", payload);
   if (error) fail(error);
   return Boolean(data);
 }
@@ -839,6 +989,7 @@ export async function reopenTableRemote(tableNumber: number): Promise<boolean> {
 
 export async function upsertProductRemote(product: Product): Promise<void> {
   const supabase = requireSupabase();
+  const branchId = product.branchId ?? DEFAULT_BRANCH_ID;
   const gallery = product.images
     ? product.images.filter((image) => Boolean(image.url?.trim()))
     : null;
@@ -848,6 +999,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
   const { data: current, error: readError } = await supabase
     .from("products")
     .select("sort_order, image")
+    .eq("branch_id", branchId)
     .eq("id", product.id)
     .maybeSingle();
   if (readError) fail(readError);
@@ -864,6 +1016,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
     const { data: existing, error: existingError } = await supabase
       .from("product_images")
       .select("image_url, storage_path")
+      .eq("branch_id", branchId)
       .eq("product_id", product.id);
     if (existingError) fail(existingError);
     previousPaths = [
@@ -884,6 +1037,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
     const { data: last, error: lastError } = await supabase
       .from("products")
       .select("sort_order")
+      .eq("branch_id", branchId)
       .order("sort_order", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -893,6 +1047,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
 
   const { error } = await supabase.from("products").upsert(
     {
+      branch_id: branchId,
       id: product.id,
       name: product.name,
       description: product.description,
@@ -906,12 +1061,12 @@ export async function upsertProductRemote(product: Product): Promise<void> {
       prep_time: product.prepTime,
       sort_order: sortOrder,
     },
-    { onConflict: "id" },
+    { onConflict: "branch_id,id" },
   );
   if (error) fail(error);
 
   if (gallery !== null) {
-    await replaceProductImagesRemote(product.id, gallery);
+    await replaceProductImagesRemote(product.id, gallery, branchId);
     const desiredPaths = new Set(
       gallery
         .map((image) => image.storagePath ?? productImageStoragePath(image.url))
@@ -926,6 +1081,7 @@ export async function upsertProductRemote(product: Product): Promise<void> {
 export async function replaceProductImagesRemote(
   productId: string,
   images: ProductImage[],
+  branchId?: string,
 ): Promise<void> {
   const supabase = requireSupabase();
   const payload = images
@@ -936,10 +1092,12 @@ export async function replaceProductImagesRemote(
         image.storagePath ?? productImageStoragePath(image.url) ?? null,
       sort_order: index,
     }));
-  const { error } = await supabase.rpc("replace_product_images", {
+  const rpcPayload: Record<string, unknown> = {
     p_product_id: productId,
     p_images: payload,
-  });
+  };
+  if (branchId) rpcPayload.p_branch_id = branchId;
+  const { error } = await supabase.rpc("replace_product_images", rpcPayload);
   if (error) {
     if (
       String(error.code) === "42501" ||
@@ -1034,20 +1192,27 @@ export async function uploadProductImageRemote(
     .publicUrl;
 }
 
-export async function deleteProductRemote(productId: string): Promise<void> {
+export async function deleteProductRemote(
+  productId: string,
+  branchId?: string,
+): Promise<void> {
   const supabase = requireSupabase();
 
-  const { data: productRow, error: productError } = await supabase
+  let productQuery = supabase
     .from("products")
     .select("image")
-    .eq("id", productId)
-    .maybeSingle();
+    .eq("id", productId);
+  if (branchId) productQuery = productQuery.eq("branch_id", branchId);
+  const { data: productRow, error: productError } =
+    await productQuery.maybeSingle();
   if (productError) fail(productError);
 
-  const { data: galleryRows, error: galleryError } = await supabase
+  let galleryQuery = supabase
     .from("product_images")
     .select("image_url, storage_path")
     .eq("product_id", productId);
+  if (branchId) galleryQuery = galleryQuery.eq("branch_id", branchId);
+  const { data: galleryRows, error: galleryError } = await galleryQuery;
   if (galleryError) fail(galleryError);
 
   const paths = [
@@ -1062,7 +1227,9 @@ export async function deleteProductRemote(productId: string): Promise<void> {
     ),
   ];
 
-  const { error } = await supabase.from("products").delete().eq("id", productId);
+  let deleteQuery = supabase.from("products").delete().eq("id", productId);
+  if (branchId) deleteQuery = deleteQuery.eq("branch_id", branchId);
+  const { error } = await deleteQuery;
   if (error) fail(error);
   await deleteUnusedProductImagesRemote(paths);
 }
@@ -1070,12 +1237,15 @@ export async function deleteProductRemote(productId: string): Promise<void> {
 export async function setProductAvailabilityRemote(
   productId: string,
   available: boolean,
+  branchId?: string,
 ): Promise<void> {
   const supabase = requireSupabase();
-  const { error } = await supabase
+  let query = supabase
     .from("products")
     .update({ available })
     .eq("id", productId);
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { error } = await query;
   if (error) fail(error);
 }
 
@@ -1084,6 +1254,7 @@ export async function setProductAvailabilityRemote(
 export async function insertStaffRemote(member: StaffMember): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from("staff").insert({
+    branch_id: member.branchId ?? DEFAULT_BRANCH_ID,
     profile_id: member.profileId ?? null,
     name: member.name,
     role: member.role,
@@ -1115,6 +1286,7 @@ export async function updateStaffMemberRemote(
   const { error } = await supabase
     .from("staff")
     .update({
+      ...(member.branchId ? { branch_id: member.branchId } : {}),
       profile_id: member.profileId ?? null,
       name: member.name.trim(),
       phone: member.phone.trim(),
@@ -1125,11 +1297,14 @@ export async function updateStaffMemberRemote(
   if (error) fail(error);
 }
 
-export async function removeStaffMemberRemote(staffId: string): Promise<boolean> {
+export async function removeStaffMemberRemote(
+  staffId: string,
+  branchId?: string,
+): Promise<boolean> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase.rpc("remove_staff_member", {
-    p_staff_id: staffId,
-  });
+  const payload: Record<string, unknown> = { p_staff_id: staffId };
+  if (branchId) payload.p_branch_id = branchId;
+  const { data, error } = await supabase.rpc("remove_staff_member", payload);
   if (error) fail(error);
   return Boolean(data);
 }
@@ -1144,6 +1319,7 @@ export async function startMeseroShiftRemote(): Promise<boolean> {
 // ── Reseñas ─────────────────────────────────────────────────────────────────
 
 export async function insertReviewRemote(review: {
+  branchId?: string;
   name: string;
   rating: number;
   comment: string;
@@ -1151,6 +1327,7 @@ export async function insertReviewRemote(review: {
 }): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from("reviews").insert({
+    ...(review.branchId ? { branch_id: review.branchId } : {}),
     name: review.name,
     rating: Math.min(5, Math.max(1, Math.round(review.rating))),
     comment: review.comment,
@@ -1159,8 +1336,13 @@ export async function insertReviewRemote(review: {
   if (error) fail(error);
 }
 
-export async function deleteReviewRemote(reviewId: string): Promise<void> {
+export async function deleteReviewRemote(
+  reviewId: string,
+  branchId?: string,
+): Promise<void> {
   const supabase = requireSupabase();
-  const { error } = await supabase.from("reviews").delete().eq("id", reviewId);
+  let query = supabase.from("reviews").delete().eq("id", reviewId);
+  if (branchId) query = query.eq("branch_id", branchId);
+  const { error } = await query;
   if (error) fail(error);
 }

@@ -27,6 +27,7 @@ import {
   Leaf,
   Loader2,
   MapPin,
+  Megaphone,
   MessageCircle,
   Minus,
   PackageCheck,
@@ -57,12 +58,14 @@ import {
   useToast,
 } from "../components/UI";
 import type {
+  Branch,
   CartLine,
   Category,
   CustomerDetails,
   Order,
   PaymentMethod,
   Product,
+  StoreInfo,
 } from "../types";
 import {
   CLIENT_DINE_IN_STEPS,
@@ -76,7 +79,6 @@ import {
   statusProgress,
   timeAgo,
 } from "../lib";
-import { DELIVERY_FEE, STORE } from "../data";
 import { Cactus, PapelPicado, Pinata } from "../components/Fiesta";
 import {
   AgaveIcon,
@@ -129,6 +131,14 @@ const badgeLabel = (badge?: string) => {
   if (value.includes("nuevo")) return "Nuevo";
   return badge;
 };
+
+const shortCity = (city?: string) =>
+  city?.split(",")[0]?.trim() || "Zipaquirá";
+
+const eligibleBranches = (branches: Branch[]) =>
+  branches
+    .filter((branch) => branch.isActive)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
 const paymentMethodOptions: Array<{
   id: PaymentMethod;
@@ -274,8 +284,13 @@ export default function ClientApp() {
     addToCart,
     ready,
     clearTrackingRequest,
+    activeBranch,
+    branchConfirmed,
+    chooseBranch,
+    storeInfo,
   } = useApp();
   const { notify } = useToast();
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [page, setPage] = useState<ClientPage>(() =>
     window.history.state?.[CLIENT_HISTORY_KEY] === "tracking" ? "tracking" : "home",
   );
@@ -498,6 +513,7 @@ export default function ClientApp() {
         onMenu={() => goToSection("menu")}
         onStory={() => goToSection("story")}
         onHome={goHome}
+        onBranch={() => setBranchModalOpen(true)}
       />
       {page === "home" && <PapelPicado />}
 
@@ -519,6 +535,8 @@ export default function ClientApp() {
               onTrack={() => openRecoveredCheckout(pendingOrder)}
             />
           )}
+
+          <BranchNewsSection onOrder={() => goToSection("menu")} />
 
           <section className="menu-section" id="menu">
             <div className="menu-section__head">
@@ -708,6 +726,17 @@ export default function ClientApp() {
           goHome();
         }}
       />
+      <BranchSwitcherModal
+        open={!branchConfirmed || branchModalOpen}
+        required={!branchConfirmed}
+        branches={state.branches.length ? state.branches : []}
+        activeBranchId={state.activeBranchId}
+        activeBranch={activeBranch}
+        storeInfo={storeInfo}
+        cartCount={cartItems}
+        onChoose={chooseBranch}
+        onClose={() => setBranchModalOpen(false)}
+      />
     </div>
   );
 }
@@ -720,6 +749,7 @@ function ClientHeader({
   onMenu,
   onStory,
   onHome,
+  onBranch,
 }: {
   cartCount: number;
   activeOrder: Order | undefined;
@@ -728,8 +758,12 @@ function ClientHeader({
   onMenu: () => void;
   onStory: () => void;
   onHome: () => void;
+  onBranch: () => void;
 }) {
+  const { activeBranch, storeInfo } = useApp();
   const canInstall = !window.matchMedia("(display-mode: standalone)").matches;
+  const branchName = activeBranch?.name ?? storeInfo.name;
+  const branchLabel = branchName.replace(/^DomiTacos\s+/i, "");
   return (
     <header className="client-header">
       <div className="client-header__inner">
@@ -753,13 +787,20 @@ function ClientHeader({
         </nav>
 
         <div className="client-header__actions">
-          <span className="location-chip">
+          <button
+            type="button"
+            className="location-chip location-chip--button"
+            onClick={onBranch}
+            title="Cambiar de sucursal"
+          >
             <MapPin size={15} />
             <span>
-              <small>Estamos en</small>
-              <strong>Zipaquirá</strong>
+              <small>Sucursal</small>
+              <strong>{branchLabel}</strong>
             </span>
-          </span>
+            <em className="location-chip__change">Cambiar sede</em>
+            <ChevronDown size={14} />
+          </button>
           <ThemeToggle />
           <div className="header-role">
             <RoleSwitcher />
@@ -842,20 +883,23 @@ function FlavorStrip() {
 }
 
 function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }) {
+  const { activeBranch, storeInfo } = useApp();
+  const city = shortCity(activeBranch?.city ?? storeInfo.city);
+  const branchName = activeBranch?.name ?? storeInfo.name;
   return (
     <section className="hero">
       <div className="hero__inner">
         <div className="hero__copy">
           <span className="hero__eyebrow">
             <Flame size={13} />
-            Taquería mexicana · Zipaquirá
+            Taquería mexicana · {branchName}
           </span>
           <h1>
             Tacos con <em>alma mexicana</em>, directo a tu puerta.
           </h1>
           <p className="hero__lede">
             Masa nixtamalizada, carbón y salsas de la casa. Domicilios en
-            Zipaquirá, recién hechos y bien empacados.
+            {city}, recién hechos y bien empacados.
           </p>
           <div className="hero__actions">
             <button type="button" className="btn btn--primary btn--lg" onClick={onOrder}>
@@ -884,8 +928,8 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
             <div>
               <Bike size={16} />
               <span>
-                <strong>$6.000</strong>
-                <small>Domicilio Zipaquirá</small>
+                <strong>{money(storeInfo.deliveryFee ?? 0)}</strong>
+                <small>Domicilio {city}</small>
               </span>
             </div>
           </div>
@@ -1056,7 +1100,7 @@ function ProductCard({
 }
 
 function ReviewsSection() {
-  const { state, addReview } = useApp();
+  const { state, addReview, activeBranch, storeInfo } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
@@ -1066,6 +1110,7 @@ function ReviewsSection() {
   const reviews = [...state.reviews]
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 6);
+  const city = shortCity(activeBranch?.city ?? storeInfo.city);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -1090,7 +1135,7 @@ function ReviewsSection() {
         <div>
           <span className="eyebrow">
             <span className="eyebrow__line" />
-            Hecho en Zipaquirá
+            Hecho en {city}
           </span>
           <h2>
             Vecinos que <em>vuelven.</em>
@@ -1122,7 +1167,7 @@ function ReviewsSection() {
                 </span>
                 <span>
                   <strong>{review.name}</strong>
-                  <small>Zipaquirá</small>
+                  <small>{city}</small>
                 </span>
                 <Quote className="review-card__quote" size={18} aria-hidden="true" />
               </div>
@@ -1576,7 +1621,7 @@ function CartDrawer({
   onCheckout: () => void;
   onMenu: () => void;
 }) {
-  const { state, setCartQuantity, setCartLineNotes, removeCartLine } = useApp();
+  const { state, storeInfo, setCartQuantity, setCartLineNotes, removeCartLine } = useApp();
   const lines = state.cart
     .map((line) => {
       const product = state.products.find((item) => item.id === line.productId);
@@ -1585,7 +1630,7 @@ function CartDrawer({
     .filter((line): line is CartLine & { product: Product } => line !== null);
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   // El panel del cliente trabaja solo con domicilios.
-  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_FEE;
+  const deliveryFee = subtotal === 0 ? 0 : (storeInfo.deliveryFee ?? 0);
 
   return (
     <Modal
@@ -1630,9 +1675,9 @@ function CartDrawer({
             <div className="free-shipping__top">
               <span>
                 <Bike size={14} />
-                Domicilio Zipaquirá
+                Domicilio {shortCity(storeInfo.city)}
               </span>
-              <strong>{money(DELIVERY_FEE)}</strong>
+              <strong>{money(storeInfo.deliveryFee ?? 0)}</strong>
             </div>
             <p className="free-shipping__hint">
               Costo fijo de domicilio · Se suma al total del pedido
@@ -1927,7 +1972,7 @@ function CheckoutFlow({
     .filter((line): line is CartLine & { product: Product } => line !== null);
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   // El cliente solo puede pedir a domicilio.
-  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_FEE;
+  const deliveryFee = subtotal === 0 ? 0 : (storeInfo.deliveryFee ?? 0);
   const tipAmount = Math.round((subtotal * tipPercent) / 100);
   const total = subtotal + deliveryFee + tipAmount;
 
@@ -1949,7 +1994,7 @@ function CheckoutFlow({
         !Number.isFinite(details.addressLongitude))
     ) {
       next.address =
-        "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.";
+        "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de la zona de entrega.";
     }
     if (
       requiresDeliveryInstructions(address) &&
@@ -2028,7 +2073,7 @@ function CheckoutFlow({
   useEffect(() => {
     if (addressAttempts < 2 || addressHintShown) return;
     notify(
-      "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de Zipaquirá.",
+      "Selecciona una dirección sugerida para confirmar que tu domicilio está dentro de la zona de entrega.",
       "info",
     );
     setAddressHintShown(true);
@@ -2469,7 +2514,7 @@ function CheckoutFlow({
                     <small>
                       {deliveryMode === "scheduled"
                         ? "Coordinaremos tu pedido para esa franja."
-                        : `Domicilio ${money(DELIVERY_FEE)} · Preparamos todo al momento.`}
+                        : `Domicilio ${money(deliveryFee)} · Preparamos todo al momento.`}
                     </small>
                   </span>
                 </div>
@@ -2717,9 +2762,12 @@ export function OrderSuccess({
   onHome: () => void;
   onCancelOrder: (restoreCart: boolean) => Promise<boolean>;
 }) {
-  const { state } = useApp();
+  const { state, storeInfo } = useApp();
   const { notify } = useToast();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
+  const branchContact = storeInfo
+    ? { name: storeInfo.name, phone: storeInfo.phone }
+    : undefined;
   const dineIn = liveOrder.serviceType === "dine_in";
   const confirmed = isWhatsappConfirmationVerified({
     confirmedAt: liveOrder.whatsappConfirmedAt,
@@ -2833,7 +2881,7 @@ export function OrderSuccess({
           className={`order-success__whatsapp ${confirmed ? "is-confirmed" : ""} ${
             expired ? "is-expired" : ""
           }`}
-          href={buildRestaurantOrderWhatsAppLink(liveOrder)}
+          href={buildRestaurantOrderWhatsAppLink(liveOrder, branchContact)}
           target="_blank"
           rel="noreferrer"
           aria-disabled={expired}
@@ -3005,7 +3053,7 @@ function TrackingPage({
   onMenu: () => void;
   onOpenCart: () => void;
 }) {
-  const { addReview, replaceCart, state } = useApp();
+  const { addReview, replaceCart, state, storeInfo } = useApp();
   const { notify } = useToast();
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
@@ -3179,7 +3227,7 @@ function TrackingPage({
                     </small>
                   </div>
                   <div className="courier-card__actions">
-                    <a href="tel:3105552214" className="icon-button icon-button--soft" aria-label="Llamar al local">
+                    <a href={`tel:${storeInfo.phone.replace(/\D/g, "")}`} className="icon-button icon-button--soft" aria-label="Llamar al local">
                       <Phone size={16} />
                     </a>
                     <button
@@ -3367,7 +3415,7 @@ function TrackingPage({
                     <MessageCircle size={15} />
                     ¿Algo no te cuadra?
                   </span>
-                  <a href="tel:3105552214">Habla con nosotros</a>
+                  <a href={`tel:${storeInfo.phone.replace(/\D/g, "")}`}>Habla con nosotros</a>
                 </div>
               )}
             </div>
@@ -3444,9 +3492,13 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
+  const { storeInfo } = useApp();
   const { notify } = useToast();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
+  const branchContact = storeInfo
+    ? { name: storeInfo.name, phone: storeInfo.phone }
+    : undefined;
 
   const markSent = () => {
     if (messageSent) return;
@@ -3467,7 +3519,7 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
         </p>
         <div className="whatsapp-verify-card__actions">
           <a
-            href={buildRestaurantOrderWhatsAppLink(order)}
+            href={buildRestaurantOrderWhatsAppLink(order, branchContact)}
             target="_blank"
             rel="noreferrer"
             className="btn btn--primary btn--sm"
@@ -3504,6 +3556,7 @@ function TrackingStatusCard({
   progress: number;
   delivered: boolean;
 }) {
+  const { storeInfo } = useApp();
   const dineIn = order.serviceType === "dine_in";
   const percent = delivered ? 100 : Math.min(100, Math.round(((progress + 1) / 5) * 100));
 
@@ -3538,7 +3591,7 @@ function TrackingStatusCard({
         <div>
           <small>{dineIn ? "Mesa" : "Dirección"}</small>
           <strong>{dineIn ? `Mesa ${order.tableNumber}` : order.address}</strong>
-          <span>{dineIn ? order.tableZone : STORE.city}</span>
+          <span>{dineIn ? order.tableZone : shortCity(storeInfo?.city)}</span>
         </div>
         <div>
           <small>Estado actual</small>
@@ -3568,7 +3621,7 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
         <div className="client-footer__brand">
           <Brand tone="dark" />
           <p>
-            Taquería de barrio en Zipaquirá. Tacos artesanales, masa nixtamalizada y
+            Taquería de barrio en {shortCity(storeInfo.city)}. Tacos artesanales, masa nixtamalizada y
             fuego de verdad; entregados directo en tu puerta.
           </p>
           <span className="client-footer__seal">
@@ -3582,7 +3635,7 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
             <a href="https://instagram.com/domitacos" target="_blank" rel="noreferrer" aria-label="Instagram">
               <Instagram size={16} />
             </a>
-            <a href={buildGeneralWhatsAppLink()} target="_blank" rel="noreferrer" aria-label="WhatsApp">
+            <a href={buildGeneralWhatsAppLink(undefined, storeInfo.phone)} target="_blank" rel="noreferrer" aria-label="WhatsApp">
               <MessageCircle size={16} />
             </a>
           </div>
@@ -3659,5 +3712,245 @@ function MobileNav({
         <span>Pedido</span>
       </button>
     </nav>
+  );
+}
+
+function BranchNewsSection({ onOrder }: { onOrder: () => void }) {
+  const { state, activeBranch, storeInfo } = useApp();
+  const news = state.branchNews
+    .filter(
+      (item) => item.branchId === state.activeBranchId && item.isActive,
+    )
+    .sort((a, b) => b.publishedAt - a.publishedAt);
+
+  if (!news.length) return null;
+
+  return (
+    <section className="branch-news" aria-label="Novedades de la sucursal">
+      <div className="branch-news__head">
+        <span className="eyebrow eyebrow--small">
+          <span className="eyebrow__line" />
+          Novedades de {activeBranch?.name ?? storeInfo?.name ?? "tu sucursal"}
+        </span>
+      </div>
+      <div className="branch-news__grid">
+        {news.map((item) => (
+          <article className="branch-news-card" key={item.id}>
+            {item.badge && (
+              <span className="branch-news-card__badge">
+                <Megaphone size={12} />
+                {item.badge}
+              </span>
+            )}
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+            {item.ctaLabel && (
+              <button type="button" className="btn btn--outline btn--sm" onClick={onOrder}>
+                {item.ctaLabel}
+                <ArrowRight size={14} />
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BranchSwitcherModal({
+  open,
+  required,
+  branches,
+  activeBranchId,
+  activeBranch,
+  storeInfo,
+  cartCount,
+  onChoose,
+  onClose,
+}: {
+  open: boolean;
+  required: boolean;
+  branches: Branch[];
+  activeBranchId: string;
+  activeBranch: Branch | undefined;
+  storeInfo: StoreInfo;
+  cartCount: number;
+  onChoose: (branchId: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [confirmBranch, setConfirmBranch] = useState<Branch | null>(null);
+  const [choosingId, setChoosingId] = useState<string | null>(null);
+  const options = eligibleBranches(branches);
+
+  useEffect(() => {
+    if (!open) {
+      setConfirmBranch(null);
+      setChoosingId(null);
+    }
+  }, [open]);
+
+  const selectBranch = async (branch: Branch) => {
+    if (choosingId) return;
+    if (branch.id === activeBranchId && !required) {
+      onClose();
+      return;
+    }
+    if (branch.id !== activeBranchId && cartCount > 0) {
+      setConfirmBranch(branch);
+      return;
+    }
+    setChoosingId(branch.id);
+    try {
+      await onChoose(branch.id);
+      setConfirmBranch(null);
+      onClose();
+    } finally {
+      setChoosingId(null);
+    }
+  };
+
+  const confirmSwitch = async () => {
+    if (!confirmBranch || choosingId) return;
+    setChoosingId(confirmBranch.id);
+    try {
+      await onChoose(confirmBranch.id);
+      setConfirmBranch(null);
+      onClose();
+    } finally {
+      setChoosingId(null);
+    }
+  };
+
+  const close = () => {
+    if (required) return;
+    setConfirmBranch(null);
+    onClose();
+  };
+
+  if (!options.length) return null;
+
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      className="branch-switcher"
+      label={required ? "Elegir sucursal" : "Cambiar sucursal"}
+    >
+      <div className="branch-switcher__head">
+        <span className="branch-switcher__icon">
+          <MapPin size={22} />
+        </span>
+        <div>
+          <span className="eyebrow eyebrow--small">
+            {required ? "Elige tu sucursal" : "Sucursal de pedido"}
+          </span>
+          <h2>
+            {required
+              ? "¿Desde qué sucursal quieres pedir?"
+              : "Cambiar de sucursal"}
+          </h2>
+          <p>
+            {required
+              ? "Cada sucursal tiene su propio menú, disponibilidad y domicilio. Elige una para continuar."
+              : `Estás pidiendo en ${activeBranch?.name ?? storeInfo.name}.`}
+          </p>
+        </div>
+        {!required && (
+          <button
+            type="button"
+            className="icon-button"
+            onClick={close}
+            aria-label="Cerrar selector de sucursal"
+          >
+            <X size={18} />
+          </button>
+        )}
+      </div>
+
+      <div className="branch-switcher__list">
+        {options.map((branch) => {
+          const isActive = branch.id === activeBranchId;
+          return (
+            <button
+              key={branch.id}
+              type="button"
+              className={`branch-option ${isActive ? "is-active" : ""}`}
+              onClick={() => void selectBranch(branch)}
+              aria-pressed={isActive}
+            >
+              <span className="branch-option__radio" aria-hidden="true">
+                {isActive && <Check size={13} />}
+              </span>
+              <span className="branch-option__body">
+                <span className="branch-option__title">
+                  <strong>{branch.name}</strong>
+                  {branch.isNew && <em>Nueva</em>}
+                  {isActive && <small>Seleccionada</small>}
+                </span>
+                <span className="branch-option__address">
+                  <MapPin size={13} />
+                  <span>
+                    {branch.address}, {branch.city}
+                  </span>
+                </span>
+                <span className="branch-option__meta">
+                  <span>
+                    <Bike size={13} /> Domicilio {money(branch.deliveryFee)}
+                  </span>
+                  {branch.phone && (
+                    <span>
+                      <Phone size={13} /> {branch.phone}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span className="branch-option__cta">
+                {isActive ? "Pedir aquí" : "Elegir"}
+                <ChevronRight size={15} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {confirmBranch ? (
+        <div className="branch-switcher__warning" role="alert">
+          <span>
+            <strong>Tu carrito se vaciará al cambiar a {confirmBranch.name}.</strong>
+            <small>
+              Tienes {cartCount} {cartCount === 1 ? "producto" : "productos"} en el
+              pedido de {activeBranch?.name ?? storeInfo.name}. El menú y la
+              disponibilidad son distintos en cada sucursal.
+            </small>
+          </span>
+          <div className="branch-switcher__warning-actions">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setConfirmBranch(null)}
+              disabled={Boolean(choosingId)}
+            >
+              Mantener sucursal
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              onClick={() => void confirmSwitch()}
+              disabled={Boolean(choosingId)}
+            >
+              {choosingId ? "Cambiando…" : "Cambiar y vaciar carrito"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        required && (
+          <p className="branch-switcher__hint">
+            <MapPin size={14} />
+            Ambas sucursales están en Zipaquirá. Puedes cambiar de sucursal
+            después, pero si tienes productos en el carrito se vaciará.
+          </p>
+        )
+      )}
+    </Modal>
   );
 }

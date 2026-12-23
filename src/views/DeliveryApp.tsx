@@ -23,7 +23,9 @@ import {
 } from "lucide-react";
 import { useApp } from "../store";
 import { Avatar, Brand, Modal, RoleSwitcher, StatusBadge, useToast } from "../components/UI";
-import type { Order } from "../types";
+import BranchSwitcher from "../components/BranchSwitcher";
+import { seedBranches } from "../data";
+import type { Branch, Order } from "../types";
 import {
   PAYMENT_LABELS,
   formatClock,
@@ -40,6 +42,18 @@ import { buildCustomerWhatsAppChatLink } from "../lib/whatsapp";
 
 const COURIER = "Diego Ramírez";
 
+function resolvePickupBranch(
+  branches: Branch[],
+  activeBranch: Branch | undefined,
+  order: Order,
+): Branch | undefined {
+  const list = branches.length ? branches : seedBranches;
+  return (
+    list.find((branch) => branch.id === (order.branchId ?? activeBranch?.id)) ??
+    activeBranch
+  );
+}
+
 function formatShiftMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
@@ -52,6 +66,7 @@ export default function DeliveryApp() {
   const {
     state,
     storeInfo,
+    activeBranch,
     staffSession,
     canConfirmOrderWhatsApp,
     updateOrderStatus,
@@ -281,6 +296,7 @@ export default function DeliveryApp() {
           <span className="courier-online">
             <span className="live-dot" /> Conectado
           </span>
+          <BranchSwitcher />
           <RoleSwitcher />
           <button type="button" className="icon-button icon-button--soft" aria-label="Notificaciones" onClick={() => notify("No tienes notificaciones nuevas", "info")}>
             <MessageCircle size={17} />
@@ -296,6 +312,27 @@ export default function DeliveryApp() {
       </header>
 
       <main className="delivery-content">
+        <div className="delivery-pickup-banner" role="status">
+          <span className="delivery-pickup-banner__icon">
+            <Store size={19} />
+          </span>
+          <div className="delivery-pickup-banner__copy">
+            <small>Sucursal de recogida</small>
+            <strong>{storeInfo.name}</strong>
+            <span>
+              <MapPin size={13} /> {storeInfo.address}, {storeInfo.city}
+            </span>
+          </div>
+          {storeInfo.phone && (
+            <a
+              href={`tel:${storeInfo.phone.replace(/\s+/g, "")}`}
+              className="btn btn--outline btn--sm delivery-pickup-banner__call"
+            >
+              <Phone size={14} /> {storeInfo.phone}
+            </a>
+          )}
+        </div>
+
         <div className="delivery-head">
           <div>
             <span className="eyebrow eyebrow--small">
@@ -605,6 +642,16 @@ function ReadyOrderCard({
   onAccept: () => void;
   onOpen: () => void;
 }) {
+  const { state, activeBranch, storeInfo } = useApp();
+  const pickupBranch = resolvePickupBranch(
+    state.branches,
+    activeBranch,
+    order,
+  );
+  const pickupName = pickupBranch?.name ?? storeInfo.name;
+  const pickupAddress = pickupBranch
+    ? `${pickupBranch.address}, ${pickupBranch.city}`
+    : `${storeInfo.address}, ${storeInfo.city}`;
   const notes = order.items.filter((item) => item.notes);
   return (
     <article className="delivery-card delivery-card--ready">
@@ -637,7 +684,10 @@ function ReadyOrderCard({
           <div className="delivery-route-labels">
             <span>
               <small>Recoge en</small>
-              DomiTacos Zipaquirá
+              {pickupName}
+              <em className="delivery-pickup-address">
+                <MapPin size={11} /> {pickupAddress}
+              </em>
             </span>
             <span>
               <small>Entrega en</small>
@@ -898,8 +948,11 @@ function DeliveryOrderModal({
   onDeliver: (order: Order) => void;
   onAccept: (order: Order) => void;
 }) {
-  const { state, staffSession } = useApp();
+  const { state, staffSession, activeBranch, storeInfo } = useApp();
   const { notify } = useToast();
+  const pickupBranchForOrder = order
+    ? resolvePickupBranch(state.branches, activeBranch, order)
+    : undefined;
   const [confirmingWhatsApp, setConfirmingWhatsApp] = useState(false);
   if (!order) return null;
   const isReady = order.status === "ready";
@@ -963,6 +1016,30 @@ function DeliveryOrderModal({
         <a href={`tel:${order.phone}`} className="btn btn--outline btn--sm">
           <Phone size={14} /> Llamar
         </a>
+      </div>
+
+      <div className="drawer-section">
+        <span className="drawer-label">Sucursal de recogida</span>
+        <div className="delivery-detail__pickup">
+          <span className="delivery-detail__address-icon"><Store size={17} /></span>
+          <div>
+            <strong>{pickupBranchForOrder?.name ?? storeInfo.name}</strong>
+            <small>
+              <MapPin size={12} />{" "}
+              {pickupBranchForOrder
+                ? `${pickupBranchForOrder.address}, ${pickupBranchForOrder.city}`
+                : `${storeInfo.address}, ${storeInfo.city}`}
+            </small>
+          </div>
+          {(pickupBranchForOrder?.phone ?? storeInfo.phone) && (
+            <a
+              href={`tel:${(pickupBranchForOrder?.phone ?? storeInfo.phone).replace(/\s+/g, "")}`}
+              className="btn btn--outline btn--sm"
+            >
+              <Phone size={13} /> Llamar
+            </a>
+          )}
+        </div>
       </div>
 
       <div className="drawer-section">

@@ -85,6 +85,7 @@ const tableStateLabel = (group: TableGroup) => {
 export default function MeseroApp() {
   const {
     state,
+    storeInfo,
     staffSession,
     canConfirmOrderWhatsApp,
     updateOrderStatus,
@@ -300,7 +301,7 @@ export default function MeseroApp() {
         <div className="waiter-topbar__center">
           <span className="waiter-live">
             <span className="live-dot" />
-            Salón Zipaquirá
+            Salón {storeInfo.name}
           </span>
           <span className="waiter-clock">{formatClock(now)}</span>
         </div>

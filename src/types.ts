@@ -17,6 +17,7 @@ export interface ProductImage {
 
 export interface Product {
   id: string;
+  branchId?: string;
   name: string;
   description: string;
   price: number;
@@ -67,6 +68,7 @@ export type PaymentMethod =
 
 export interface Order {
   id: string;
+  branchId?: string;
   code: string;
   createdAt: number;
   updatedAt: number;
@@ -116,6 +118,7 @@ export interface TableOrderLineInput {
 }
 
 export interface TableOrderInput {
+  branchId?: string;
   tableNumber: number;
   customerName: string;
   phone?: string;
@@ -128,6 +131,7 @@ export interface TableOrderInput {
 
 export interface Review {
   id: string;
+  branchId?: string;
   name: string;
   rating: number;
   comment: string;
@@ -154,6 +158,7 @@ export type StaffStatus = "active" | "break" | "off";
 
 export interface StaffMember {
   id: string;
+  branchId?: string;
   profileId?: string;
   name: string;
   role: StaffRole;
@@ -176,6 +181,31 @@ export interface StoreInfo {
   city: string;
   phone: string;
   hours: string;
+  deliveryFee?: number;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  hours: string;
+  deliveryFee: number;
+  isActive: boolean;
+  isNew: boolean;
+  sortOrder: number;
+}
+
+export interface BranchNews {
+  id: string;
+  branchId: string;
+  title: string;
+  body: string;
+  badge?: string;
+  ctaLabel?: string;
+  isActive: boolean;
+  publishedAt: number;
 }
 
 export interface AppState {
@@ -189,6 +219,9 @@ export interface AppState {
   theme: Theme;
   staff: StaffMember[];
   reviews: Review[];
+  branches: Branch[];
+  branchNews: BranchNews[];
+  activeBranchId: string;
 }
 
 export type AdminView =
@@ -198,4 +231,5 @@ export type AdminView =
   | "products"
   | "reviews"
   | "team"
+  | "news"
   | "reports";

@@ -1,6 +1,8 @@
 import { tableZone } from "../data";
 import { productImageStoragePath } from "../lib/productImage";
 import type {
+  Branch,
+  BranchNews,
   Category,
   Order,
   OrderItem,
@@ -20,6 +22,7 @@ import type {
 
 export interface ProductImageRow {
   id: string;
+  branch_id?: string;
   product_id: string;
   image_url: string;
   storage_path: string | null;
@@ -29,6 +32,7 @@ export interface ProductImageRow {
 
 export interface ProductRow {
   id: string;
+  branch_id?: string;
   name: string;
   description: string;
   price: number;
@@ -45,6 +49,7 @@ export interface ProductRow {
 
 export interface OrderRow {
   id: string;
+  branch_id?: string;
   code: string;
   created_at: string;
   updated_at: string;
@@ -76,6 +81,7 @@ export interface OrderRow {
 
 export interface OrderItemRow {
   id: number;
+  branch_id?: string;
   order_id: string;
   product_id: string | null;
   name: string;
@@ -87,6 +93,7 @@ export interface OrderItemRow {
 
 export interface StaffRow {
   id: string;
+  branch_id?: string;
   profile_id: string | null;
   name: string;
   role: string;
@@ -99,6 +106,7 @@ export interface StaffRow {
 
 export interface ReviewRow {
   id: string;
+  branch_id?: string;
   order_id: string | null;
   name: string;
   rating: number;
@@ -111,6 +119,31 @@ export interface ProfileRow {
   id: string;
   full_name: string | null;
   role: Role;
+  branch_id?: string | null;
+}
+
+export interface BranchRow {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  hours: string;
+  delivery_fee: number;
+  is_active: boolean;
+  is_new: boolean;
+  sort_order: number;
+}
+
+export interface BranchNewsRow {
+  id: string;
+  branch_id: string | null;
+  title: string;
+  body: string;
+  badge: string | null;
+  cta_label: string | null;
+  is_active: boolean;
+  published_at: string;
 }
 
 /** Ítem que devuelve la función RPC `place_order`. */
@@ -162,6 +195,7 @@ export function productFromRow(row: ProductRow): Product {
 
   return {
     id: row.id,
+    branchId: row.branch_id ?? undefined,
     name: row.name,
     description: row.description ?? "",
     price: Number(row.price),
@@ -216,6 +250,7 @@ export function orderFromRows(
 
   return {
     id: row.id,
+    branchId: row.branch_id ?? undefined,
     code: row.code,
     createdAt: timestamp(row.created_at) ?? Date.now(),
     updatedAt: timestamp(row.updated_at) ?? Date.now(),
@@ -261,6 +296,7 @@ export function orderFromRows(
 export function staffFromRow(row: StaffRow): StaffMember {
   return {
     id: row.id,
+    branchId: row.branch_id ?? undefined,
     profileId: row.profile_id ?? undefined,
     name: row.name,
     role: row.role as StaffRole,
@@ -278,11 +314,40 @@ export function staffFromRow(row: StaffRow): StaffMember {
 export function reviewFromRow(row: ReviewRow): Review {
   return {
     id: row.id,
+    branchId: row.branch_id ?? undefined,
     name: row.name,
     rating: Number(row.rating),
     comment: row.comment ?? "",
     createdAt: timestamp(row.created_at) ?? Date.now(),
     verified: Boolean(row.verified),
     orderId: row.order_id ?? undefined,
+  };
+}
+
+export function branchFromRow(row: BranchRow): Branch {
+  return {
+    id: row.id,
+    name: row.name,
+    address: row.address ?? "",
+    city: row.city ?? "",
+    phone: row.phone ?? "",
+    hours: row.hours ?? "",
+    deliveryFee: Number(row.delivery_fee ?? 0),
+    isActive: Boolean(row.is_active),
+    isNew: Boolean(row.is_new),
+    sortOrder: Number(row.sort_order ?? 0),
+  };
+}
+
+export function branchNewsFromRow(row: BranchNewsRow): BranchNews {
+  return {
+    id: row.id,
+    branchId: row.branch_id ?? "",
+    title: row.title,
+    body: row.body ?? "",
+    badge: row.badge ?? undefined,
+    ctaLabel: row.cta_label ?? undefined,
+    isActive: Boolean(row.is_active),
+    publishedAt: timestamp(row.published_at) ?? Date.now(),
   };
 }

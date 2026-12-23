@@ -33,6 +33,7 @@ import {
   LayoutDashboard,
   Leaf,
   MapPin,
+  Megaphone,
   MessageCircle,
   MoreHorizontal,
   Package,
@@ -66,6 +67,7 @@ import {
 } from "../lib/whatsapp";
 import type {
   AdminView,
+  BranchNews,
   Category,
   Order,
   OrderStatus,
@@ -119,7 +121,7 @@ import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
 } from "../lib/orderActions";
-import { TABLES } from "../data";
+import { seedBranches, TABLES } from "../data";
 
 const navItems: Array<{
   id: AdminView;
@@ -131,6 +133,7 @@ const navItems: Array<{
   { id: "orders", label: "Pedidos", short: "Pedidos", icon: <ClipboardList size={18} /> },
   { id: "tables", label: "Mesas y cobros", short: "Cobros", icon: <Wallet size={18} /> },
   { id: "products", label: "Menú y productos", short: "Menú", icon: <UtensilsCrossed size={18} /> },
+  { id: "news", label: "Novedades", short: "Novedades", icon: <Megaphone size={18} /> },
   { id: "reviews", label: "Reseñas", short: "Reseñas", icon: <Star size={18} /> },
   { id: "team", label: "Equipo", short: "Equipo", icon: <Users size={18} /> },
   { id: "reports", label: "Reportes", short: "Reportes", icon: <BarChart3 size={18} /> },
@@ -378,7 +381,12 @@ export default function AdminApp() {
   const {
     state,
     storeInfo,
+    activeBranch,
     updateStoreInfo,
+    switchBranch,
+    addBranchNews,
+    updateBranchNews,
+    deleteBranchNews,
     staffSession,
     productById,
     toggleProductAvailability,
@@ -425,6 +433,9 @@ export default function AdminApp() {
   const [storeOpen, setStoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [newsModalOpen, setNewsModalOpen] = useState(false);
+  const [editingNews, setEditingNews] = useState<BranchNews | null>(null);
+  const [deletingNews, setDeletingNews] = useState<BranchNews | null>(null);
   const [editingTeamMember, setEditingTeamMember] =
     useState<StaffMember | null>(null);
   const [removingTeamMember, setRemovingTeamMember] =
@@ -555,6 +566,43 @@ export default function AdminApp() {
     setDeletingReview(null);
   };
 
+  const saveNewsItem = async (
+    news: Omit<BranchNews, "id" | "publishedAt"> & { id?: string },
+  ) => {
+    if (editingNews) {
+      await updateBranchNews({
+        ...editingNews,
+        ...news,
+        badge: news.badge?.trim() || undefined,
+        ctaLabel: news.ctaLabel?.trim() || undefined,
+      });
+      notify("Novedad actualizada");
+    } else {
+      await addBranchNews({
+        ...news,
+        badge: news.badge?.trim() || undefined,
+        ctaLabel: news.ctaLabel?.trim() || undefined,
+      });
+      notify("Novedad publicada en la sucursal");
+    }
+    setNewsModalOpen(false);
+    setEditingNews(null);
+  };
+
+  const confirmDeleteNews = async () => {
+    if (!deletingNews) return;
+    try {
+      await deleteBranchNews(deletingNews.id);
+      notify("Novedad eliminada", "info");
+      setDeletingNews(null);
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "No se pudo eliminar la novedad.",
+        "error",
+      );
+    }
+  };
+
   const saveTeamMember = async (member: StaffMember) => {
     if (editingTeamMember) {
       await updateStaffMember(member);
@@ -653,10 +701,12 @@ export default function AdminApp() {
     ];
     try {
       downloadFile(
-        `domitacos-pedidos-${new Date().toISOString().slice(0, 10)}.csv`,
+        `domitacos-pedidos-${state.activeBranchId || "sede"}-${new Date().toISOString().slice(0, 10)}.csv`,
         toCsv(rows),
       );
-      notify("Reporte de pedidos descargado en CSV");
+      notify(
+        `Reporte de pedidos de ${activeBranch?.name ?? storeInfo.name} descargado en CSV`,
+      );
     } catch {
       notify("No se pudo generar el reporte. Inténtalo de nuevo.", "error");
     }
@@ -664,7 +714,7 @@ export default function AdminApp() {
 
   const headers: Record<AdminView, { eyebrow: string; title: string; subtitle: string }> = {
     overview: {
-      eyebrow: `${todayLabel()} · Zipaquirá`,
+      eyebrow: `${todayLabel()} · ${storeInfo.city.split(",")[0].trim() || "Zipaquirá"}`,
       title: `${greeting()}, ${adminName.split(" ")[0]}`,
       subtitle: `Esto es lo que está pasando hoy en ${storeInfo.name}.`,
     },
@@ -682,6 +732,12 @@ export default function AdminApp() {
       eyebrow: "Tu carta",
       title: "Menú y productos",
       subtitle: "Administra precios, disponibilidad y cada detalle del menú.",
+    },
+    news: {
+      eyebrow: "Comunicación de la sucursal",
+      title: "Novedades",
+      subtitle:
+        "Publica avisos, promociones y anuncios que los clientes verán en esta sucursal.",
     },
     reviews: {
       eyebrow: "Voz del cliente",
@@ -714,7 +770,7 @@ export default function AdminApp() {
           </span>
           <span>
             <small>Sucursal activa</small>
-            <strong>Zipaquirá</strong>
+            <strong>{activeBranch?.name ?? storeInfo.name}</strong>
           </span>
           <ChevronDown size={14} />
         </button>
@@ -735,7 +791,7 @@ export default function AdminApp() {
               )}
             </button>
           ))}
-          <span className="admin-nav__label admin-nav__label--spaced">Equipo</span>
+          <span className="admin-nav__label admin-nav__label--spaced">Equipo y gestión</span>
           {navItems.slice(5).map((item) => (
             <button
               key={item.id}
@@ -953,6 +1009,19 @@ export default function AdminApp() {
                 Nuevo producto
               </button>
             )}
+            {view === "news" && (
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => {
+                  setEditingNews(null);
+                  setNewsModalOpen(true);
+                }}
+              >
+                <Plus size={16} />
+                Nueva novedad
+              </button>
+            )}
             {view === "team" && (
               <button
                 type="button"
@@ -1027,6 +1096,23 @@ export default function AdminApp() {
                   "info",
                 );
               }}
+            />
+          )}
+          {view === "news" && (
+            <NewsAdminView
+              news={state.branchNews.filter(
+                (item) => item.branchId === state.activeBranchId,
+              )}
+              branchName={activeBranch?.name ?? storeInfo.name}
+              onCreate={() => {
+                setEditingNews(null);
+                setNewsModalOpen(true);
+              }}
+              onEdit={(item) => {
+                setEditingNews(item);
+                setNewsModalOpen(true);
+              }}
+              onDelete={setDeletingNews}
             />
           )}
           {view === "reviews" && (
@@ -1119,11 +1205,67 @@ export default function AdminApp() {
             </span>
           </div>
           <div>
+            <Bike size={16} />
+            <span>
+              <small>Domicilio</small>
+              <strong>{money(storeInfo.deliveryFee ?? 0)}</strong>
+              <em>Costo fijo por pedido a domicilio</em>
+            </span>
+          </div>
+          <div>
             <UtensilsCrossed size={16} />
             <span>
               <small>Salón</small>
               <strong>{TABLES.length} mesas · Salón, terraza y barra</strong>
             </span>
+          </div>
+        </div>
+
+        <div className="store-branches">
+          <div className="store-branches__head">
+            <span>
+              <strong>Sucursales</strong>
+              <small>
+                Cambia la sucursal que administras. Cada una tiene su propio
+                menú, pedidos, equipo y novedades.
+              </small>
+            </span>
+          </div>
+          <div className="store-branches__list">
+            {[...state.branches]
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((branch) => {
+                const isActive = branch.id === state.activeBranchId;
+                return (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    className={`store-branch ${isActive ? "is-active" : ""}`}
+                    disabled={!branch.isActive}
+                    onClick={() => {
+                      if (isActive) return;
+                      void switchBranch(branch.id).then(() => {
+                        notify(`Ahora administras ${branch.name}`);
+                      });
+                    }}
+                  >
+                    <span className="store-branch__mark">
+                      {isActive ? <Check size={14} /> : <Store size={14} />}
+                    </span>
+                    <span className="store-branch__copy">
+                      <strong>
+                        {branch.name}
+                        {branch.isNew && <em>Nueva</em>}
+                        {!branch.isActive && <em>Inactiva</em>}
+                      </strong>
+                      <small>{branch.address} · {branch.city}</small>
+                    </span>
+                    <span className="store-branch__state">
+                      {isActive ? "Activa" : "Cambiar"}
+                    </span>
+                  </button>
+                );
+              })}
           </div>
         </div>
         <div className="store-modal__actions">
@@ -1291,7 +1433,345 @@ export default function AdminApp() {
           </>
         )}
       </Modal>
+
+      <NewsEditorModal
+        open={newsModalOpen}
+        news={editingNews}
+        branchId={state.activeBranchId}
+        branchName={activeBranch?.name ?? storeInfo.name}
+        onClose={() => {
+          setNewsModalOpen(false);
+          setEditingNews(null);
+        }}
+        onSave={saveNewsItem}
+      />
+
+      <Modal
+        open={Boolean(deletingNews)}
+        onClose={() => setDeletingNews(null)}
+        className="confirm-modal"
+        label="Confirmar eliminación de novedad"
+      >
+        {deletingNews && (
+          <>
+            <span className="confirm-modal__icon">
+              <Trash2 size={22} />
+            </span>
+            <h2>¿Eliminar esta novedad?</h2>
+            <p>
+              <strong>{deletingNews.title}</strong> dejará de mostrarse a los
+              clientes de esta sucursal.
+            </p>
+            <div className="confirm-modal__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setDeletingNews(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={() => void confirmDeleteNews()}
+              >
+                Sí, eliminar
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
     </div>
+  );
+}
+
+function NewsAdminView({
+  news,
+  branchName,
+  onCreate,
+  onEdit,
+  onDelete,
+}: {
+  news: BranchNews[];
+  branchName: string;
+  onCreate: () => void;
+  onEdit: (item: BranchNews) => void;
+  onDelete: (item: BranchNews) => void;
+}) {
+  const sorted = [...news].sort((a, b) => b.publishedAt - a.publishedAt);
+  const activeCount = news.filter((item) => item.isActive).length;
+  const dateFormatter = new Intl.DateTimeFormat("es-CO", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  return (
+    <div className="news-admin">
+      <div className="team-summary news-admin__summary">
+        <div>
+          <span className="team-summary__icon">
+            <Megaphone size={19} />
+          </span>
+          <span>
+            <small>Novedades publicadas</small>
+            <strong>{news.length}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--green">
+            <Check size={19} />
+          </span>
+          <span>
+            <small>Visibles en el sitio</small>
+            <strong>{activeCount}</strong>
+          </span>
+        </div>
+        <div>
+          <span className="team-summary__icon team-summary__icon--orange">
+            <Store size={19} />
+          </span>
+          <span>
+            <small>Sucursal</small>
+            <strong className="news-admin__branch">{branchName}</strong>
+          </span>
+        </div>
+      </div>
+
+      {sorted.length === 0 ? (
+        <div className="reviews-admin__empty">
+          <Megaphone size={22} />
+          <strong>Aún no hay novedades en esta sucursal</strong>
+          <p>
+            Publica promociones, avisos de horario o lanzamientos para que los
+            clientes los vean al entrar a pedir.
+          </p>
+          <button type="button" className="btn btn--primary btn--sm" onClick={onCreate}>
+            <Plus size={15} />
+            Crear primera novedad
+          </button>
+        </div>
+      ) : (
+        <div className="news-admin__grid">
+          {sorted.map((item) => (
+            <article
+              key={item.id}
+              className={`news-admin-card ${item.isActive ? "" : "is-hidden"}`}
+            >
+              <div className="news-admin-card__head">
+                <span className="news-admin-card__icon">
+                  <Megaphone size={17} />
+                </span>
+                <span className="news-admin-card__status">
+                  {item.isActive ? "Publicada" : "Oculta"}
+                </span>
+              </div>
+              {item.badge && (
+                <span className="news-admin-card__badge">{item.badge}</span>
+              )}
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+              <div className="news-admin-card__meta">
+                <span>
+                  <Clock3 size={13} />
+                  {dateFormatter.format(item.publishedAt)}
+                </span>
+                {item.ctaLabel && (
+                  <span>
+                    <ArrowUpRight size={13} />
+                    {item.ctaLabel}
+                  </span>
+                )}
+              </div>
+              <div className="news-admin-card__actions">
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => onEdit(item)}
+                >
+                  <Pencil size={14} />
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm news-admin-card__delete"
+                  onClick={() => onDelete(item)}
+                >
+                  <Trash2 size={14} />
+                  Eliminar
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewsEditorModal({
+  open,
+  news,
+  branchId,
+  branchName,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  news: BranchNews | null;
+  branchId: string;
+  branchName: string;
+  onClose: () => void;
+  onSave: (
+    item: Omit<BranchNews, "id" | "publishedAt"> & { id?: string },
+  ) => Promise<void>;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [badge, setBadge] = useState("");
+  const [ctaLabel, setCtaLabel] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTitle(news?.title ?? "");
+    setBody(news?.body ?? "");
+    setBadge(news?.badge ?? "");
+    setCtaLabel(news?.ctaLabel ?? "");
+    setIsActive(news?.isActive ?? true);
+    setError(null);
+  }, [open, news]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (title.trim().length < 2 || body.trim().length < 4) {
+      setError("Escribe un título y un mensaje para los clientes.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave({
+        ...(news ? { id: news.id } : {}),
+        branchId,
+        title: title.trim(),
+        body: body.trim(),
+        badge: badge.trim() || undefined,
+        ctaLabel: ctaLabel.trim() || undefined,
+        isActive,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar la novedad. Inténtalo de nuevo.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      className="staff-modal news-modal"
+      label={news ? "Editar novedad" : "Nueva novedad"}
+    >
+      <form onSubmit={submit}>
+        <div className="staff-modal__head">
+          <span className="confirm-modal__icon">
+            <Megaphone size={22} />
+          </span>
+          <h2>{news ? "Editar novedad" : "Nueva novedad"}</h2>
+          <p>
+            Se mostrará en la sección de novedades de{" "}
+            <strong>{branchName}</strong>.
+          </p>
+        </div>
+
+        <label className="form-field">
+          <span>Título</span>
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Ej. Nuevo horario de fin de semana"
+            maxLength={90}
+            required
+            minLength={2}
+          />
+        </label>
+        <label className="form-field">
+          <span>Mensaje</span>
+          <textarea
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            placeholder="Cuéntales a los clientes qué hay de nuevo, promociones, horarios especiales o avisos importantes."
+            rows={4}
+            maxLength={320}
+            required
+            minLength={4}
+          />
+        </label>
+        <div className="form-row">
+          <label className="form-field">
+            <span>Etiqueta (opcional)</span>
+            <input
+              value={badge}
+              onChange={(event) => setBadge(event.target.value)}
+              placeholder="Ej. Nuevo, Promo"
+              maxLength={24}
+            />
+          </label>
+          <label className="form-field">
+            <span>Texto del botón (opcional)</span>
+            <input
+              value={ctaLabel}
+              onChange={(event) => setCtaLabel(event.target.value)}
+              placeholder="Ej. Ver menú"
+              maxLength={28}
+            />
+          </label>
+        </div>
+        <label className="news-modal__toggle">
+          <input
+            type="checkbox"
+            checked={isActive}
+            onChange={(event) => setIsActive(event.target.checked)}
+          />
+          <span>
+            <strong>Visible para los clientes</strong>
+            <small>Si lo desactivas, la novedad se guarda pero no se muestra.</small>
+          </span>
+        </label>
+        {error && (
+          <p className="news-modal__error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="staff-modal__actions">
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={saving || title.trim().length < 2 || body.trim().length < 4}
+          >
+            {saving ? "Guardando…" : news ? "Guardar cambios" : "Publicar novedad"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -1421,6 +1901,7 @@ function TeamView({
   onEdit: (member: StaffMember) => void;
   onRemove: (member: StaffMember) => void;
 }) {
+  const { state } = useApp();
   const statusLabel: Record<StaffStatus, string> = {
     active: "En turno",
     break: "En descanso",
@@ -1430,6 +1911,11 @@ function TeamView({
   const rating =
     staff.filter((member) => member.rating).reduce((sum, member) => sum + (member.rating ?? 0), 0) /
     Math.max(1, staff.filter((member) => member.rating).length);
+
+  const branches = state.branches.length ? state.branches : seedBranches;
+  const branchNameById = (id: string | undefined) =>
+    branches.find((branch) => branch.id === (id ?? state.activeBranchId))
+      ?.name ?? id ?? "";
 
   return (
     <div className="team-view">
@@ -1479,6 +1965,10 @@ function TeamView({
               <span>
                 <Phone size={13} />
                 {member.phone}
+              </span>
+              <span className="team-card__branch">
+                <Store size={13} />
+                {branchNameById(member.branchId)}
               </span>
             </div>
             <div className="team-card__stats">
@@ -1707,7 +2197,14 @@ function StoreSettingsModal({
   onSave,
 }: {
   open: boolean;
-  info: { name: string; address: string; city: string; phone: string; hours: string };
+  info: {
+    name: string;
+    address: string;
+    city: string;
+    phone: string;
+    hours: string;
+    deliveryFee?: number;
+  };
   onClose: () => void;
   onSave: (info: {
     name: string;
@@ -1715,11 +2212,14 @@ function StoreSettingsModal({
     city: string;
     phone: string;
     hours: string;
+    deliveryFee: number;
   }) => Promise<void>;
 }) {
   const [name, setName] = useState(info.name);
   const [address, setAddress] = useState(info.address);
+  const [city, setCity] = useState(info.city);
   const [phone, setPhone] = useState(info.phone);
+  const [deliveryFee, setDeliveryFee] = useState(String(info.deliveryFee ?? 0));
   const [schedules, setSchedules] = useState(() => parseSchedule(info.hours));
   const [saving, setSaving] = useState(false);
 
@@ -1727,7 +2227,9 @@ function StoreSettingsModal({
     if (!open) return;
     setName(info.name);
     setAddress(info.address);
+    setCity(info.city);
     setPhone(info.phone);
+    setDeliveryFee(String(info.deliveryFee ?? 0));
     setSchedules(parseSchedule(info.hours));
   }, [open, info]);
 
@@ -1759,8 +2261,9 @@ function StoreSettingsModal({
       await onSave({
         name: name.trim(),
         address: address.trim(),
-        city: info.city,
+        city: city.trim() || info.city,
         phone: phone.trim(),
+        deliveryFee: Math.max(0, Math.round(Number(deliveryFee) || 0)),
         hours: cleanSchedules
           .map((row) => `${row.days || "Lunes a domingo"}||${row.hours}`)
           .join("\n"),
@@ -1805,12 +2308,31 @@ function StoreSettingsModal({
         </label>
         <div className="form-row">
           <label className="form-field">
+            <span>Ciudad o zona</span>
+            <input
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              placeholder="Zipaquirá, Cundinamarca"
+            />
+          </label>
+          <label className="form-field">
             <span>Teléfono</span>
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               placeholder="310 555 2214"
               inputMode="tel"
+            />
+          </label>
+          <label className="form-field">
+            <span>Costo de domicilio</span>
+            <input
+              value={deliveryFee}
+              onChange={(event) =>
+                setDeliveryFee(event.target.value.replace(/[^\d]/g, ""))
+              }
+              placeholder="6000"
+              inputMode="numeric"
             />
           </label>
         </div>
@@ -1922,6 +2444,9 @@ function StaffModal({
     member?.status ?? "active",
   );
   const [profileId, setProfileId] = useState(member?.profileId ?? "");
+  const [branchId, setBranchId] = useState(
+    member?.branchId ?? state.activeBranchId,
+  );
   const [staffProfiles, setStaffProfiles] = useState<StaffAccountProfile[]>([]);
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1935,9 +2460,10 @@ function StaffModal({
     setShift(member?.shift ?? "12:00 p.m. – 8:00 p.m.");
     setStatus(member?.status ?? "active");
     setProfileId(member?.profileId ?? "");
+    setBranchId(member?.branchId ?? state.activeBranchId);
     setBusy(false);
     setError("");
-  }, [open, member]);
+  }, [open, member, state.activeBranchId]);
 
   useEffect(() => {
     if (!open) return;
@@ -1987,6 +2513,7 @@ function StaffModal({
     try {
       await onSave({
         id: member?.id ?? `staff-${Date.now()}`,
+        branchId,
         profileId: profileId || undefined,
         name: name.trim(),
         role,
@@ -2051,6 +2578,27 @@ function StaffModal({
             <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="300 000 0000" inputMode="tel" />
           </label>
         </div>
+        <label className="form-field">
+          <span>Sucursal asignada</span>
+          <select
+            value={branchId}
+            onChange={(event) => setBranchId(event.target.value)}
+          >
+            {(state.branches.length ? state.branches : seedBranches)
+              .filter((branch) => branch.isActive)
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+          </select>
+          <small>
+            {role === "Domiciliario"
+              ? "El domiciliario verá y recogerá los pedidos de esta sucursal al iniciar sesión."
+              : "Es la sucursal que verá por defecto al iniciar sesión; puede cambiarla cuando quiera."}
+          </small>
+        </label>
         <label className="form-field">
           <span>Cuenta de acceso Supabase</span>
           <select
