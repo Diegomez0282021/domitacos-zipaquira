@@ -170,6 +170,60 @@
   margin-top: 20px;
 }
 
+.checkout-exit {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(24, 14, 9, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.checkout-exit__card {
+  width: min(420px, 100%);
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.checkout-exit__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+}
+
+.checkout-exit__card h2 {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.checkout-exit__card p {
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.checkout-exit__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
 .payment-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
