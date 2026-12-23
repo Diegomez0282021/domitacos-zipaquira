@@ -33,6 +33,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261223000600_lock_operational_branch.sql` | Fija a `kitchen`/taquero y `mesero` en la sucursal asignada; admin, superadmin y domiciliario conservan acceso a todas las sedes activas. |
 | `supabase/migrations/20261223000700_branch_isolation_hardening.sql` | Invariantes de sucursal entre pedidos/líneas/reseñas, índices compuestos por sede, vistas de reportes por sucursal y Realtime con `replica identity full`. |
 | `supabase/migrations/20261223000800_waiter_direct_serve.sql` | Permite al mesero marcar una comanda de mesa como servida directamente desde pendiente o lista, para un flujo de un solo paso. |
+| `supabase/migrations/20261223000900_security_hardening.sql` | Endurecimiento S1/S10: cada usuario solo lee su propio perfil (admin/superadmin listan todos) y la limpieza de expirados solo borra pedidos propios salvo admin/superadmin o pg_cron. |
 | `supabase/seed.sql` | Datos iniciales por sucursal: menú, 12 mesas, personal y reseñas para Centro y Norte. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
@@ -43,6 +44,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/tests/product_gallery.test.sql` | Pruebas pgTAP de la galería, portada sincronizada, RLS y permisos de `replace_product_images`. |
 | `supabase/tests/role_operation_matrix.test.sql` | Pruebas pgTAP de que cocina/domiciliario no cobran mesas ni crean pedidos, y mesero/admin sí operan mesas. |
 | `supabase/tests/pending_order_lifecycle.test.sql` | Pruebas pgTAP de cancelación del cliente, expiración, confirmación tardía bloqueada y limpieza. |
+| `supabase/tests/security_hardening.test.sql` | Pruebas pgTAP de visibilidad de perfiles por rol y limpieza de expirados acotada al dueño. |
 | `docs/roles-permissions.md` | Matriz de permisos por rol (frontend y base de datos). |
 | `docs/order-integrity.md` | Detalle de la máquina de estados, idempotencia, recuperación, concurrencia y resultados de pruebas. |
 | `src/db/` | Cliente, mapeadores y operaciones contra Supabase. |
@@ -129,6 +131,8 @@ $env:SUPABASE_DB_URL = "postgresql://postgres.TU_PROYECTO:TU_PASSWORD@aws-0-REGI
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000500_all_staff_branch_access.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000600_lock_operational_branch.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000700_branch_isolation_hardening.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000800_waiter_direct_serve.sql
+& "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/migrations/20261223000900_security_hardening.sql
 & "C:\Program Files\PostgreSQL\17\bin\psql.exe" $env:SUPABASE_DB_URL -v ON_ERROR_STOP=1 -f supabase/seed.sql
 ```
 

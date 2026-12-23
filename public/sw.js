@@ -1,5 +1,5 @@
 /* DomiTacos PWA service worker */
-const VERSION = "domitacos-v5";
+const VERSION = "domitacos-v6";
 const APP_CACHE = `${VERSION}-app`;
 const ASSET_CACHE = `${VERSION}-assets`;
 
@@ -12,6 +12,7 @@ const SW_PATH = new URL("sw.js", BASE).pathname;
 const CORE_ASSETS = [
   "./",
   "index.html",
+  "theme-init.js",
   "manifest.webmanifest",
   "favicon.svg",
   "icons/taco-app.svg",
