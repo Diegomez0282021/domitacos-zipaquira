@@ -429,12 +429,160 @@ export function downloadKitchenOrderPdf(
   order: Order,
   store: StoreInfo = STORE,
 ): void {
-  const doc = createDoc(`Comanda ${order.code}`);
-  const y = drawHeader(doc, "Comanda de cocina", store);
-  drawKitchenOrder(doc, order, y, store);
-  drawFooter(
-    doc,
-    `Comanda ${order.code} · Generada por DomiTacos · Lista para imprimir cuando la necesites.`,
+  const width = 80;
+  const margin = 5;
+  const contentWidth = width - margin * 2;
+  const itemLines = order.items.reduce((total, item) => {
+    const nameLines = Math.max(1, Math.ceil(item.name.length / 22));
+    const noteLines = item.notes
+      ? Math.max(1, Math.ceil(item.notes.length / 28))
+      : 0;
+    return total + nameLines * 4.5 + noteLines * 3.6 + 3;
+  }, 0);
+  const extraBlock =
+    order.serviceType === "dine_in" ? 18 : 30;
+  const height = Math.max(
+    80,
+    Math.ceil(48 + itemLines + extraBlock + (order.addressNotes ? 8 : 0)),
+  );
+  const doc = new jsPDF({
+    unit: "mm",
+    format: [width, height],
+    compress: true,
+  });
+  doc.setProperties({
+    title: `Comanda ${order.code}`,
+    subject: "DomiTacos Zipaquirá",
+    author: "DomiTacos",
+    creator: "DomiTacos",
+  });
+
+  const center = width / 2;
+  let y = 8;
+  doc.setTextColor(0, 0, 0);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
+  doc.text("DOMITACOS", center, y, { align: "center" });
+  y += 5;
+  doc.setFontSize(9);
+  doc.text(store.name, center, y, { align: "center", maxWidth: contentWidth });
+  y += 4;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.text(`${store.address} · ${store.city}`, center, y, {
+    align: "center",
+    maxWidth: contentWidth,
+  });
+  y += 3.2;
+  doc.text(`Tel. ${store.phone}`, center, y, { align: "center" });
+  y += 3.5;
+
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.25);
+  doc.setLineDashPattern([1.2, 1.2], 0);
+  doc.line(margin, y, width - margin, y);
+  doc.setLineDashPattern([], 0);
+  y += 5.5;
+
+  const dineIn = order.serviceType === "dine_in";
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.text(dineIn ? `MESA ${order.tableNumber ?? ""}` : "DOMICILIO", margin, y);
+  doc.text(order.code, width - margin, y, { align: "right" });
+  y += 5;
+  doc.setFontSize(7.5);
+  doc.text(
+    `${formatTime(order.createdAt)} · ${orderItemsCount(order)} ${
+      orderItemsCount(order) === 1 ? "ítem" : "ítems"
+    }`,
+    margin,
+    y,
+  );
+  doc.text(dineIn ? order.tableZone ?? "" : "Para entregar", width - margin, y, {
+    align: "right",
+  });
+  y += 4;
+  if (dineIn && order.waiter) {
+    doc.setFont("helvetica", "normal");
+    doc.text(`Mesero: ${order.waiter}`, margin, y);
+    y += 4;
+  }
+
+  const rule = () => {
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.25);
+    doc.setLineDashPattern([1.2, 1.2], 0);
+    doc.line(margin, y, width - margin, y);
+    doc.setLineDashPattern([], 0);
+    y += 4.5;
+  };
+  rule();
+
+  for (const item of order.items) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    const qty = `${item.quantity}x`;
+    doc.text(qty, margin, y);
+    const lines = doc.splitTextToSize(item.name, contentWidth - 8);
+    doc.text(lines, margin + 7, y);
+    y += Math.max(1, lines.length) * 4.4;
+    if (item.notes) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      const noteLines = doc.splitTextToSize(`NOTA: ${item.notes}`, contentWidth - 8);
+      doc.text(noteLines, margin + 7, y);
+      y += noteLines.length * 3.5;
+    }
+    y += 2.4;
+  }
+
+  rule();
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  if (dineIn) {
+    doc.text(
+      `SERVIR EN MESA ${order.tableNumber ?? ""} · ${order.tableZone ?? ""}`,
+      center,
+      y,
+      { align: "center", maxWidth: contentWidth },
+    );
+    y += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.text(`Cliente: ${order.customerName}`, margin, y);
+    y += 4;
+  } else {
+    doc.text(
+      `ENTREGA A DOMICILIO · ${order.customerName} · ${order.phone || "sin teléfono"}`,
+      margin,
+      y,
+      { maxWidth: contentWidth },
+    );
+    y += 4.5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    const addressLines = doc.splitTextToSize(
+      `${order.address || orderLocation(order)}${order.addressNotes ? ` · ${order.addressNotes}` : ""}`,
+      contentWidth,
+    );
+    doc.text(addressLines, margin, y);
+    y += addressLines.length * 3.5 + 1;
+    doc.setFont("helvetica", "bold");
+    doc.text(
+      `Domicilio ${money(order.deliveryFee)} · Total ${money(order.total)}`,
+      margin,
+      y,
+    );
+    y += 4.5;
+  }
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.text(
+    `${order.code} · ${store.name} · ${stamp()}`,
+    center,
+    Math.min(y + 2, height - 5),
+    { align: "center", maxWidth: contentWidth },
   );
   doc.save(`domitacos-comanda-${sanitizeFilename(order.code)}.pdf`);
 }
