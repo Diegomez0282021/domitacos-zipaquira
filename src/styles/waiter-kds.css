@@ -3,6 +3,28 @@
   flex-wrap: wrap;
 }
 
+/* Comanda de mesa en cocina: solo lectura, el mesero marca servido. */
+.kds-readonly-action {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  cursor: default;
+}
+
+/* Admin: única acción de estado permitida desde el detalle del pedido. */
+.admin-order-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.admin-order-ready small {
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 /* ===== Pantalla de comandas del mesero (KDS) ===== */
 
 .waiter-kds {
