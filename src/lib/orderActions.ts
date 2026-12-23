@@ -1,4 +1,5 @@
 import type { CartLine, Order, OrderItem, OrderStatus, Product } from "../types";
+import { isWhatsappConfirmationVerified } from "./whatsappConfirmation";
 
 type OrderNotification = Pick<
   Order,
@@ -58,6 +59,24 @@ export function deliveryStatusAfterRouteAction(
   isStartingRoute: boolean,
 ): OrderStatus | null {
   return isStartingRoute ? "on_the_way" : null;
+}
+
+/**
+ * Un pedido hecho por un cliente (no por el personal) no debe prepararse en
+ * cocina hasta que el equipo confirme el mensaje de WhatsApp. Las comandas de
+ * mesa creadas por el mesero no requieren esta validación.
+ */
+export function needsWhatsappConfirmationBeforeKitchen(
+  order: Pick<
+    Order,
+    "customerId" | "whatsappConfirmedAt" | "whatsappConfirmedBy"
+  >,
+): boolean {
+  if (!order.customerId) return false;
+  return !isWhatsappConfirmationVerified({
+    confirmedAt: order.whatsappConfirmedAt,
+    confirmedBy: order.whatsappConfirmedBy,
+  });
 }
 
 /**

@@ -18,6 +18,7 @@ import { useApp } from "../store";
 import { Avatar, Brand, RoleSwitcher, useToast } from "../components/UI";
 import type { Order } from "../types";
 import { formatClock, money, orderItemsCount } from "../lib";
+import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
 
 type KitchenColumn = "pending" | "ready";
 
@@ -290,6 +291,7 @@ export default function KitchenApp() {
     if (!ready) return;
     const kitchenIds = state.orders
       .filter((order) => ["pending", "preparing", "ready"].includes(order.status))
+      .filter((order) => !needsWhatsappConfirmationBeforeKitchen(order))
       .map((order) => order.id);
 
     if (!initializedOrdersRef.current) {
@@ -299,7 +301,10 @@ export default function KitchenApp() {
     }
 
     const fresh = state.orders.filter(
-      (order) => order.status === "pending" && !seenOrderIdsRef.current.has(order.id),
+      (order) =>
+        order.status === "pending" &&
+        !needsWhatsappConfirmationBeforeKitchen(order) &&
+        !seenOrderIdsRef.current.has(order.id),
     );
     kitchenIds.forEach((id) => seenOrderIdsRef.current.add(id));
     if (fresh.length === 0) return;
@@ -349,6 +354,13 @@ export default function KitchenApp() {
   };
 
   const advance = (order: Order) => {
+    if (needsWhatsappConfirmationBeforeKitchen(order)) {
+      notify(
+        "Confirma el WhatsApp del pedido antes de prepararlo",
+        "info",
+      );
+      return;
+    }
     if (order.status !== "ready") {
       void updateOrderStatus(order.id, "ready");
       notify(
@@ -668,6 +680,7 @@ function KitchenCard({
   const itemCount = orderItemsCount(order);
   const notes = order.items.filter((item) => item.notes);
   const dineIn = order.serviceType === "dine_in";
+  const awaitingWhatsapp = needsWhatsappConfirmationBeforeKitchen(order);
   const actionLabel =
     order.status === "ready"
       ? dineIn
@@ -684,7 +697,7 @@ function KitchenCard({
   return (
     <article
       id={`kds-${order.id}`}
-      className={`kds-card kds-card--${order.status === "ready" ? "ready" : "pending"} ${dineIn ? "kds-card--table" : ""}`}
+      className={`kds-card kds-card--${order.status === "ready" ? "ready" : "pending"} ${dineIn ? "kds-card--table" : ""} ${awaitingWhatsapp ? "kds-card--blocked" : ""}`}
     >
       {dineIn && (
         <div className="kds-table-banner">
@@ -714,6 +727,18 @@ function KitchenCard({
           <span className="kds-card__ready">{dineIn ? "Listo · servir" : "Listo · recoger"}</span>
         )}
       </div>
+
+      {awaitingWhatsapp && (
+        <div className="kds-whatsapp-block">
+          <MessageCircle size={14} />
+          <span>
+            <strong>Esperando confirmación de WhatsApp</strong>
+            <small>
+              El equipo debe validar el mensaje del cliente antes de preparar.
+            </small>
+          </span>
+        </div>
+      )}
 
       <div className="kds-items">
         {order.items.map((item) => (
@@ -764,10 +789,10 @@ function KitchenCard({
           type="button"
           className={`kds-action kds-action--${order.status}`}
           onClick={onAdvance}
-          disabled={order.status === "ready"}
+          disabled={order.status === "ready" || awaitingWhatsapp}
         >
-          {actionLabel}
-          {actionIcon}
+          {awaitingWhatsapp ? "Esperando WhatsApp" : actionLabel}
+          {awaitingWhatsapp ? <MessageCircle size={16} /> : actionIcon}
         </button>
       </div>
     </article>
