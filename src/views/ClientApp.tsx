@@ -96,7 +96,7 @@ import {
   clearCheckoutIdempotencyKey,
   getCheckoutIdempotencyKey,
 } from "../lib/orderIdempotency";
-import { requiresDeliveryInstructions } from "../lib/deliveryAddress";
+import { deliveryAddressError, requiresDeliveryInstructions } from "../lib/deliveryAddress";
 import { productGallery } from "../lib/productImage";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
@@ -1865,6 +1865,11 @@ function CheckoutFlow({
       setStep(1);
       setDetails({
         ...state.customer,
+        // El selector de Google arranca vacío: no reutilizamos una dirección
+        // guardada que el cliente no puede ver ni revisar.
+        address: "",
+        addressLatitude: undefined,
+        addressLongitude: undefined,
         serviceType: "delivery",
         tableNumber: undefined,
         tableZone: undefined,
@@ -1912,24 +1917,12 @@ function CheckoutFlow({
     if (details.phone.replace(/\D/g, "").length < 7)
       next.phone = "El teléfono es obligatorio para llamarte si hay algún problema.";
     const address = details.address.trim();
-    const hasVerifiedAddress =
-      Number.isFinite(details.addressLatitude) &&
-      Number.isFinite(details.addressLongitude);
-    if (!hasVerifiedAddress) {
-      if (address.length < 8) {
-        next.address =
-          "Escribe la dirección completa: calle o carrera, número y barrio.";
-      } else if (!/\d/.test(address)) {
-        next.address = "Incluye el número de la dirección. Ej: Calle 4 # 6-12.";
-      } else if (
-        !/(calle|cll|carrera|cra|avenida|av\.?|diagonal|transversal|autopista|km|manzana|mz|barrio|vereda|centro)/i.test(
-          address,
-        )
-      ) {
-        next.address =
-          "Indica si es calle, carrera, avenida o barrio. Ej: Calle 4 # 6-12, Centro.";
-      }
-    }
+    const addressError = deliveryAddressError({
+      address,
+      latitude: details.addressLatitude,
+      longitude: details.addressLongitude,
+    });
+    if (addressError) next.address = addressError;
     if (
       details.serviceType === "delivery" &&
       (!Number.isFinite(details.addressLatitude) ||
