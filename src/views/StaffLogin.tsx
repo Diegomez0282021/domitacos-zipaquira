@@ -10,6 +10,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Brand, useToast } from "../components/UI";
+import { FormError } from "../components/FormError";
 import { initials } from "../lib";
 import { SUPPORT_EMAIL } from "../data";
 import { useApp } from "../store";
@@ -361,11 +362,7 @@ export default function StaffLogin({
                   </label>
                 )}
 
-                {error && (
-                  <p className="staff-login__error" role="alert">
-                    {error}
-                  </p>
-                )}
+                <FormError message={error} className="staff-login__error" />
                 {notice && (
                   <p className="staff-login__notice" role="status">
                     {notice}

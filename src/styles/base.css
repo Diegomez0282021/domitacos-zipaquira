@@ -1162,6 +1162,25 @@ blockquote {
   background: #fff9f7;
 }
 
+/* Resalta el bloque con error después de llevar la vista hasta él. */
+@keyframes attention-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 75, 47, 0);
+  }
+  20% {
+    box-shadow: 0 0 0 4px rgba(232, 75, 47, 0.28);
+  }
+  55% {
+    box-shadow: 0 0 0 4px rgba(232, 75, 47, 0.14);
+  }
+}
+
+.attention-flash {
+  border-radius: 10px;
+  animation: attention-flash 1.35s ease;
+}
+
 .form-field > small {
   color: var(--red);
   font-size: 10px;
