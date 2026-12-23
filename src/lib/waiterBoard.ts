@@ -1,8 +1,10 @@
 import type { Order } from "../types";
 
-export type WaiterBoardColumn = "pending" | "ready" | "history";
+export type WaiterKdsColumn = "active" | "history";
 
 export interface WaiterBoardData {
+  /** Todos los pedidos de mesa activos, listos primero y luego en cocina. */
+  active: Order[];
   /** Comandas de mesa que cocina todavía no ha marcado como listas. */
   pending: Order[];
   /** Comandas listas para que el mesero las sirva en la mesa. */
@@ -19,8 +21,9 @@ const isActiveComanda = (order: Order) =>
 /**
  * Separa las comandas de mesa para la pantalla del mesero. Solo incluye
  * pedidos con servicio en mesa: los domicilios viven en su propia app.
- * Al servir una comanda cambia a `delivered` y sale de pending/ready para
- * entrar al historial; por eso también desaparece del tablero del taquero.
+ * El mesero trabaja sobre una sola lista de pedidos activos y al marcar
+ * servido (`delivered`) la comanda entra al historial. Como `delivered` ya no
+ * está activa, también desaparece automáticamente del tablero del taquero.
  */
 export function buildWaiterBoard(
   orders: readonly Order[],
@@ -45,5 +48,10 @@ export function buildWaiterBoard(
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, Math.max(0, historyLimit));
 
-  return { pending, ready, history };
+  return {
+    active: [...ready, ...pending],
+    pending,
+    ready,
+    history,
+  };
 }

@@ -32,6 +32,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261223000500_all_staff_branch_access.sql` | Permite al personal elegir sucursal activa en la interfaz (luego acotado por la siguiente migración). |
 | `supabase/migrations/20261223000600_lock_operational_branch.sql` | Fija a `kitchen`/taquero y `mesero` en la sucursal asignada; admin, superadmin y domiciliario conservan acceso a todas las sedes activas. |
 | `supabase/migrations/20261223000700_branch_isolation_hardening.sql` | Invariantes de sucursal entre pedidos/líneas/reseñas, índices compuestos por sede, vistas de reportes por sucursal y Realtime con `replica identity full`. |
+| `supabase/migrations/20261223000800_waiter_direct_serve.sql` | Permite al mesero marcar una comanda de mesa como servida directamente desde pendiente o lista, para un flujo de un solo paso. |
 | `supabase/seed.sql` | Datos iniciales por sucursal: menú, 12 mesas, personal y reseñas para Centro y Norte. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia y recuperación (107 aserciones). |
 | `supabase/tests/order_concurrency.test.ts` | Pruebas de concurrencia real con dos sesiones de Postgres (`TEST_DATABASE_URL`). |
