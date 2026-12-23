@@ -141,15 +141,31 @@ export default function DeliveryApp() {
     (sum, order) => sum + (order.tip ?? 0),
     0,
   );
-  const activeDue = activeOrders.reduce(
+  // Totales de todo el equipo para la tarjeta «Jornada del equipo».
+  const teamCompletedOrders = state.orders.filter(
+    (order) => order.serviceType === "delivery" && order.status === "delivered",
+  );
+  const teamCompletedToday = teamCompletedOrders.filter(
+    (order) => order.updatedAt >= todayStart.getTime(),
+  );
+  const teamEarningsToday = teamCompletedToday.reduce(
+    (sum, order) => sum + (order.deliveryFee ?? 0) + (order.tip ?? 0),
+    0,
+  );
+  const teamActiveOrders = state.orders.filter(
+    (order) =>
+      order.serviceType === "delivery" &&
+      (order.status === "picked_up" || order.status === "on_the_way"),
+  );
+  const teamActiveDue = teamActiveOrders.reduce(
     (sum, order) => sum + (order.paidAt ? 0 : order.total),
     0,
   );
-  const effectiveness =
-    completedOrders.length + activeOrders.length > 0
+  const teamEffectiveness =
+    teamCompletedOrders.length + teamActiveOrders.length > 0
       ? Math.round(
-          (completedOrders.length /
-            (completedOrders.length + activeOrders.length)) *
+          (teamCompletedOrders.length /
+            (teamCompletedOrders.length + teamActiveOrders.length)) *
             100,
         )
       : 0;
@@ -341,7 +357,7 @@ export default function DeliveryApp() {
               <Wallet size={19} />
             </span>
             <div>
-              <small>Ganancias de hoy</small>
+              <small>Tus ganancias de hoy</small>
               <strong>{money(earningsToday)}</strong>
             </div>
             <span className="delivery-stat__foot">
@@ -488,21 +504,21 @@ export default function DeliveryApp() {
                 </span>
               </div>
               <div className="delivery-turn-card__earnings">
-                <small>Ganancias de hoy</small>
-                <strong>{money(earningsToday)}</strong>
-                <span>Incluye domicilios y propinas</span>
+                <small>Ganancias del equipo hoy</small>
+                <strong>{money(teamEarningsToday)}</strong>
+                <span>Incluye domicilios y propinas de todos</span>
               </div>
               <div className="delivery-turn-card__metrics">
                 <div>
-                  <strong>{completedToday.length}</strong>
+                  <strong>{teamCompletedToday.length}</strong>
                   <small>Entregas</small>
                 </div>
                 <div>
-                  <strong>{money(activeDue)}</strong>
+                  <strong>{money(teamActiveDue)}</strong>
                   <small>Por cobrar</small>
                 </div>
                 <div>
-                  <strong>{effectiveness}%</strong>
+                  <strong>{teamEffectiveness}%</strong>
                   <small>Efectividad</small>
                 </div>
               </div>
