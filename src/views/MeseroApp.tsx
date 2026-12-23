@@ -51,6 +51,7 @@ import {
 import {
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
+import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
 import { staffShiftLabel } from "../lib/staffManagement";
 import { createIdempotencyKey } from "../lib/orderIdempotency";
 
@@ -209,6 +210,25 @@ export default function MeseroApp() {
     notify(
       `Mesa ${order.tableNumber} · ${order.code} servida. ¡Buen provecho!`,
     );
+  };
+
+  const markReady = (order: Order) => {
+    void updateOrderStatus(order.id, "ready").then((ok) => {
+      if (ok) {
+        notify(`Mesa ${order.tableNumber} · ${order.code} lista para servir.`);
+      }
+    });
+  };
+
+  const returnToKitchen = (order: Order) => {
+    void updateOrderStatus(order.id, "pending").then((ok) => {
+      if (ok) {
+        notify(
+          `Mesa ${order.tableNumber} · ${order.code} devuelta a cocina.`,
+          "info",
+        );
+      }
+    });
   };
 
   const confirmWhatsApp = async (orderId: string) => {
@@ -685,6 +705,8 @@ export default function MeseroApp() {
           group={selectedGroup}
           onClose={() => setTableOpen(null)}
           onServe={serve}
+          onMarkReady={markReady}
+          onReturnToKitchen={returnToKitchen}
           canConfirmWhatsapp={canConfirmOrderWhatsApp}
           onWhatsAppConfirm={confirmWhatsApp}
           onComposer={(round) => openComposer(selectedGroup.table.number, round)}
@@ -767,6 +789,8 @@ function TableDrawer({
   group,
   onClose,
   onServe,
+  onMarkReady,
+  onReturnToKitchen,
   canConfirmWhatsapp: canVerifyWhatsApp,
   onWhatsAppConfirm,
   onComposer,
@@ -777,6 +801,8 @@ function TableDrawer({
   group: TableGroup;
   onClose: () => void;
   onServe: (order: Order) => void;
+  onMarkReady: (order: Order) => void;
+  onReturnToKitchen: (order: Order) => void;
   canConfirmWhatsapp: boolean;
   onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onComposer: (round: boolean) => void;
@@ -999,12 +1025,31 @@ function TableDrawer({
                       Servir
                     </button>
                   )}
-                  {order.status !== "ready" && order.status !== "delivered" && (
-                    <span className="waiter-order__wait">
-                      <Clock3 size={12} />
-                      {minutesAgo(order.updatedAt)} min en cocina
-                    </span>
+                  {order.status === "ready" && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => onReturnToKitchen(order)}
+                    >
+                      Devolver
+                    </button>
                   )}
+                  {order.status === "pending" &&
+                    (needsWhatsappConfirmationBeforeKitchen(order) ? (
+                      <span className="waiter-order__wait">
+                        <MessageCircle size={12} />
+                        Esperando WhatsApp
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        onClick={() => onMarkReady(order)}
+                      >
+                        <ChefHat size={14} />
+                        Marcar listo
+                      </button>
+                    ))}
                 </div>
                 <div
                   className={`waiter-order__whatsapp ${

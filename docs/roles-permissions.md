@@ -25,7 +25,7 @@ Un rol nunca debe poder hacer una operación que la otra capa le niegue.
 | Ver pedidos (RLS de personal) | ✅ | ✅ | ✅ | ✅ |
 | Ver menú público | ✅ | ✅ | ✅ | ✅ |
 | Crear comanda de mesa (`place_order` como personal) | ❌ | ✅ | ❌ | ✅ |
-| Preparar pedido (`pending ↔ ready`) | ✅ | ❌ | ❌ | ✅ |
+| Preparar pedido (`pending ↔ ready`) | ✅ | ✅ | ❌ | ✅ |
 | Servir mesa (`ready → delivered` en mesa) | ❌ | ✅ | ❌ | ✅ |
 | Ruta a domicilio (`ready → picked_up → on_the_way → delivered`) | ❌ | ❌ | ✅ | ✅ |
 | Confirmar WhatsApp (`confirm_order_whatsapp`) | ❌ | ✅ | ✅ | ✅ (solo `admin`) |
