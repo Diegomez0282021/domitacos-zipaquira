@@ -8,32 +8,25 @@ import {
   Maximize2,
   MessageCircle,
   Minimize2,
-  Play,
   Printer,
   UtensilsCrossed,
 } from "lucide-react";
 import type { Order } from "../types";
-import type { WaiterBoardColumn } from "../lib/waiterBoard";
+import type { WaiterKdsColumn } from "../lib/waiterBoard";
 import { formatClock, money, orderItemsCount } from "../lib";
 import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
 
 const COLUMN_META: Array<{
-  id: WaiterBoardColumn;
+  id: WaiterKdsColumn;
   title: string;
   helper: string;
-  color: "gold" | "green" | "muted";
+  color: "gold" | "muted";
 }> = [
   {
-    id: "pending",
-    title: "Pendientes",
-    helper: "Por preparar en cocina",
+    id: "active",
+    title: "Pedidos",
+    helper: "Marca servido al entregar",
     color: "gold",
-  },
-  {
-    id: "ready",
-    title: "Listos para servir",
-    helper: "Sirve en mesa",
-    color: "green",
   },
   {
     id: "history",
@@ -44,23 +37,19 @@ const COLUMN_META: Array<{
 ];
 
 interface WaiterKdsBoardProps {
-  pending: Order[];
-  ready: Order[];
+  active: Order[];
   history: Order[];
   now: number;
   focusMode: boolean;
   onToggleFocus: () => void;
-  mobileTab: WaiterBoardColumn;
-  onMobileTab: (tab: WaiterBoardColumn) => void;
+  mobileTab: WaiterKdsColumn;
+  onMobileTab: (tab: WaiterKdsColumn) => void;
   onServe: (order: Order) => Promise<boolean>;
-  onMarkReady: (order: Order) => Promise<boolean>;
-  onReturnToKitchen: (order: Order) => Promise<boolean>;
   onPrint: (order: Order) => void;
 }
 
 export default function WaiterKdsBoard({
-  pending,
-  ready,
+  active,
   history,
   now,
   focusMode,
@@ -68,13 +57,10 @@ export default function WaiterKdsBoard({
   mobileTab,
   onMobileTab,
   onServe,
-  onMarkReady,
-  onReturnToKitchen,
   onPrint,
 }: WaiterKdsBoardProps) {
-  const groups: Record<WaiterBoardColumn, Order[]> = {
-    pending,
-    ready,
+  const groups: Record<WaiterKdsColumn, Order[]> = {
+    active,
     history,
   };
 
@@ -93,14 +79,14 @@ export default function WaiterKdsBoard({
             Comandas en <em>vivo</em>
           </h2>
           <p>
-            Solo comandas de mesa. Al servir en mesa desaparecen de cocina y
-            pasan automáticamente al historial.
+            Solo comandas de mesa. Marca servido al entregar: desaparece de
+            cocina y pasa automáticamente al historial.
           </p>
         </div>
         <div className="waiter-kds__head-actions">
           <span className="waiter-kds__summary">
-            <strong>{pending.length}</strong> en cocina ·{" "}
-            <strong>{ready.length}</strong> por servir ·{" "}
+            <strong>{active.length}</strong>{" "}
+            {active.length === 1 ? "pedido activo" : "pedidos activos"} ·{" "}
             <strong>{history.length}</strong> servidas
           </span>
           <button
@@ -132,7 +118,7 @@ export default function WaiterKdsBoard({
             onClick={() => onMobileTab(column.id)}
           >
             <span className={`kitchen-tab-dot kitchen-tab-dot--${column.color}`} />
-            {column.id === "history" ? "Historial" : column.title}
+            {column.title}
             <b>{groups[column.id].length}</b>
           </button>
         ))}
@@ -141,6 +127,7 @@ export default function WaiterKdsBoard({
       <div className="waiter-kds__board">
         {COLUMN_META.map((column) => {
           const orders = groups[column.id];
+          const isHistory = column.id === "history";
           return (
             <section
               key={column.id}
@@ -163,27 +150,17 @@ export default function WaiterKdsBoard({
                 {orders.length === 0 && (
                   <div className="kitchen-empty waiter-kds__empty">
                     <span>
-                      {column.id === "pending" ? (
-                        <ChefHat size={20} />
-                      ) : column.id === "ready" ? (
-                        <HandPlatter size={20} />
-                      ) : (
-                        <History size={20} />
-                      )}
+                      {isHistory ? <History size={20} /> : <HandPlatter size={20} />}
                     </span>
                     <strong>
-                      {column.id === "pending"
-                        ? "Sin comandas en cocina"
-                        : column.id === "ready"
-                          ? "Nada esperando para servir"
-                          : "Aún no hay pedidos servidos"}
+                      {isHistory
+                        ? "Aún no hay pedidos servidos"
+                        : "Sin pedidos en mesa"}
                     </strong>
                     <p>
-                      {column.id === "pending"
-                        ? "Las comandas nuevas aparecerán aquí al enviarse a cocina."
-                        : column.id === "ready"
-                          ? "Cuando el taquero marque una comanda como lista, aparecerá aquí."
-                          : "Al servir una comanda en mesa se moverá a este historial."}
+                      {isHistory
+                        ? "Al marcar servido un pedido se moverá a este historial."
+                        : "Las comandas nuevas aparecerán aquí al enviarse a cocina."}
                     </p>
                   </div>
                 )}
@@ -195,12 +172,17 @@ export default function WaiterKdsBoard({
                     mode={column.id}
                     now={now}
                     onServe={onServe}
-                    onMarkReady={onMarkReady}
-                    onReturnToKitchen={onReturnToKitchen}
                     onPrint={onPrint}
                   />
                 ))}
               </div>
+
+              {!isHistory && orders.length > 0 && (
+                <div className="waiter-kds__legend">
+                  <ChefHat size={13} />
+                  El taquero prepara; tú solo marca servido al entregar la mesa.
+                </div>
+              )}
             </section>
           );
         })}
@@ -214,16 +196,12 @@ function WaiterComandaCard({
   mode,
   now,
   onServe,
-  onMarkReady,
-  onReturnToKitchen,
   onPrint,
 }: {
   order: Order;
-  mode: WaiterBoardColumn;
+  mode: WaiterKdsColumn;
   now: number;
   onServe: (order: Order) => Promise<boolean>;
-  onMarkReady: (order: Order) => Promise<boolean>;
-  onReturnToKitchen: (order: Order) => Promise<boolean>;
   onPrint: (order: Order) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -233,12 +211,13 @@ function WaiterComandaCard({
   const awaitingWhatsapp = needsWhatsappConfirmationBeforeKitchen(order);
   const notes = order.items.filter((item) => item.notes);
   const history = mode === "history";
+  const ready = order.status === "ready";
 
-  const run = async (action: () => Promise<boolean>) => {
-    if (busy) return;
+  const handleServe = async () => {
+    if (busy || awaitingWhatsapp) return;
     setBusy(true);
     try {
-      await action();
+      await onServe(order);
     } finally {
       setBusy(false);
     }
@@ -247,7 +226,7 @@ function WaiterComandaCard({
   return (
     <article
       className={`kds-card waiter-comanda-card waiter-comanda-card--${mode} ${
-        order.status === "ready" ? "kds-card--ready" : "kds-card--pending"
+        ready ? "kds-card--ready" : "kds-card--pending"
       } ${awaitingWhatsapp ? "kds-card--blocked" : ""}`}
       aria-busy={busy}
     >
@@ -285,8 +264,11 @@ function WaiterComandaCard({
           Mesa {order.tableNumber} · {order.tableZone}
         </span>
         <span>{formatClock(order.createdAt)}</span>
-        {mode === "ready" && (
+        {!history && ready && (
           <span className="kds-card__ready">Lista · servir</span>
+        )}
+        {!history && !ready && !awaitingWhatsapp && (
+          <span className="kds-card__inprogress">En cocina</span>
         )}
         {history && (
           <span className="kds-card__ready waiter-comanda-card__served">
@@ -295,12 +277,12 @@ function WaiterComandaCard({
         )}
       </div>
 
-      {awaitingWhatsapp && mode === "pending" && (
+      {awaitingWhatsapp && !history && (
         <div className="kds-whatsapp-block">
           <MessageCircle size={14} />
           <span>
             <strong>Esperando confirmación de WhatsApp</strong>
-            <small>Valida el mensaje en la mesa para poder prepararla.</small>
+            <small>Valida el mensaje en la mesa para poder servirla.</small>
           </span>
         </div>
       )}
@@ -347,46 +329,20 @@ function WaiterComandaCard({
           >
             <Printer size={14} />
           </button>
-          {mode === "ready" && (
-            <button
-              type="button"
-              onClick={() => void run(() => onReturnToKitchen(order))}
-              disabled={busy}
-              aria-label={`Devolver ${order.code} a cocina`}
-              title="Devolver a cocina"
-            >
-              <Play size={13} className="flip-icon" />
-            </button>
-          )}
         </div>
 
-        {mode === "pending" && !awaitingWhatsapp && (
-          <button
-            type="button"
-            className="kds-action kds-action--pending waiter-kds-action"
-            onClick={() => void run(() => onMarkReady(order))}
-            disabled={busy}
-          >
-            {busy ? "Actualizando…" : "Marcar como listo"}
-            <Check size={16} />
-          </button>
-        )}
-
-        {mode === "pending" && awaitingWhatsapp && (
-          <button type="button" className="kds-action kds-action--pending" disabled>
-            Esperando WhatsApp
-            <MessageCircle size={16} />
-          </button>
-        )}
-
-        {mode === "ready" && (
+        {!history && (
           <button
             type="button"
             className="kds-action kds-action--pending waiter-kds-action waiter-kds-action--serve"
-            onClick={() => void run(() => onServe(order))}
-            disabled={busy}
+            onClick={() => void handleServe()}
+            disabled={busy || awaitingWhatsapp}
           >
-            {busy ? "Sirviendo…" : `Servir en mesa ${order.tableNumber}`}
+            {busy
+              ? "Guardando…"
+              : awaitingWhatsapp
+                ? "Esperando WhatsApp"
+                : "Marcar como servido"}
             <HandPlatter size={16} />
           </button>
         )}

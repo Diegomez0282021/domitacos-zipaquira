@@ -27,7 +27,7 @@ function order(overrides: Partial<Order>): Order {
 }
 
 describe("buildWaiterBoard", () => {
-  it("only includes dine-in comandas and splits pending, ready and delivered", () => {
+  it("only includes dine-in comandas and keeps ready ones first in active", () => {
     const board = buildWaiterBoard([
       order({ id: "pending-1", status: "pending", createdAt: 100 }),
       order({ id: "preparing-1", status: "preparing", createdAt: 50 }),
@@ -41,6 +41,11 @@ describe("buildWaiterBoard", () => {
       }),
     ]);
 
+    expect(board.active.map((item) => item.id)).toEqual([
+      "ready-1",
+      "preparing-1",
+      "pending-1",
+    ]);
     expect(board.pending.map((item) => item.id)).toEqual([
       "preparing-1",
       "pending-1",
@@ -60,6 +65,7 @@ describe("buildWaiterBoard", () => {
       order({ id: "new-delivered", status: "delivered", updatedAt: 900 }),
     ]);
 
+    expect(board.active).toEqual([]);
     expect(board.pending).toEqual([]);
     expect(board.history.map((item) => item.id)).toEqual([
       "new-delivered",

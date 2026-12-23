@@ -37,7 +37,7 @@ import type {
   TableZone,
 } from "../types";
 import WaiterKdsBoard from "../components/WaiterKdsBoard";
-import { buildWaiterBoard, type WaiterBoardColumn } from "../lib/waiterBoard";
+import { buildWaiterBoard, type WaiterKdsColumn } from "../lib/waiterBoard";
 import { printThermalTickets } from "../lib/thermalTicket";
 import {
   formatClock,
@@ -99,7 +99,7 @@ export default function MeseroApp() {
   const [now, setNow] = useState(Date.now());
   const [tableOpen, setTableOpen] = useState<number | null>(null);
   const [kdsFocus, setKdsFocus] = useState(false);
-  const [kdsTab, setKdsTab] = useState<WaiterBoardColumn>("pending");
+  const [kdsTab, setKdsTab] = useState<WaiterKdsColumn>("active");
   const [composer, setComposer] = useState<{
     tableNumber: number;
     round: boolean;
@@ -177,6 +177,7 @@ export default function MeseroApp() {
   );
 
   const waiterBoard = useMemo(() => buildWaiterBoard(state.orders), [state.orders]);
+  const activeOrders = waiterBoard.active;
   const pendingOrders = waiterBoard.pending;
   const readyOrders = waiterBoard.ready;
   const servedHistory = waiterBoard.history;
@@ -206,26 +207,6 @@ export default function MeseroApp() {
       );
     } else {
       notify("No se pudo marcar la comanda como servida. Inténtalo de nuevo.", "error");
-    }
-    return ok;
-  };
-
-  const markReady = async (order: Order): Promise<boolean> => {
-    const ok = await updateOrderStatus(order.id, "ready");
-    if (ok) {
-      notify(`Mesa ${order.tableNumber} · ${order.code} lista para servir.`);
-    } else {
-      notify("No se pudo marcar la comanda como lista. Inténtalo de nuevo.", "error");
-    }
-    return ok;
-  };
-
-  const returnToKitchen = async (order: Order): Promise<boolean> => {
-    const ok = await updateOrderStatus(order.id, "pending");
-    if (ok) {
-      notify(`Mesa ${order.tableNumber} · ${order.code} devuelta a cocina.`, "info");
-    } else {
-      notify("No se pudo devolver la comanda a cocina. Inténtalo de nuevo.", "error");
     }
     return ok;
   };
@@ -359,8 +340,8 @@ export default function MeseroApp() {
               Tu salón, en <em>orden</em>
             </h1>
             <p>
-              Toma la comanda, envíala a cocina y sirve solo cuando esté lista.
-              La mesa no se reasigna hasta que la liberes.
+              Toma la comanda y envíala a cocina. Cuando la entregues en la mesa,
+              márcala como servida: desaparece de cocina y pasa al historial.
             </p>
           </div>
 
@@ -429,8 +410,7 @@ export default function MeseroApp() {
         </div>
 
         <WaiterKdsBoard
-          pending={pendingOrders}
-          ready={readyOrders}
+          active={activeOrders}
           history={servedHistory}
           now={now}
           focusMode={kdsFocus}
@@ -438,8 +418,6 @@ export default function MeseroApp() {
           mobileTab={kdsTab}
           onMobileTab={setKdsTab}
           onServe={serve}
-          onMarkReady={markReady}
-          onReturnToKitchen={returnToKitchen}
           onPrint={printComanda}
         />
 
@@ -655,8 +633,8 @@ export default function MeseroApp() {
                 <li className={readyOrders.length ? "is-active" : ""}>
                   <span>3</span>
                   <div>
-                    <strong>Sirve en la mesa</strong>
-                    <small>Al servir se va de cocina y pasa al historial</small>
+                    <strong>Marca como servido</strong>
+                    <small>Al entregar desaparece de cocina y pasa al historial</small>
                   </div>
                 </li>
                 <li>
@@ -692,8 +670,6 @@ export default function MeseroApp() {
           group={selectedGroup}
           onClose={() => setTableOpen(null)}
           onServe={serve}
-          onMarkReady={markReady}
-          onReturnToKitchen={returnToKitchen}
           canConfirmWhatsapp={canConfirmOrderWhatsApp}
           onWhatsAppConfirm={confirmWhatsApp}
           onComposer={(round) => openComposer(selectedGroup.table.number, round)}
@@ -723,8 +699,6 @@ function TableDrawer({
   group,
   onClose,
   onServe,
-  onMarkReady,
-  onReturnToKitchen,
   canConfirmWhatsapp: canVerifyWhatsApp,
   onWhatsAppConfirm,
   onComposer,
@@ -735,8 +709,6 @@ function TableDrawer({
   group: TableGroup;
   onClose: () => void;
   onServe: (order: Order) => void;
-  onMarkReady: (order: Order) => void;
-  onReturnToKitchen: (order: Order) => void;
   canConfirmWhatsapp: boolean;
   onWhatsAppConfirm: (orderId: string) => Promise<void>;
   onComposer: (round: boolean) => void;
@@ -949,26 +921,7 @@ function TableDrawer({
                     <HandPlatter size={12} />
                     {order.waiter ?? "Sin asignar"}
                   </span>
-                  {order.status === "ready" && (
-                    <button
-                      type="button"
-                      className="btn btn--success btn--sm"
-                      onClick={() => onServe(order)}
-                    >
-                      <HandPlatter size={14} />
-                      Servir
-                    </button>
-                  )}
-                  {order.status === "ready" && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--sm"
-                      onClick={() => onReturnToKitchen(order)}
-                    >
-                      Devolver
-                    </button>
-                  )}
-                  {order.status === "pending" &&
+                  {order.status !== "delivered" &&
                     (needsWhatsappConfirmationBeforeKitchen(order) ? (
                       <span className="waiter-order__wait">
                         <MessageCircle size={12} />
@@ -977,11 +930,11 @@ function TableDrawer({
                     ) : (
                       <button
                         type="button"
-                        className="btn btn--outline btn--sm"
-                        onClick={() => onMarkReady(order)}
+                        className="btn btn--success btn--sm"
+                        onClick={() => void onServe(order)}
                       >
-                        <ChefHat size={14} />
-                        Marcar listo
+                        <HandPlatter size={14} />
+                        Marcar como servido
                       </button>
                     ))}
                 </div>

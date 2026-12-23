@@ -38,7 +38,8 @@ Aplica en este orden (si alguna ya estaba aplicada, no la repitas):
 | 3 | `20261223000500_all_staff_branch_access.sql` | Helper base de acceso a sedes activas para el personal. |
 | 4 | `20261223000600_lock_operational_branch.sql` | Sucursal fija para `kitchen`/taquero y `mesero`; admin, superadmin y domiciliario pueden consultar/cambiar entre sedes activas. |
 | 5 | `20261223000700_branch_isolation_hardening.sql` | Triggers que impiden mezclar sedes en líneas/reseñas y cambiar la sede de un pedido; índices compuestos; vistas de reportes con `branch_id`; Realtime con `replica identity full`. |
-| 6 | `supabase/seed.sql` | Datos iniciales idempotentes por sede (menú, 12 mesas por sede, personal y reseñas). |
+| 6 | `20261223000800_waiter_direct_serve.sql` | El mesero marca servido directamente una comanda de mesa (pendiente o lista) y desaparece del panel del taquero. |
+| 7 | `supabase/seed.sql` | Datos iniciales idempotentes por sede (menú, 12 mesas por sede, personal y reseñas). |
 
 ### Opción A: SQL Editor de Supabase
 
@@ -57,6 +58,7 @@ $files = @(
   "supabase/migrations/20261223000500_all_staff_branch_access.sql",
   "supabase/migrations/20261223000600_lock_operational_branch.sql",
   "supabase/migrations/20261223000700_branch_isolation_hardening.sql",
+  "supabase/migrations/20261223000800_waiter_direct_serve.sql",
   "supabase/seed.sql"
 )
 foreach ($f in $files) {
