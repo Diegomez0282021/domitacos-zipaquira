@@ -53,6 +53,8 @@ import {
 import { dataMode, supabase } from "./db/client";
 import {
   confirmWhatsappRemote,
+  cancelPendingOrderRemote,
+  cleanupExpiredOrdersRemote,
   deleteProductRemote,
   deleteReviewRemote,
   ensureClientSession,
@@ -197,6 +199,7 @@ interface AppContextValue {
   saveProduct: (product: Product) => Promise<void>;
   uploadProductImage: (productId: string, file: File) => Promise<string>;
   deleteProduct: (id: string) => Promise<void>;
+  cancelPendingOrder: (orderId: string, restoreCart: boolean) => Promise<boolean>;
   toggleProductAvailability: (id: string) => Promise<void>;
   addStaffMember: (member: StaffMember) => Promise<void>;
   updateStaffMember: (member: StaffMember) => Promise<void>;
@@ -365,6 +368,30 @@ function isRole(value: unknown): value is Role {
     value === "delivery" ||
     value === "superadmin"
   );
+}
+
+/** Devuelve los ítems de un pedido cancelado al carrito sin duplicar líneas. */
+function mergeOrderIntoCart(order: Order, cart: CartLine[]): CartLine[] {
+  const lines = new Map(
+    cart.map((line) => [
+      `${line.productId}\u0000${line.notes ?? ""}`,
+      { ...line },
+    ]),
+  );
+  for (const item of order.items) {
+    const key = `${item.productId}\u0000${item.notes ?? ""}`;
+    const existing = lines.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      lines.set(key, {
+        productId: item.productId,
+        quantity: item.quantity,
+        notes: item.notes ?? "",
+      });
+    }
+  }
+  return [...lines.values()];
 }
 
 function initialState(): AppState {
@@ -575,6 +602,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           session ? fetchStaff() : Promise.resolve([] as StaffMember[]),
           session ? Promise.resolve() : syncPendingOrder(),
         ]);
+        // Limpieza oportunista de pedidos expirados; si falla, no bloquea.
+        void cleanupExpiredOrdersRemote();
 
         setState((prev) => {
           const mergedOrders = mergeRecoveredOrder(
@@ -1685,8 +1714,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [refreshProducts],
   );
 
-  const toggleProductAvailability = useCallback(
-    async (id: string) => {
+  /** Cancela el pedido pendiente y, si se pide, devuelve sus ítems al carrito. */
+  const cancelPendingOrder = useCallback(
+    async (orderId: string, restoreCart: boolean): Promise<boolean> => {
+      const order = state.orders.find((item) => item.id === orderId);
+      if (dataMode === "supabase") {
+        try {
+          await cancelPendingOrderRemote(orderId);
+        } catch (error) {
+          reportDbError(error);
+          return false;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.filter((item) => item.id !== orderId),
+        activeOrderId:
+          prev.activeOrderId === orderId ? null : prev.activeOrderId,
+        cart:
+          restoreCart && order
+            ? mergeOrderIntoCart(order, prev.cart)
+            : prev.cart,
+      }));
+      clearRecoveredOrder();
+      clearCheckoutIdempotencyKey();
+      return true;
+    },
+    [state.orders],
+  );
+
+  const toggleProductAvailability = useCallback(    async (id: string) => {
       const current = state.products.find((product) => product.id === id);
       if (!current) return;
       const nextAvailable = !current.available;
@@ -1959,6 +2016,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProduct,
       uploadProductImage,
       deleteProduct,
+      cancelPendingOrder,
       toggleProductAvailability,
       addStaffMember,
       updateStaffMember,
@@ -2015,6 +2073,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProduct,
       uploadProductImage,
       deleteProduct,
+      cancelPendingOrder,
       toggleProductAvailability,
       addStaffMember,
       updateStaffMember,

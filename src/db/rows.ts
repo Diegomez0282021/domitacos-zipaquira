@@ -70,6 +70,7 @@ export interface OrderRow {
   table_released_at: string | null;
   whatsapp_confirmed_at: string | null;
   whatsapp_confirmed_by: string | null;
+  confirmation_expires_at?: string | null;
   version?: number | null;
 }
 
@@ -249,6 +250,7 @@ export function orderFromRows(
       ? timestamp(row.whatsapp_confirmed_at)
       : undefined,
     whatsappConfirmedBy: row.whatsapp_confirmed_by ?? undefined,
+    confirmationExpiresAt: timestamp(row.confirmation_expires_at ?? null),
     version:
       row.version === null || row.version === undefined
         ? undefined
