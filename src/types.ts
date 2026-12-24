@@ -204,6 +204,7 @@ export interface BranchNews {
   body: string;
   badge?: string;
   ctaLabel?: string;
+  imageUrl?: string;
   isActive: boolean;
   publishedAt: number;
 }

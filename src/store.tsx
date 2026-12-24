@@ -109,6 +109,7 @@ import {
   updateOrderStatusRemote,
   updateStaffMemberRemote,
   updatePasswordRemote,
+  uploadBranchNewsImageRemote,
   uploadProductImageRemote,
   upsertProductRemote,
   type CustomerSession,
@@ -167,6 +168,7 @@ interface AppContextValue {
     news: Omit<BranchNews, "id" | "publishedAt">,
   ) => Promise<void>;
   updateBranchNews: (news: BranchNews) => Promise<void>;
+  uploadBranchNewsImage: (branchId: string, file: File) => Promise<string>;
   deleteBranchNews: (id: string) => Promise<void>;
   staffSession: StaffSession | null;
   canConfirmOrderWhatsApp: boolean;
@@ -1655,6 +1657,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
     },
     [refreshBranchNews],
+  );
+
+  const uploadBranchNewsImage = useCallback(
+    async (branchId: string, file: File) => {
+      const prepared = await prepareProductImage(file);
+      if (dataMode === "supabase") {
+        return uploadBranchNewsImageRemote(
+          branchId,
+          prepared.blob,
+          prepared.extension,
+        );
+      }
+      return blobToDataUrl(prepared.blob);
+    },
+    [],
   );
 
   const openAuth = useCallback(() => {
@@ -3174,6 +3191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       createBranch,
       addBranchNews,
       updateBranchNews,
+      uploadBranchNewsImage,
       deleteBranchNews,
       staffSession,
       canConfirmOrderWhatsApp,
@@ -3242,6 +3260,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       createBranch,
       addBranchNews,
       updateBranchNews,
+      uploadBranchNewsImage,
       deleteBranchNews,
       staffSession,
       canConfirmOrderWhatsApp,
