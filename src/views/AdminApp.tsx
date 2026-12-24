@@ -385,8 +385,6 @@ export default function AdminApp() {
     activeBranch,
     updateStoreInfo,
     switchBranch,
-    updateBranch,
-    createBranch,
     addBranchNews,
     updateBranchNews,
     deleteBranchNews,
@@ -435,7 +433,6 @@ export default function AdminApp() {
   const [deletingReview, setDeletingReview] = useState<Review | null>(null);
   const [storeOpen, setStoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [newBranchOpen, setNewBranchOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [editingNews, setEditingNews] = useState<BranchNews | null>(null);
@@ -1228,83 +1225,46 @@ export default function AdminApp() {
         <div className="store-branches">
           <div className="store-branches__head">
             <span>
-              <strong>Sedes</strong>
+              <strong>Sucursales</strong>
               <small>
-                Cambia la sede que administras. Cada una tiene su propio menú,
-                pedidos, equipo y novedades.
+                Cambia la sucursal que administras. Cada una tiene su propio
+                menú, pedidos, equipo y novedades.
               </small>
             </span>
-            {state.role === "superadmin" && (
-              <button
-                type="button"
-                className="btn btn--ghost btn--small"
-                onClick={() => setNewBranchOpen(true)}
-              >
-                <Plus size={14} />
-                Nueva sede
-              </button>
-            )}
           </div>
           <div className="store-branches__list">
             {[...state.branches]
               .sort((a, b) => a.sortOrder - b.sortOrder)
               .map((branch) => {
-                const isSelected = branch.id === state.activeBranchId;
+                const isActive = branch.id === state.activeBranchId;
                 return (
-                  <div
+                  <button
                     key={branch.id}
-                    className={`store-branch ${isSelected ? "is-active" : ""} ${!branch.isActive ? "is-inactive" : ""}`}
+                    type="button"
+                    className={`store-branch ${isActive ? "is-active" : ""}`}
+                    disabled={!branch.isActive}
+                    onClick={() => {
+                      if (isActive) return;
+                      void switchBranch(branch.id).then(() => {
+                        notify(`Ahora administras ${branch.name}`);
+                      });
+                    }}
                   >
-                    <button
-                      type="button"
-                      className="store-branch__select"
-                      disabled={!branch.isActive}
-                      onClick={() => {
-                        if (isSelected || !branch.isActive) return;
-                        void switchBranch(branch.id).then(() => {
-                          notify(`Ahora administras ${branch.name}`);
-                        });
-                      }}
-                    >
-                      <span className="store-branch__mark">
-                        {isSelected ? <Check size={14} /> : <Store size={14} />}
-                      </span>
-                      <span className="store-branch__copy">
-                        <strong>
-                          {branch.name}
-                          {branch.isNew && <em>Nueva</em>}
-                          {!branch.isActive && <em>Inactiva</em>}
-                        </strong>
-                        <small>{branch.address} · {branch.city}</small>
-                      </span>
-                      <span className="store-branch__state">
-                        {isSelected ? "Seleccionada" : branch.isActive ? "Cambiar" : "Inactiva"}
-                      </span>
-                    </button>
-                    {state.role === "superadmin" && (
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--small store-branch__toggle"
-                        disabled={isSelected}
-                        onClick={() => {
-                          void updateBranch({
-                            ...branch,
-                            isActive: !branch.isActive,
-                          }).then(() => {
-                            notify(
-                              branch.isActive
-                                ? `${branch.name} fue desactivada.`
-                                : `${branch.name} fue activada.`,
-                            );
-                          }).catch(() => {
-                            notify("No se pudo actualizar la sede.", "error");
-                          });
-                        }}
-                      >
-                        {branch.isActive ? "Desactivar" : "Activar"}
-                      </button>
-                    )}
-                  </div>
+                    <span className="store-branch__mark">
+                      {isActive ? <Check size={14} /> : <Store size={14} />}
+                    </span>
+                    <span className="store-branch__copy">
+                      <strong>
+                        {branch.name}
+                        {branch.isNew && <em>Nueva</em>}
+                        {!branch.isActive && <em>Inactiva</em>}
+                      </strong>
+                      <small>{branch.address} · {branch.city}</small>
+                    </span>
+                    <span className="store-branch__state">
+                      {isActive ? "Activa" : "Cambiar"}
+                    </span>
+                  </button>
                 );
               })}
           </div>
@@ -1322,7 +1282,7 @@ export default function AdminApp() {
             }}
           >
             <Pencil size={15} />
-            Administrar sede
+            Editar datos
           </button>
           <a
             className="btn btn--primary"
@@ -1349,21 +1309,6 @@ export default function AdminApp() {
             setSettingsOpen(false);
           } catch {
             notify("No se pudieron guardar los datos del local", "error");
-          }
-        }}
-      />
-
-      <NewBranchModal
-        open={newBranchOpen}
-        nextSortOrder={(state.branches.reduce((max, branch) => Math.max(max, branch.sortOrder), 0) || 0) + 1}
-        onClose={() => setNewBranchOpen(false)}
-        onSave={async (branch) => {
-          try {
-            await createBranch(branch);
-            notify(`Sede ${branch.name} creada`);
-            setNewBranchOpen(false);
-          } catch {
-            notify("No se pudo crear la sede", "error");
           }
         }}
       />
@@ -2243,157 +2188,6 @@ function InfoIcon() {
       <path d="M12 10.6v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       <circle cx="12" cy="7.6" r="1.2" fill="currentColor" />
     </svg>
-  );
-}
-
-function NewBranchModal({
-  open,
-  onClose,
-  onSave,
-  nextSortOrder,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSave: (branch: import("../types").Branch) => Promise<void>;
-  nextSortOrder: number;
-}) {
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("Zipaquirá, Cundinamarca");
-  const [phone, setPhone] = useState("");
-  const [deliveryFee, setDeliveryFee] = useState("6000");
-  const [schedules, setSchedules] = useState([{ days: "Lunes a domingo", hours: "12:00 p.m. – 10:00 p.m." }]);
-  const [isActive, setIsActive] = useState(true);
-  const [isNew, setIsNew] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setName("");
-    setAddress("");
-    setCity("Zipaquirá, Cundinamarca");
-    setPhone("");
-    setDeliveryFee("6000");
-    setSchedules([{ days: "Lunes a domingo", hours: "12:00 p.m. – 10:00 p.m." }]);
-    setIsActive(true);
-    setIsNew(true);
-  }, [open]);
-
-  const updateSchedule = (index: number, patch: Partial<{ days: string; hours: string }>) => {
-    setSchedules((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)));
-  };
-  const scheduleRowError = (row: { days: string; hours: string }): string | null =>
-    validateScheduleEntry(row.days || "Lunes a domingo", row.hours);
-  const hasInvalidSchedule = schedules.some((row) => scheduleRowError(row) !== null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const cleanSchedules = schedules.map((row) => ({ days: row.days.trim(), hours: row.hours.trim() }));
-    const invalidRow = cleanSchedules.find((row) => validateScheduleEntry(row.days || "Lunes a domingo", row.hours) !== null);
-    const id = name
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40);
-    if (name.trim().length < 2 || address.trim().length < 5 || cleanSchedules.length === 0 || invalidRow || !id) return;
-    setSaving(true);
-    try {
-      await onSave({
-        id,
-        name: name.trim(),
-        address: address.trim(),
-        city: city.trim() || "Zipaquirá, Cundinamarca",
-        phone: phone.trim(),
-        hours: cleanSchedules.map((row) => (row.days || "Lunes a domingo") + "||" + row.hours).join("\n"),
-        deliveryFee: Math.max(0, Math.round(Number(deliveryFee) || 0)),
-        isActive,
-        isNew,
-        sortOrder: nextSortOrder,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} className="staff-modal" label="Nueva sede">
-      <form onSubmit={submit}>
-        <div className="staff-modal__head">
-          <span className="confirm-modal__icon"><Store size={22} /></span>
-          <h2>Nueva sede</h2>
-          <p>Crea una sede para operar desde el panel. Solo el superadministrador puede activarla o crearla.</p>
-        </div>
-        <label className="form-field">
-          <span>Nombre de la sede</span>
-          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="DomiTacos Zipaquirá Norte" required minLength={2} />
-        </label>
-        <label className="form-field">
-          <span>Dirección</span>
-          <input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Carrera 9 # 12-40" required minLength={5} />
-        </label>
-        <div className="form-row">
-          <label className="form-field">
-            <span>Ciudad o zona</span>
-            <input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Zipaquirá, Cundinamarca" />
-          </label>
-          <label className="form-field">
-            <span>Teléfono</span>
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="310 555 2214" inputMode="tel" />
-          </label>
-          <label className="form-field">
-            <span>Costo de domicilio</span>
-            <input value={deliveryFee} onChange={(event) => setDeliveryFee(event.target.value.replace(/[^\d]/g, ""))} placeholder="6000" inputMode="numeric" />
-          </label>
-        </div>
-        <div className="store-schedule">
-          <div className="store-schedule__head">
-            <span>Horarios de atención</span>
-            <button type="button" className="store-schedule__add" onClick={() => setSchedules((current) => [...current, { days: "", hours: "" }])}>
-              <Plus size={13} /> Agregar franja
-            </button>
-          </div>
-          {schedules.map((row, index) => (
-            <div className="store-schedule__row" key={index}>
-              <label className="form-field">
-                <span>Días</span>
-                <input value={row.days} onChange={(event) => updateSchedule(index, { days: event.target.value })} placeholder="Ej. Lunes a jueves" />
-              </label>
-              <label className="form-field">
-                <span>Horario</span>
-                <input value={row.hours} onChange={(event) => updateSchedule(index, { hours: event.target.value })} placeholder="Ej. 12:00 p.m. – 10:00 p.m." required={index === 0} />
-              </label>
-              <button type="button" className="icon-button icon-button--soft store-schedule__remove" aria-label="Quitar franja" onClick={() => setSchedules((current) => current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : current)} disabled={schedules.length === 1}>
-                <Trash2 size={14} />
-              </button>
-              {scheduleRowError(row) ? <small className="store-schedule__hint">{scheduleRowError(row)}</small> : null}
-            </div>
-          ))}
-        </div>
-        <label className="form-field" style={{ marginTop: 10 }}>
-          <span>Estado inicial</span>
-          <select value={isActive ? "active" : "inactive"} onChange={(event) => setIsActive(event.target.value === "active")}>
-            <option value="active">Activa</option>
-            <option value="inactive">Inactiva</option>
-          </select>
-        </label>
-        <label className="form-field">
-          <span>Etiqueta</span>
-          <select value={isNew ? "new" : "normal"} onChange={(event) => setIsNew(event.target.value === "new")}>
-            <option value="new">Marcar como nueva</option>
-            <option value="normal">Normal</option>
-          </select>
-        </label>
-        <div className="staff-modal__actions">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn btn--primary" disabled={saving || name.trim().length < 2 || address.trim().length < 5 || hasInvalidSchedule}>
-            {saving ? "Guardando…" : "Crear sede"}
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
