@@ -4,7 +4,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider, useApp } from "./store";
 import { seedBranchNews, seedBranches, NORTH_BRANCH_ID } from "./data";
-import type { Order, Product } from "./types";
+import type { CustomerDetails, Order, Product } from "./types";
 
 const apiMocks = vi.hoisted(() => ({
   cancelPendingOrderRemote: vi.fn(),
@@ -130,7 +130,12 @@ describe("order recovery and idempotency store", () => {
     window.localStorage.clear();
     latest = null;
     for (const mock of Object.values(apiMocks)) mock.mockReset();
-    apiMocks.fetchBranches.mockResolvedValue(seedBranches);
+    apiMocks.fetchBranches.mockResolvedValue(
+      seedBranches.map((branch) => ({
+        ...branch,
+        hours: "Lunes a domingo||00:00 – 24:00",
+      })),
+    );
     apiMocks.fetchBranchNews.mockResolvedValue(seedBranchNews);
     apiMocks.fetchBusinessSettings.mockResolvedValue(null);
     apiMocks.fetchOrders.mockResolvedValue([]);
@@ -690,5 +695,71 @@ describe("order recovery and idempotency store", () => {
         branchId: NORTH_BRANCH_ID,
       }),
     );
+  });
+
+  it("rejects delivery orders when the branch schedule is invalid", async () => {
+    apiMocks.fetchProducts.mockResolvedValue([product]);
+    apiMocks.fetchBranches.mockResolvedValue(
+      seedBranches.map((branch) => ({
+        ...branch,
+        hours: "horario pendiente",
+      })),
+    );
+
+    renderApp();
+    await waitForReady();
+
+    act(() => {
+      currentApp().addToCart(product.id, 1);
+    });
+    await waitFor(() => expect(currentApp().state.cart).toHaveLength(1));
+
+    await act(async () => {
+      await expect(
+        currentApp().placeOrder(customer, "cash", 0, "schedule-closed-key-0001"),
+      ).rejects.toThrow(/No pudimos validar el horario de domicilios/);
+    });
+    expect(apiMocks.placeOrderRemote).not.toHaveBeenCalled();
+    expect(currentApp().state.cart).toHaveLength(1);
+  });
+
+  it("allows dine-in orders even when the branch schedule is invalid", async () => {
+    const created = makeOrder({
+      serviceType: "dine_in",
+      tableNumber: 5,
+      address: "Mesa 5",
+    });
+    apiMocks.fetchProducts.mockResolvedValue([product]);
+    apiMocks.fetchBranches.mockResolvedValue(
+      seedBranches.map((branch) => ({
+        ...branch,
+        hours: "horario pendiente",
+      })),
+    );
+    apiMocks.placeOrderRemote.mockResolvedValue(created);
+
+    renderApp();
+    await waitForReady();
+
+    apiMocks.fetchProducts.mockResolvedValue([product]);
+    act(() => {
+      currentApp().addToCart(product.id, 1);
+    });
+    await waitFor(() => expect(currentApp().state.cart).toHaveLength(1));
+
+    const dineInCustomer: CustomerDetails = {
+      ...customer,
+      serviceType: "dine_in",
+      address: "Mesa 5",
+      addressLatitude: undefined,
+      addressLongitude: undefined,
+    };
+
+    await act(async () => {
+      await currentApp().placeOrder(dineInCustomer, "cash", 0, "schedule-dinein-key");
+    });
+
+    expect(apiMocks.placeOrderRemote).toHaveBeenCalledTimes(1);
+    expect(currentApp().state.orders.filter((o) => o.id === created.id)).toHaveLength(1);
   });
 });

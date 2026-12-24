@@ -13,7 +13,9 @@ inválidos y no se pierdan al recargar, omitir WhatsApp o reintentar envíos.
 | --- | --- |
 | `supabase/migrations/20261222000100_order_integrity_and_recovery.sql` | Columnas de control, triggers, máquina de estados, RPCs y permisos. |
 | `supabase/migrations/20261223000800_waiter_direct_serve.sql` | Permite al mesero servir una comanda de mesa directamente desde `pending` o `ready`, y actualiza el trigger/políticas asociadas. |
-| `supabase/tests/order_integrity.test.sql` | 111 aserciones pgTAP sobre estados, permisos, trigger de transición, idempotencia y recuperación. |
+| `supabase/migrations/20261223001000_delivery_hours.sql` | Restringe `place_order` a domicilio al horario de la sucursal (`branches.hours`) y agrega helpers SQL para validar el horario. |
+| `supabase/tests/order_integrity.test.sql` | 112 aserciones pgTAP sobre estados, permisos, trigger de transición, idempotencia, recuperación y horario de domicilios. |
+| `supabase/tests/delivery_hours.test.sql` | 24 aserciones pgTAP del parser/evaluador SQL de horarios (días, rangos, overnight, 24:00, zona Bogotá, fallo cerrado). |
 | `supabase/tests/order_concurrency.test.ts` | 3 pruebas de concurrencia real con dos conexiones Postgres. |
 | `supabase/tests/whatsapp_verification_gate.test.sql` | 25 aserciones: `UPDATE` directo bloqueado, confirmación por rol (incluido `superadmin`) y uso de `update_order_status`. |
 | `src/lib/orderIdempotency.ts` | Generación, huella y persistencia de la clave del checkout. |
@@ -235,6 +237,14 @@ aplicación (no protegen escrituras hechas por RPC/SQL). El bloqueo de fila
 acota la serialización al pedido afectado y la versión da al cliente una señal
 clara de conflicto.
 
+## 7. Horario de domicilios
+
+`place_order` rechaza pedidos `delivery` fuera del horario configurado en `branches.hours` (zona horaria `America/Bogota`). El horario vacío o malformado se trata como cerrado (fail-closed) para no aceptar domicilios sin una ventana válida.
+
+- **DB:** `20261223001000_delivery_hours.sql` agrega helpers SQL (`delivery_schedule_*`) y valida el horario dentro de `place_order` antes de crear el pedido. Los pedidos `dine_in` no se ven afectados.
+- **Frontend:** `src/lib/deliverySchedule.ts` evalúa el horario localmente, el carrito/checkout muestran disponibilidad y deshabilitan el envío fuera de horario, y `store.tsx` bloquea `placeOrder` de domicilio como defensa en cliente.
+- **Admin:** el editor de horarios valida días/franjas antes de guardar para evitar configuraciones inválidas.
+
 ## 7. Pruebas y resultados
 
 ### Pruebas SQL (pgTAP)
@@ -301,9 +311,9 @@ Sin `TEST_DATABASE_URL` estas 3 pruebas se marcan como omitidas para no romper
 
 ```powershell
 npm test
-# Resultado: 21 archivos aprobados, 1 omitido (22); 135 pruebas aprobadas,
+# Resultado: 22 archivos aprobados, 1 omitido (23); 155 pruebas aprobadas,
 # 3 omitidas (las de concurrencia sin TEST_DATABASE_URL).
-# Con TEST_DATABASE_URL: 22 archivos, 138/138 aprobadas.
+# Con TEST_DATABASE_URL: 23 archivos, 158/158 aprobadas.
 
 npm run build
 # tsc + vite build: OK.

@@ -59,6 +59,7 @@ suite("concurrencia real de pedidos en PostgreSQL", () => {
   const db = connectionString ?? "";
   let admin: Client;
   let productId = "";
+  let branchHoursBackup: Array<{ id: string; hours: string }> = [];
 
   async function cleanup(): Promise<void> {
     await admin.query(
@@ -76,6 +77,19 @@ suite("concurrencia real de pedidos en PostgreSQL", () => {
   beforeAll(async () => {
     admin = new Client({ connectionString: db });
     await admin.connect();
+
+    // Este test crea pedidos a domicilio, así que necesita un horario abierto
+    // independientemente de la hora real del equipo.
+    const hoursRows = await admin.query(
+      "select id, hours from public.branches order by id",
+    );
+    branchHoursBackup = hoursRows.rows.map((row) => ({
+      id: String(row.id),
+      hours: String(row.hours),
+    }));
+    await admin.query(
+      "update public.branches set hours = 'Lunes a domingo||00:00 – 24:00'",
+    );
 
     const product = await admin.query(
       "select id from public.products where available order by sort_order limit 1",
@@ -131,6 +145,14 @@ suite("concurrencia real de pedidos en PostgreSQL", () => {
 
   afterAll(async () => {
     if (admin) {
+      if (branchHoursBackup.length) {
+        for (const row of branchHoursBackup) {
+          await admin.query(
+            "update public.branches set hours = $1 where id = $2",
+            [row.hours, row.id],
+          );
+        }
+      }
       await cleanup().catch(() => undefined);
       await admin.end().catch(() => undefined);
     }
