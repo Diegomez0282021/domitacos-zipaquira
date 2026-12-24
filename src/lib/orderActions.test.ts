@@ -8,6 +8,7 @@ import {
   getAdminOrderNotificationSummary,
   isOrderDeliveredBy,
   needsWhatsappConfirmationBeforeKitchen,
+  orderItemCount,
 } from "./orderActions";
 
 describe("buildCartForRepeatOrder", () => {
@@ -68,6 +69,21 @@ describe("buildCartForRepeatOrder", () => {
         [{ id: "pastor", available: true }],
       ),
     ).toBe(true);
+  });
+});
+
+describe("orderItemCount", () => {
+  it("sums item quantities and treats missing orders as empty", () => {
+    const order = {
+      items: [
+        { productId: "pastor", quantity: 2, notes: "" },
+        { productId: "horchata", quantity: 1, notes: "" },
+      ],
+    } as Pick<Order, "items">;
+
+    expect(orderItemCount(order)).toBe(3);
+    expect(orderItemCount(null)).toBe(0);
+    expect(orderItemCount({ items: [] })).toBe(0);
   });
 });
 
