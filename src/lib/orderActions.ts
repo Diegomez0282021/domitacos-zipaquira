@@ -12,6 +12,13 @@ type OrderNotification = Pick<
   | "tableNumber"
 >;
 
+export function orderItemCount(
+  order: Pick<Order, "items"> | null | undefined,
+): number {
+  if (!order) return 0;
+  return order.items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
 export function buildCartForRepeatOrder(
   items: readonly Pick<OrderItem, "productId" | "quantity" | "notes">[],
   products: readonly Pick<Product, "id" | "available">[],

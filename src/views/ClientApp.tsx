@@ -109,6 +109,7 @@ import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
 import {
   buildCartForRepeatOrder,
   hasUnavailableRepeatOrderItems,
+  orderItemCount,
 } from "../lib/orderActions";
 
 const categories: Array<"Todos" | Category> = [
@@ -697,6 +698,10 @@ export default function ClientApp() {
 
       <CartDrawer
         open={cartOpen}
+        pendingOrder={pendingOrder}
+        onOpenPending={() => {
+          if (pendingOrder) openRecoveredCheckout(pendingOrder);
+        }}
         onClose={() => {
           cancelCartOpenTimer();
           setCartOpen(false);
@@ -779,6 +784,12 @@ function ClientHeader({
         confirmedBy: pendingOrder.whatsappConfirmedBy,
       }),
   );
+  const pendingCount = orderItemCount(pendingOrder);
+  // Si el carrito quedó vacío tras dejar un pedido pendiente, la bolsa debe
+  // seguir mostrando ese pedido en lugar de aparecer vacía.
+  const showPendingBadge =
+    cartCount === 0 && pendingUnconfirmed && pendingCount > 0;
+  const badgeCount = showPendingBadge ? pendingCount : cartCount;
   return (
     <header className="client-header">
       <div className="client-header__inner">
@@ -847,20 +858,29 @@ function ClientHeader({
             onClick={onCart}
             aria-label={`Mi pedido${
               pendingUnconfirmed
-                ? ", tienes un pedido pendiente por confirmar"
+                ? `, tienes el pedido ${pendingOrder?.code} pendiente por confirmar`
                 : ""
-            }, ${cartCount} ${cartCount === 1 ? "producto" : "productos"}`}
+            }, ${showPendingBadge ? pendingCount : cartCount} ${
+              (showPendingBadge ? pendingCount : cartCount) === 1
+                ? "producto"
+                : "productos"
+            }`}
           >
             <span className="cart-button__bag">
               <ShoppingBag size={18} />
-              {pendingUnconfirmed && (
+              {pendingUnconfirmed && !showPendingBadge && (
                 <i className="cart-button__pending" aria-hidden="true" />
               )}
             </span>
             <span className="cart-button__label">Mi pedido</span>
-            {cartCount > 0 && (
-              <span key={cartCount} className="cart-button__count">
-                {cartCount}
+            {badgeCount > 0 && (
+              <span
+                key={`${showPendingBadge ? "pending" : "cart"}-${badgeCount}`}
+                className={`cart-button__count ${
+                  showPendingBadge ? "is-pending" : ""
+                }`}
+              >
+                {badgeCount}
               </span>
             )}
           </button>
@@ -1677,11 +1697,15 @@ function deliveryWaitButtonLabel(availability: DeliveryAvailability): string {
 
 function CartDrawer({
   open,
+  pendingOrder,
+  onOpenPending,
   onClose,
   onCheckout,
   onMenu,
 }: {
   open: boolean;
+  pendingOrder?: Order;
+  onOpenPending: () => void;
   onClose: () => void;
   onCheckout: () => void;
   onMenu: () => void;
@@ -1726,15 +1750,51 @@ function CartDrawer({
 
       {lines.length === 0 ? (
         <div className="cart-empty">
-          <span className="cart-empty__icon">
-            <TacoMark size={44} />
+          <span
+            className={`cart-empty__icon ${pendingOrder ? "cart-empty__icon--pending" : ""}`}
+          >
+            {pendingOrder ? <Clock3 size={40} /> : <TacoMark size={44} />}
           </span>
-          <h3>Tu carrito está vacío</h3>
-          <p>Agrega unos tacos y te los llevamos calientitos.</p>
-          <button type="button" className="btn btn--primary" onClick={onMenu}>
-            Explorar el menú
-            <ArrowRight size={16} />
-          </button>
+          {pendingOrder ? (
+            <>
+              <h3>Tu pedido sigue aquí</h3>
+              <p>
+                Tienes el pedido <strong>{pendingOrder.code}</strong> por{" "}
+                {money(pendingOrder.total)}
+                {isWhatsappConfirmationVerified({
+                  confirmedAt: pendingOrder.whatsappConfirmedAt,
+                  confirmedBy: pendingOrder.whatsappConfirmedBy,
+                })
+                  ? ", en curso."
+                  : " pendiente de validación por WhatsApp."}
+              </p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={onOpenPending}
+              >
+                {isWhatsappConfirmationVerified({
+                  confirmedAt: pendingOrder.whatsappConfirmedAt,
+                  confirmedBy: pendingOrder.whatsappConfirmedBy,
+                })
+                  ? "Ver mi pedido"
+                  : "Verificar por WhatsApp"}
+                <ArrowRight size={16} />
+              </button>
+              <button type="button" className="link-button" onClick={onMenu}>
+                Sumar más antojos
+              </button>
+            </>
+          ) : (
+            <>
+              <h3>Tu carrito está vacío</h3>
+              <p>Agrega unos tacos y te los llevamos calientitos.</p>
+              <button type="button" className="btn btn--primary" onClick={onMenu}>
+                Explorar el menú
+                <ArrowRight size={16} />
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -3831,6 +3891,7 @@ function MobileNav({
         confirmedBy: pendingOrder.whatsappConfirmedBy,
       }),
   );
+  const pendingCount = orderItemCount(pendingOrder);
   return (
     <nav className="mobile-nav" aria-label="Navegación móvil">
       <button
@@ -3852,11 +3913,15 @@ function MobileNav({
       >
         <span className="mobile-nav__icon-wrap">
           <Bike size={21} />
-          {((activeOrder && activeOrder.status !== "delivered") ||
-            pendingUnconfirmed) && (
-            <i
-              className={`mobile-nav__dot ${pendingUnconfirmed ? "is-pending" : ""}`}
-            />
+          {pendingUnconfirmed ? (
+            <b className="mobile-nav__badge" aria-hidden="true">
+              {pendingCount > 0 ? pendingCount : "!"}
+            </b>
+          ) : (
+            activeOrder &&
+            activeOrder.status !== "delivered" && (
+              <i className="mobile-nav__dot" />
+            )
           )}
         </span>
         <span>Pedido</span>
