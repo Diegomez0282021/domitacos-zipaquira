@@ -1612,3 +1612,14 @@
     transform: scale(1) translateY(-9px);
   }
 }
+
+.btn--delivery-wait:disabled {
+  border: 1px dashed var(--line-strong);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  box-shadow: none;
+  opacity: 1;
+  white-space: normal;
+  line-height: 1.25;
+  cursor: not-allowed;
+}
