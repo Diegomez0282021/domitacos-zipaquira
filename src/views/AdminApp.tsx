@@ -1230,8 +1230,8 @@ export default function AdminApp() {
             <span>
               <strong>Sedes</strong>
               <small>
-                Cambia la sede que administras. Cada una tiene su propio menú,
-                pedidos, equipo y novedades.
+                Selecciona la sede que quieres administrar. El panel mostrará el
+                menú, pedidos, equipo y novedades de esa sede.
               </small>
             </span>
             {state.role === "superadmin" && (
@@ -1278,7 +1278,7 @@ export default function AdminApp() {
                         <small>{branch.address} · {branch.city}</small>
                       </span>
                       <span className="store-branch__state">
-                        {isSelected ? "Seleccionada" : branch.isActive ? "Cambiar" : "Inactiva"}
+                        {isSelected ? "Administrando" : branch.isActive ? "Seleccionar sede" : "Inactiva"}
                       </span>
                     </button>
                     {state.role === "superadmin" && (
