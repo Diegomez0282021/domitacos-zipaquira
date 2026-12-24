@@ -814,14 +814,15 @@ function ClientHeader({
             type="button"
             className="location-chip location-chip--button"
             onClick={onBranch}
-            title="Cambiar de sucursal"
+            title="Cambiar de sede"
+            aria-label={`Sede actual: ${branchLabel}. Cambiar de sede`}
           >
             <MapPin size={15} />
             <span>
-              <small>Sucursal</small>
+              <small>Tu sede</small>
               <strong>{branchLabel}</strong>
             </span>
-            <em className="location-chip__change">Cambiar sede</em>
+            <em className="location-chip__change">Cambiar de sede</em>
             <ChevronDown size={14} />
           </button>
           <ThemeToggle />
@@ -3932,7 +3933,7 @@ function BranchSwitcherModal({
   };
 
   const close = () => {
-    if (required) return;
+    if (required && !activeBranch) return;
     setConfirmBranch(null);
     onClose();
   };
@@ -3965,7 +3966,7 @@ function BranchSwitcherModal({
               : `Estás pidiendo en ${activeBranch?.name ?? storeInfo.name}.`}
           </p>
         </div>
-        {!required && (
+        {(!required || Boolean(activeBranch)) && (
           <button
             type="button"
             className="icon-button"

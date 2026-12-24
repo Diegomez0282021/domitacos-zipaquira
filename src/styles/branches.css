@@ -1088,12 +1088,13 @@
 
 @media (max-width: 760px) {
   .client-header .location-chip--button {
-    max-width: 170px;
+    max-width: 220px;
     padding: 4px 7px;
   }
 
   .location-chip__change {
-    display: none;
+    padding: 2px 6px;
+    font-size: 8px;
   }
 
   .branch-selected-bar__inner {
