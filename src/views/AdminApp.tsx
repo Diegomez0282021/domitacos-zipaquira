@@ -761,6 +761,8 @@ export default function AdminApp() {
   };
 
   const header = headers[view];
+  const branchFullName = activeBranch?.name ?? storeInfo.name;
+  const branchShortName = branchFullName.replace(/^DomiTacos\s+/i, "");
 
   return (
     <div className="admin-app">
@@ -768,15 +770,24 @@ export default function AdminApp() {
         <button type="button" className="sidebar-brand" onClick={goHome} aria-label="Ir al inicio">
           <Brand />
         </button>
-        <button type="button" className="store-selector" onClick={() => setStoreOpen(true)}>
+        <button
+          type="button"
+          className="store-selector"
+          onClick={() => setStoreOpen(true)}
+          title="Cambiar de sede"
+          aria-label={`Sede actual: ${branchFullName}. Cambiar de sede`}
+        >
           <span className="store-selector__icon">
             <Store size={17} />
           </span>
-          <span>
-            <small>Sucursal activa</small>
-            <strong>{activeBranch?.name ?? storeInfo.name}</strong>
+          <span className="store-selector__copy">
+            <small>Tu sede</small>
+            <strong>{branchShortName}</strong>
           </span>
-          <ChevronDown size={14} />
+          <span className="store-selector__change">
+            Cambiar
+            <ChevronDown size={13} />
+          </span>
         </button>
 
         <nav className="admin-nav" aria-label="Navegación administrador">
@@ -1177,9 +1188,18 @@ export default function AdminApp() {
             <Store size={22} />
           </span>
           <div>
-            <span className="eyebrow eyebrow--small">Sucursal activa</span>
+            <span className="eyebrow eyebrow--small">Sede actual</span>
             <h2>{storeInfo.name}</h2>
           </div>
+          <button
+            type="button"
+            className="icon-button store-modal__close"
+            onClick={() => setStoreOpen(false)}
+            aria-label="Cerrar información de la sede"
+            title="Cerrar"
+          >
+            <X size={18} />
+          </button>
         </div>
         <div className="store-modal__rows">
           <div>
