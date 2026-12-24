@@ -117,6 +117,7 @@ import {
   productImageStoragePath,
 } from "../lib/productImage";
 import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
+import { validateScheduleEntry } from "../lib/deliverySchedule";
 import {
   getAdminOrderNotificationSummary,
   getAdminUnreadOrderCount,
@@ -2244,15 +2245,23 @@ function StoreSettingsModal({
     );
   };
 
+  const scheduleRowError = (row: { days: string; hours: string }): string | null =>
+    validateScheduleEntry(row.days || "Lunes a domingo", row.hours);
+
+  const hasInvalidSchedule = schedules.some((row) => scheduleRowError(row) !== null);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const cleanSchedules = schedules
-      .map((row) => ({ days: row.days.trim(), hours: row.hours.trim() }))
-      .filter((row) => row.hours.length > 0);
+      .map((row) => ({ days: row.days.trim(), hours: row.hours.trim() }));
+    const invalidRow = cleanSchedules.find(
+      (row) => validateScheduleEntry(row.days || "Lunes a domingo", row.hours) !== null,
+    );
     if (
       name.trim().length < 2 ||
       address.trim().length < 5 ||
-      cleanSchedules.length === 0
+      cleanSchedules.length === 0 ||
+      invalidRow
     ) {
       return;
     }
@@ -2391,6 +2400,9 @@ function StoreSettingsModal({
               >
                 <Trash2 size={14} />
               </button>
+              {scheduleRowError(row) ? (
+                <small className="store-schedule__hint">{scheduleRowError(row)}</small>
+              ) : null}
             </div>
           ))}
           <small className="store-schedule__hint">
@@ -2409,7 +2421,7 @@ function StoreSettingsModal({
               saving ||
               name.trim().length < 2 ||
               address.trim().length < 5 ||
-              !schedules.some((row) => row.hours.trim().length > 0)
+              hasInvalidSchedule
             }
           >
             {saving ? "Guardando…" : "Guardar cambios"}

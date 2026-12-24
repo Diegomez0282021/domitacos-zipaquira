@@ -99,6 +99,10 @@ import {
   getCheckoutIdempotencyKey,
 } from "../lib/orderIdempotency";
 import { deliveryAddressError, requiresDeliveryInstructions } from "../lib/deliveryAddress";
+import {
+  evaluateDeliverySchedule,
+  type DeliveryAvailability,
+} from "../lib/deliverySchedule";
 import { formatCountdown, hasUnconfirmedPendingOrder, orderConfirmationRemainingMs } from "../lib/orderLifecycle";
 import { productGallery } from "../lib/productImage";
 import { ZipaquiraAddressPicker } from "../components/ZipaquiraAddressPicker";
@@ -1638,6 +1642,21 @@ function LineNotesEditor({
   );
 }
 
+function useDeliveryScheduleAvailability(hours: string): DeliveryAvailability {
+  const [availability, setAvailability] = useState(() =>
+    evaluateDeliverySchedule(hours),
+  );
+
+  useEffect(() => {
+    const update = () => setAvailability(evaluateDeliverySchedule(hours));
+    update();
+    const interval = window.setInterval(update, 60_000);
+    return () => window.clearInterval(interval);
+  }, [hours]);
+
+  return availability;
+}
+
 function CartDrawer({
   open,
   onClose,
@@ -1659,6 +1678,8 @@ function CartDrawer({
   const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
   // El panel del cliente trabaja solo con domicilios.
   const deliveryFee = subtotal === 0 ? 0 : (storeInfo.deliveryFee ?? 0);
+  // El horario de domicilios controla si el cliente puede seguir con el pago.
+  const availability = useDeliveryScheduleAvailability(storeInfo.hours);
 
   return (
     <Modal
@@ -1699,6 +1720,16 @@ function CartDrawer({
         </div>
       ) : (
         <>
+          {!availability.open ? (
+            <div
+              className={`delivery-schedule-note ${
+                availability.valid ? "is-closed" : "is-invalid"
+              }`}
+            >
+              <Clock3 size={14} />
+              <span>{availability.message}</span>
+            </div>
+          ) : null}
           <div className="free-shipping free-shipping--fee">
             <div className="free-shipping__top">
               <span>
@@ -1814,7 +1845,12 @@ function CartDrawer({
             <p>
               <Clock3 size={13} /> Llega en 35–45 min · Pago al recibir
             </p>
-            <button type="button" className="btn btn--primary btn--lg btn--full" onClick={onCheckout}>
+            <button
+              type="button"
+              className="btn btn--primary btn--lg btn--full"
+              onClick={onCheckout}
+              disabled={!availability.open}
+            >
               Ir a pagar
               <ArrowRight size={17} />
             </button>
@@ -1833,6 +1869,9 @@ function placeOrderErrorMessage(error: unknown): string {
     error instanceof Error
       ? error.message
       : "No se pudo conectar con la base de datos.";
+  if (/Los domicilios están cerrados en este momento|No pudimos validar el horario de domicilios/.test(message)) {
+    return message;
+  }
   if (/enum payment_method|invalid input value for enum/i.test(message)) {
     return "El método de pago elegido aún no está habilitado en la base de datos. Elige Efectivo o pide al equipo que active los demás métodos.";
   }
@@ -1867,6 +1906,9 @@ function CheckoutFlow({
   const { state, storeInfo, placeOrder, setCartLineNotes, cancelPendingOrder, pendingOrder } =
     useApp();
   const { notify } = useToast();
+  // Solo el checkout de clientes pide a domicilio: el horario de la sucursal
+  // controla si puede confirmar el pedido.
+  const availability = useDeliveryScheduleAvailability(storeInfo.hours);
   const [step, setStep] = useState<1 | 2>(1);
   const [details, setDetails] = useState<CustomerDetails>(state.customer);
   const [payment, setPayment] = useState<PaymentMethod>("cash");
@@ -2117,6 +2159,10 @@ function CheckoutFlow({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (loading || submittingRef.current) return;
+    if (!availability.open) {
+      notify(availability.message, "error");
+      return;
+    }
 
     if (step === 1) {
       const nextErrors = validateDetails();
@@ -2425,6 +2471,17 @@ function CheckoutFlow({
                   si quieres recibir el pedido en la puerta o en portería.
                 </p>
 
+                {!availability.open ? (
+                  <div
+                    className={`delivery-schedule-note ${
+                      availability.valid ? "is-closed" : "is-invalid"
+                    }`}
+                  >
+                    <Clock3 size={14} />
+                    <span>{availability.message}</span>
+                  </div>
+                ) : null}
+
                 <div className="delivery-window">
                     <div className="delivery-window__copy">
                       <span>¿Cuándo lo quieres?</span>
@@ -2554,7 +2611,11 @@ function CheckoutFlow({
                   </span>
                 </div>
 
-                <button type="submit" className="btn btn--primary btn--lg btn--full checkout-continue">
+                <button
+                  type="submit"
+                  className="btn btn--primary btn--lg btn--full checkout-continue"
+                  disabled={!availability.open}
+                >
                   Continuar al pago
                   <ArrowRight size={18} />
                 </button>
@@ -2674,7 +2735,7 @@ function CheckoutFlow({
                 <button
                   type="submit"
                   className="btn btn--primary btn--confirm btn--lg btn--full checkout-continue"
-                  disabled={loading}
+                  disabled={loading || !availability.open}
                 >
                   {loading ? (
                     <>

@@ -166,6 +166,31 @@
   font-size: 9.5px;
 }
 
+.delivery-schedule-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delivery-schedule-note.is-invalid {
+  border-color: var(--chile);
+  color: var(--chile);
+}
+
+.delivery-schedule-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--chile);
+}
+
 .checkout-continue {
   margin-top: 20px;
 }

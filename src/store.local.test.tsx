@@ -5,6 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppProvider, useApp } from "./store";
 import type { Order, Product } from "./types";
 
+vi.mock("./data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./data")>();
+  return {
+    ...actual,
+    seedBranches: actual.seedBranches.map((branch) => ({
+      ...branch,
+      hours: "Lunes a domingo||00:00 – 24:00",
+    })),
+  };
+});
+
 vi.mock("./db/client", () => ({
   dataMode: "local",
   supabase: null,
@@ -288,5 +299,28 @@ describe("local/demo order integrity", () => {
       ).resolves.toBe(true);
     });
     expect(localOrder(order.id).status).toBe("delivered");
+  });
+
+  it("rejects delivery orders when the branch hours are invalid", async () => {
+    renderApp();
+    await waitFor(() => expect(currentApp().ready).toBe(true));
+    const app = currentApp();
+    const branch = app.state.branches[0];
+    if (!branch) throw new Error("El estado local no tiene sucursales.");
+    await act(async () => {
+      await app.updateBranch({ ...branch, hours: "horario pendiente" });
+    });
+    const product = availableProduct();
+    await act(async () => {
+      currentApp().addToCart(product.id, 1);
+    });
+    await waitFor(() => expect(currentApp().state.cart).toHaveLength(1));
+
+    await act(async () => {
+      await expect(
+        currentApp().placeOrder(customer, "cash", 0, "local-schedule-closed-key-0001"),
+      ).rejects.toThrow(/No pudimos validar el horario de domicilios/);
+    });
+    expect(currentApp().state.cart).toHaveLength(1);
   });
 });

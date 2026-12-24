@@ -43,6 +43,7 @@ import type {
   Theme,
 } from "./types";
 import { cartCount } from "./lib";
+import { deliveryScheduleError } from "./lib/deliverySchedule";
 import {
   canConfirmWhatsapp,
   isWhatsappConfirmationVerified,
@@ -2029,8 +2030,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (!state.cart.length) return null;
 
+      // Los pedidos a domicilio solo se pueden crear dentro del horario de
+      // la sucursal activa; los pedidos en mesa no se ven afectados.
+      const dineIn = customer.serviceType === "dine_in";
+      if (!dineIn) {
+        const activeBranchData = state.branches.find(
+          (branch) => branch.id === state.activeBranchId,
+        );
+        const scheduleError = deliveryScheduleError(
+          activeBranchData?.hours ?? "",
+        );
+        if (scheduleError) {
+          throw new Error(scheduleError);
+        }
+      }
+
       if (dataMode === "supabase") {
-        const dineIn = customer.serviceType === "dine_in";
         const tableNumber = dineIn ? (customer.tableNumber ?? 7) : undefined;
         const zone = dineIn ? (customer.tableZone ?? tableZone(tableNumber)) : undefined;
         const tipAmount = Math.max(0, Math.round(tip));
@@ -2109,7 +2124,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!items.length) return null;
 
       const subtotal = items.reduce((sum, line) => sum + line.price * line.quantity, 0);
-      const dineIn = customer.serviceType === "dine_in";
       const activeBranchData = state.branches.find(
         (branch) => branch.id === state.activeBranchId,
       );

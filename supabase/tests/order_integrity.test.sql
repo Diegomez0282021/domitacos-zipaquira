@@ -1,6 +1,11 @@
 begin;
 
-select plan(111);
+select plan(112);
+
+-- Los tests de place_order necesitan un horario abierto para los pedidos a
+-- domicilio; se restaura el estado original al cerrar la transacción.
+update public.branches
+   set hours = 'Lunes a domingo||00:00 – 24:00';
 
 -- ============================================================================
 -- Fixtures
@@ -863,6 +868,32 @@ select is(
   public.get_my_pending_order('zipaquira-centro')->'order'->>'id',
   '82000000-0000-0000-0000-000000000005',
   'recovery skips delivered orders and returns the next pending own order'
+);
+
+-- I. place_order rechaza pedidos a domicilio fuera del horario de la sucursal.
+reset role;
+update public.branches
+   set hours = 'Lunes a domingo||00:00 – 1:00';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '81000000-0000-0000-0000-000000000001', true);
+
+select throws_ok(
+  $$ select public.place_order(
+    p_service_type => 'delivery', p_table_number => null,
+    p_customer_name => 'Cliente A', p_phone => '3001110001',
+    p_address => 'Calle 1 # 1-01, Zipaquirá', p_address_notes => '',
+    p_address_latitude => 5.0, p_address_longitude => -74.0,
+    p_payment_method => 'cash', p_tip => 0, p_eta_minutes => 38,
+    p_items => jsonb_build_array(jsonb_build_object(
+      'product_id', (select id from public.products where available order by sort_order limit 1),
+      'quantity', 1,
+      'notes', ''
+    )),
+    p_waiter => null, p_idempotency_key => 'closed-hours-key-0001'
+  ) $$,
+  '22023',
+  'Los domicilios están cerrados en este momento.',
+  'place_order rejects a delivery order outside the branch hours'
 );
 
 select * from finish();
