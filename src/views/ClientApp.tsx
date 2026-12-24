@@ -1658,6 +1658,23 @@ function useDeliveryScheduleAvailability(hours: string): DeliveryAvailability {
   return availability;
 }
 
+function deliveryClosedNote(
+  availability: DeliveryAvailability,
+  inCart: boolean,
+): string {
+  if (!availability.valid) return availability.message;
+  return inCart
+    ? `${availability.message} Puedes seguir agregando a tu pedido: se guarda en tu carrito y podrás enviarlo cuando abramos.`
+    : `${availability.message} Puedes volver al menú y seguir agregando a tu pedido; podrás continuar cuando abramos.`;
+}
+
+function deliveryWaitButtonLabel(availability: DeliveryAvailability): string {
+  if (!availability.valid) return "Domicilios no disponibles por ahora";
+  return availability.nextOpeningLabel
+    ? `Podrás pedir ${availability.nextOpeningLabel}`
+    : "Domicilios cerrados por ahora";
+}
+
 function CartDrawer({
   open,
   onClose,
@@ -1728,7 +1745,7 @@ function CartDrawer({
               }`}
             >
               <Clock3 size={14} />
-              <span>{availability.message}</span>
+              <span>{deliveryClosedNote(availability, true)}</span>
             </div>
           ) : null}
           <div className="free-shipping free-shipping--fee">
@@ -1848,12 +1865,23 @@ function CartDrawer({
             </p>
             <button
               type="button"
-              className="btn btn--primary btn--lg btn--full"
+              className={`btn btn--primary btn--lg btn--full ${
+                !availability.open ? "btn--delivery-wait" : ""
+              }`}
               onClick={onCheckout}
               disabled={!availability.open}
             >
-              Ir a pagar
-              <ArrowRight size={17} />
+              {availability.open ? (
+                <>
+                  Ir a pagar
+                  <ArrowRight size={17} />
+                </>
+              ) : (
+                <>
+                  <Clock3 size={16} />
+                  {deliveryWaitButtonLabel(availability)}
+                </>
+              )}
             </button>
             <button type="button" className="link-button" onClick={onMenu}>
               Seguir agregando antojos
@@ -2479,7 +2507,7 @@ function CheckoutFlow({
                     }`}
                   >
                     <Clock3 size={14} />
-                    <span>{availability.message}</span>
+                    <span>{deliveryClosedNote(availability, false)}</span>
                   </div>
                 ) : null}
 
@@ -2614,11 +2642,22 @@ function CheckoutFlow({
 
                 <button
                   type="submit"
-                  className="btn btn--primary btn--lg btn--full checkout-continue"
+                  className={`btn btn--primary btn--lg btn--full checkout-continue ${
+                    !availability.open ? "btn--delivery-wait" : ""
+                  }`}
                   disabled={!availability.open}
                 >
-                  Continuar al pago
-                  <ArrowRight size={18} />
+                  {availability.open ? (
+                    <>
+                      Continuar al pago
+                      <ArrowRight size={18} />
+                    </>
+                  ) : (
+                    <>
+                      <Clock3 size={16} />
+                      {deliveryWaitButtonLabel(availability)}
+                    </>
+                  )}
                 </button>
               </div>
             ) : (
