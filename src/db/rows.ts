@@ -142,6 +142,7 @@ export interface BranchNewsRow {
   body: string;
   badge: string | null;
   cta_label: string | null;
+  image_url?: string | null;
   is_active: boolean;
   published_at: string;
 }
@@ -347,6 +348,7 @@ export function branchNewsFromRow(row: BranchNewsRow): BranchNews {
     body: row.body ?? "",
     badge: row.badge ?? undefined,
     ctaLabel: row.cta_label ?? undefined,
+    imageUrl: row.image_url?.trim() || undefined,
     isActive: Boolean(row.is_active),
     publishedAt: timestamp(row.published_at) ?? Date.now(),
   };

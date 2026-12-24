@@ -573,20 +573,23 @@ export default function AdminApp() {
   const saveNewsItem = async (
     news: Omit<BranchNews, "id" | "publishedAt"> & { id?: string },
   ) => {
+    const { imageUrl: rawImageUrl, ...rest } = news;
+    const payload = {
+      ...rest,
+      badge: news.badge?.trim() || undefined,
+      ctaLabel: news.ctaLabel?.trim() || undefined,
+      ...(rawImageUrl !== undefined
+        ? { imageUrl: rawImageUrl.trim() }
+        : {}),
+    };
     if (editingNews) {
       await updateBranchNews({
         ...editingNews,
-        ...news,
-        badge: news.badge?.trim() || undefined,
-        ctaLabel: news.ctaLabel?.trim() || undefined,
+        ...payload,
       });
       notify("Novedad actualizada");
     } else {
-      await addBranchNews({
-        ...news,
-        badge: news.badge?.trim() || undefined,
-        ctaLabel: news.ctaLabel?.trim() || undefined,
-      });
+      await addBranchNews(payload);
       notify("Novedad publicada en la sucursal");
     }
     setNewsModalOpen(false);
@@ -1642,6 +1645,16 @@ function NewsAdminView({
                   {item.isActive ? "Publicada" : "Oculta"}
                 </span>
               </div>
+              {item.imageUrl && (
+                <div className="news-admin-card__media">
+                  <img
+                    src={item.imageUrl}
+                    alt={`Imagen de la novedad: ${item.title}`}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+              )}
               {item.badge && (
                 <span className="news-admin-card__badge">{item.badge}</span>
               )}
@@ -1706,9 +1719,13 @@ function NewsEditorModal({
   const [body, setBody] = useState("");
   const [badge, setBadge] = useState("");
   const [ctaLabel, setCtaLabel] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { uploadBranchNewsImage } = useApp();
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -1716,9 +1733,31 @@ function NewsEditorModal({
     setBody(news?.body ?? "");
     setBadge(news?.badge ?? "");
     setCtaLabel(news?.ctaLabel ?? "");
+    setImageUrl(news?.imageUrl ?? "");
     setIsActive(news?.isActive ?? true);
+    setUploading(false);
     setError(null);
   }, [open, news]);
+
+  const handleImageFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const url = await uploadBranchNewsImage(branchId, file);
+      setImageUrl(url);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "No se pudo subir la imagen.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -1729,6 +1768,8 @@ function NewsEditorModal({
     setSaving(true);
     setError(null);
     try {
+      const cleanImage = imageUrl.trim();
+      const sendImage = cleanImage.length > 0 || Boolean(news?.imageUrl);
       await onSave({
         ...(news ? { id: news.id } : {}),
         branchId,
@@ -1736,6 +1777,7 @@ function NewsEditorModal({
         body: body.trim(),
         badge: badge.trim() || undefined,
         ctaLabel: ctaLabel.trim() || undefined,
+        ...(sendImage ? { imageUrl: cleanImage } : {}),
         isActive,
       });
     } catch (err) {
@@ -1813,6 +1855,53 @@ function NewsEditorModal({
             />
           </label>
         </div>
+        <div className="news-modal__image">
+          <span className="news-modal__image-label">Imagen (opcional)</span>
+          {imageUrl ? (
+            <div className="news-modal__image-preview">
+              <img src={imageUrl} alt="Vista previa de la novedad" />
+            </div>
+          ) : null}
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept={PRODUCT_IMAGE_ACCEPT}
+            className="editor-image-input"
+            onChange={(event) => void handleImageFile(event)}
+            aria-label="Subir imagen de la novedad"
+            disabled={uploading || saving}
+          />
+          <div className="news-modal__image-actions">
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={uploading || saving}
+            >
+              <ImagePlus size={15} />
+              {uploading
+                ? "Subiendo…"
+                : imageUrl
+                  ? "Cambiar imagen"
+                  : "Subir imagen"}
+            </button>
+            {imageUrl ? (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setImageUrl("")}
+                disabled={uploading || saving}
+              >
+                <Trash2 size={14} />
+                Quitar imagen
+              </button>
+            ) : null}
+          </div>
+          <small className="news-modal__image-hint">
+            JPG, PNG o WebP. Se muestra en la novedad de la sucursal; los menús
+            y promociones se ven completos.
+          </small>
+        </div>
         <label className="news-modal__toggle">
           <input
             type="checkbox"
@@ -1834,14 +1923,19 @@ function NewsEditorModal({
             type="button"
             className="btn btn--ghost"
             onClick={onClose}
-            disabled={saving}
+            disabled={saving || uploading}
           >
             Cancelar
           </button>
           <button
             type="submit"
             className="btn btn--primary"
-            disabled={saving || title.trim().length < 2 || body.trim().length < 4}
+            disabled={
+              saving ||
+              uploading ||
+              title.trim().length < 2 ||
+              body.trim().length < 4
+            }
           >
             {saving ? "Guardando…" : news ? "Guardar cambios" : "Publicar novedad"}
           </button>

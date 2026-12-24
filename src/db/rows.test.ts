@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productFromRow, type ProductRow } from "./rows";
+import { branchNewsFromRow, productFromRow, type ProductRow } from "./rows";
 
 const baseRow: ProductRow = {
   id: "taco-birria",
@@ -86,5 +86,30 @@ describe("productFromRow", () => {
 
     expect(product.image).toBe("images/nachos.jpg");
     expect(product.images).toHaveLength(1);
+  });
+});
+
+describe("branchNewsFromRow", () => {
+  it("maps the optional image URL and ignores blank values", () => {
+    const base = {
+      id: "news-1",
+      branch_id: "zipaquira-centro",
+      title: "Menú actualizado",
+      body: "Conoce lo nuevo",
+      badge: null,
+      cta_label: null,
+      is_active: true,
+      published_at: "2026-12-24T15:00:00.000Z",
+    };
+
+    expect(
+      branchNewsFromRow({
+        ...base,
+        image_url:
+          "https://proyecto.supabase.co/storage/v1/object/public/product-images/news/zipaquira-centro/menu.jpg",
+      }).imageUrl,
+    ).toContain("/product-images/news/zipaquira-centro/menu.jpg");
+    expect(branchNewsFromRow({ ...base, image_url: "   " }).imageUrl).toBeUndefined();
+    expect(branchNewsFromRow(base).imageUrl).toBeUndefined();
   });
 });

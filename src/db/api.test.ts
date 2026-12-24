@@ -23,6 +23,7 @@ import {
   replaceProductImagesRemote,
   roleCanAccess,
   updateOrderStatusRemote,
+  uploadBranchNewsImageRemote,
   uploadProductImageRemote,
 } from "./api";
 
@@ -479,6 +480,59 @@ describe("uploadProductImageRemote", () => {
     await expect(
       uploadProductImageRemote("taco-birria", image, "jpg"),
     ).rejects.toThrow("Payload too large");
+  });
+});
+
+describe("uploadBranchNewsImageRemote", () => {
+  const upload = vi.fn();
+  const getPublicUrl = vi.fn();
+
+  beforeEach(() => {
+    upload.mockReset();
+    getPublicUrl.mockReset();
+    storageFrom.mockReset();
+    storageFrom.mockReturnValue({ upload, getPublicUrl });
+  });
+
+  it("uploads news images to the news folder of the bucket", async () => {
+    upload.mockResolvedValue({ data: { path: "news/zipaquira-centro/foto.jpg" }, error: null });
+    getPublicUrl.mockReturnValue({
+      data: {
+        publicUrl:
+          "https://proyecto.supabase.co/storage/v1/object/public/product-images/news/zipaquira-centro/foto.jpg",
+      },
+    });
+    const image = new Blob(["menu"], { type: "image/jpeg" });
+
+    const url = await uploadBranchNewsImageRemote("zipaquira-centro", image, "jpg");
+
+    expect(storageFrom).toHaveBeenCalledWith("product-images");
+    expect(upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^news\/zipaquira-centro\/[^/]+\.jpg$/),
+      image,
+      {
+        contentType: "image/jpeg",
+        cacheControl: "31536000",
+        upsert: false,
+      },
+    );
+    expect(url).toContain("/storage/v1/object/public/product-images/news/");
+  });
+
+  it("translates a storage RLS rejection into an actionable message", async () => {
+    upload.mockResolvedValue({
+      data: null,
+      error: {
+        message: "new row violates row-level security policy",
+        statusCode: "403",
+      },
+    });
+    const image = new Blob(["menu"], { type: "image/jpeg" });
+
+    await expect(
+      uploadBranchNewsImageRemote("zipaquira-centro", image, "jpg"),
+    ).rejects.toThrow("Solo un administrador puede subir imágenes de novedades.");
+    expect(getPublicUrl).not.toHaveBeenCalled();
   });
 });
 

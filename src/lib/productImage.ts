@@ -112,6 +112,23 @@ export function buildProductImagePath(
   return `products/${safeId}/${unique}.${extension}`;
 }
 
+export function buildBranchNewsImagePath(
+  branchId: string,
+  extension: ProductImageExtension,
+): string {
+  const safeId =
+    branchId
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "sede";
+  const unique =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `news/${safeId}/${unique}.${extension}`;
+}
+
 async function loadImage(
   file: Blob,
 ): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {

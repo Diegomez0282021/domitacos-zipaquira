@@ -3886,6 +3886,22 @@ function BranchNewsSection({ onOrder }: { onOrder: () => void }) {
       <div className="branch-news__grid">
         {news.map((item) => (
           <article className="branch-news-card" key={item.id}>
+            {item.imageUrl && (
+              <a
+                className="branch-news-card__media"
+                href={item.imageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Ver imagen completa"
+              >
+                <img
+                  src={item.imageUrl}
+                  alt={`Imagen de la novedad: ${item.title}`}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+            )}
             {item.badge && (
               <span className="branch-news-card__badge">
                 <Megaphone size={12} />
