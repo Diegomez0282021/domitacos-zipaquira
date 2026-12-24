@@ -105,6 +105,7 @@ import {
   signUpCustomerRemote,
   updateBranchNewsRemote,
   updateBranchRemote,
+  createBranchRemote,
   updateOrderStatusRemote,
   updateStaffMemberRemote,
   updatePasswordRemote,
@@ -161,6 +162,7 @@ interface AppContextValue {
   switchBranch: (branchId: string) => Promise<void>;
   chooseBranch: (branchId: string) => Promise<void>;
   updateBranch: (branch: Branch) => Promise<void>;
+  createBranch: (branch: Branch) => Promise<void>;
   addBranchNews: (
     news: Omit<BranchNews, "id" | "publishedAt">,
   ) => Promise<void>;
@@ -1379,6 +1381,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ? prev.branches
         : [...prev.branches, normalized]
       ).map((item) => (item.id === normalized.id ? normalized : item)),
+    }));
+  }, []);
+
+  const createBranch = useCallback(async (branch: Branch) => {
+    const normalized: Branch = {
+      ...branch,
+      id: branch.id.trim(),
+      name: branch.name.trim(),
+      address: branch.address.trim(),
+      city: branch.city.trim(),
+      phone: branch.phone.trim(),
+      hours: branch.hours.trim(),
+      deliveryFee: Math.max(0, Math.round(branch.deliveryFee)),
+      sortOrder: Math.round(branch.sortOrder),
+      isActive: Boolean(branch.isActive),
+      isNew: Boolean(branch.isNew),
+    };
+    if (!normalized.id || !normalized.name) {
+      throw new Error("La sede necesita un identificador y un nombre.");
+    }
+    if (dataMode === "supabase") {
+      try {
+        await createBranchRemote(normalized);
+      } catch (error) {
+        reportDbError(error);
+        throw error instanceof Error ? error : new Error(messageFrom(error));
+      }
+    }
+    setState((prev) => ({
+      ...prev,
+      branches: prev.branches.some((item) => item.id === normalized.id)
+        ? prev.branches.map((item) =>
+            item.id === normalized.id ? normalized : item,
+          )
+        : [...prev.branches, normalized],
     }));
   }, []);
 
@@ -3134,6 +3171,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       switchBranch,
       chooseBranch,
       updateBranch,
+      createBranch,
       addBranchNews,
       updateBranchNews,
       deleteBranchNews,
@@ -3201,6 +3239,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       switchBranch,
       chooseBranch,
       updateBranch,
+      createBranch,
       addBranchNews,
       updateBranchNews,
       deleteBranchNews,

@@ -403,18 +403,16 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 11px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fbf6ea;
-  text-align: left;
-  cursor: pointer;
   transition:
     border-color 0.2s ease,
     background 0.2s ease;
 }
 
-.store-branch:hover:not(:disabled) {
+.store-branch:hover {
   border-color: var(--line-strong);
   background: #fff;
 }
@@ -425,9 +423,30 @@
   box-shadow: 0 0 0 3px rgba(199, 71, 50, 0.1);
 }
 
-.store-branch:disabled {
+.store-branch.is-inactive {
+  opacity: 0.72;
+}
+
+.store-branch__select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.store-branch__select:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+}
+
+.store-branch__toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .store-branch__mark {
