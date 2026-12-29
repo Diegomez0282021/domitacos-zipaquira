@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_VERIFY_TOKEN,
   buildBotReply,
   extractIncomingMessages,
   extractOrderCode,
@@ -51,6 +52,16 @@ describe("verifyWebhookChallenge", () => {
       expectedToken: "",
     });
     expect(result.status).toBe(500);
+  });
+
+  it("incluye un token por defecto para el primer enlace con Meta", () => {
+    const result = verifyWebhookChallenge({
+      mode: "subscribe",
+      token: DEFAULT_VERIFY_TOKEN,
+      challenge: "54321",
+      expectedToken: DEFAULT_VERIFY_TOKEN,
+    });
+    expect(result).toEqual({ ok: true, status: 200, body: "54321" });
   });
 });
 

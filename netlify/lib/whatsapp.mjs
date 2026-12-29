@@ -2,6 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const DEFAULT_APP_URL = "https://domitacosapp.netlify.app";
 
+export const DEFAULT_VERIFY_TOKEN =
+  "61b99df9e025976932019a84c312a3b09ae818a1a24893a54abd029e30772d00";
+
 export const STORE = {
   name: "DomiTacos Zipaquirá",
   address: "Calle 4 # 6-12, Centro, Zipaquirá",

@@ -50,6 +50,8 @@ openssl rand -hex 32
 
 Guarda el resultado; lo usarás en dos lugares: variable `WHATSAPP_VERIFY_TOKEN` de Netlify y campo **Token de verificación** de Meta.
 
+> El repo incluye un token de verificación por defecto para el primer enlace (definido en `netlify/lib/whatsapp.mjs`). Puedes usarlo tal cual o reemplazarlo por uno propio definiendo `WHATSAPP_VERIFY_TOKEN` en Netlify. La seguridad real de los mensajes entrantes la da la firma con `WHATSAPP_APP_SECRET`.
+
 ### 2. Obtener las credenciales en Meta
 
 En <https://developers.facebook.com/apps> → tu app:

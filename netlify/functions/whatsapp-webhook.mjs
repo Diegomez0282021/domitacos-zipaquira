@@ -1,4 +1,5 @@
 import {
+  DEFAULT_VERIFY_TOKEN,
   buildBotReply,
   extractIncomingMessages,
   isValidMetaSignature,
@@ -19,7 +20,7 @@ export default async (request) => {
       mode: url.searchParams.get("hub.mode"),
       token: url.searchParams.get("hub.verify_token"),
       challenge: url.searchParams.get("hub.challenge"),
-      expectedToken: process.env.WHATSAPP_VERIFY_TOKEN,
+      expectedToken: process.env.WHATSAPP_VERIFY_TOKEN || DEFAULT_VERIFY_TOKEN,
     });
     return textResponse(result.body, result.status);
   }
