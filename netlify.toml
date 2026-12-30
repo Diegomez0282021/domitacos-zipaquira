@@ -12,6 +12,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/password-recovery"
+  to = "/.netlify/functions/password-recovery"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

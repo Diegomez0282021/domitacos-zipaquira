@@ -5,9 +5,9 @@ import { FormError } from "./FormError";
 import { supabase } from "../db/client";
 
 /**
- * Pantalla que aparece cuando el usuario abre el enlace de recuperación enviado
- * por Supabase Auth. No usa EmailJS: el token de recuperación lo valida el
- * servidor de autenticación y la contraseña se cambia con `updateUser`.
+ * Pantalla que aparece cuando el usuario abre el enlace de recuperación
+ * enviado por correo (EmailJS o el respaldo de Supabase Auth). El token lo
+ * valida el servidor de autenticación y la contraseña se cambia con `updateUser`.
  */
 export default function PasswordRecovery() {
   const { notify } = useToast();

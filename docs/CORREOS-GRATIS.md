@@ -60,20 +60,21 @@ En Supabase configura:
 
 Después envía una recuperación de prueba.
 
-## 4. EmailJS no sirve para los correos de Supabase Auth
+## 4. EmailJS en la recuperación de contraseña
 
-EmailJS tiene un plan gratis de ~200 correos/mes, pero **no es un SMTP** y no
-puede generar el enlace seguro de recuperación de Supabase. Tampoco puede
-cambiar la contraseña de un usuario sin el token del servidor de autenticación.
+La recuperación ahora usa EmailJS como proveedor de correo **desde el backend**
+(`netlify/functions/password-recovery.mjs`). Supabase Admin genera el enlace y
+el código OTP (`generate_link`, que no envía correo ni gasta el límite de
+Supabase) y EmailJS entrega un correo con diseño de DomiTacos. El código se
+valida con Supabase Auth; las llaves secretas viven solo en Netlify.
 
-EmailJS sí se puede usar para:
+No se usa EmailJS directamente desde el navegador para restablecer contraseñas:
+sería inseguro. Mientras EmailJS no esté configurado, la app conserva el
+respaldo del enlace de Supabase.
 
-- Avisos de pedidos.
-- Correos comerciales.
-- Notificaciones al equipo.
-
-No lo uses para confirmación o recuperación de contraseña: sería inseguro y no
-funcionaría con Supabase Auth.
+Guía completa y plantilla HTML:
+[`docs/EMAILJS-RECUPERACION.md`](EMAILJS-RECUPERACION.md) y
+[`docs/email-templates/password-recovery-domitacos.html`](email-templates/password-recovery-domitacos.html).
 
 ## 5. Fallback implementado en la app
 
