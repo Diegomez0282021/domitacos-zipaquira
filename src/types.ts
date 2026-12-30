@@ -2,7 +2,7 @@ export type Role = "client" | "admin" | "kitchen" | "mesero" | "delivery" | "sup
 
 export type Theme = "light" | "dark";
 
-export type Category = "Tacos" | "Especiales" | "Para compartir" | "Bebidas";
+export type Category = "Tacos" | "Para compartir";
 
 export type ServiceType = "delivery" | "dine_in";
 

@@ -83,7 +83,6 @@ import { Cactus, PapelPicado, Pinata } from "../components/Fiesta";
 import {
   AgaveIcon,
   ChileIcon,
-  DrinkIcon,
   MaizeIcon,
   SalsaIcon,
   TacoIcon,
@@ -112,20 +111,12 @@ import {
   orderItemCount,
 } from "../lib/orderActions";
 
-const categories: Array<"Todos" | Category> = [
-  "Todos",
-  "Tacos",
-  "Especiales",
-  "Para compartir",
-  "Bebidas",
-];
+const categories: Array<"Todos" | Category> = ["Todos", "Tacos", "Para compartir"];
 
 const categoryIcons: Record<(typeof categories)[number], ReactNode> = {
   Todos: <AgaveIcon size={15} />,
   Tacos: <TacoIcon size={15} />,
-  Especiales: <ChileIcon size={15} />,
   "Para compartir": <SalsaIcon size={15} />,
-  Bebidas: <DrinkIcon size={15} />,
 };
 
 const badgeLabel = (badge?: string) => {
@@ -650,10 +641,10 @@ export default function ClientApp() {
           <StorySection
             onOrder={() => goToSection("menu")}
             onQuickAdd={(anchor) => {
-              const quesabirria = state.products.find(
-                (product) => product.id === "quesabirria",
+              const pastor = state.products.find(
+                (product) => product.id === "pastor",
               );
-              if (quesabirria) quickAdd(quesabirria, anchor);
+              if (pastor) quickAdd(pastor, anchor);
             }}
           />
         </main>
@@ -1379,12 +1370,12 @@ function StorySection({
             type="button"
             className="story__quick-add"
             onClick={(event) => onQuickAdd(event.currentTarget)}
-            aria-label="Agregar Quesabirria al pedido"
+            aria-label="Agregar Taco al Pastor al pedido"
           >
             <Plus size={18} />
             <span>
               <small>Agrega a tu antojo</small>
-              Quesabirria · $24.900
+              Taco al Pastor · $6.000
             </span>
           </button>
         </div>
@@ -1893,16 +1884,16 @@ function CartDrawer({
               </span>
               <span>
                 <small>Completa el antojo</small>
-                <strong>Agrega una horchata bien fría</strong>
+                <strong>Agrega unos nachos para compartir</strong>
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  const horchata = state.products.find((p) => p.id === "horchata");
-                  if (horchata) setCartQuantity("horchata", 1);
+                  const nachos = state.products.find((p) => p.id === "nachos");
+                  if (nachos) setCartQuantity("nachos", 1);
                 }}
               >
-                + $8.900
+                + $28.000
               </button>
             </div>
           </div>
