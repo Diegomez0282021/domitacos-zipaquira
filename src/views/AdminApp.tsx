@@ -67,6 +67,7 @@ import {
 } from "../lib/whatsapp";
 import type {
   AdminView,
+  Branch,
   BranchNews,
   Category,
   Order,
@@ -445,6 +446,13 @@ export default function AdminApp() {
   const [removingTeamMember, setRemovingTeamMember] =
     useState<StaffMember | null>(null);
   const [removingTeamMemberBusy, setRemovingTeamMemberBusy] = useState(false);
+  const otherBranches = useMemo(
+    () =>
+      (state.branches.length ? state.branches : seedBranches)
+        .filter((branch) => branch.id !== state.activeBranchId)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [state.branches, state.activeBranchId],
+  );
 
   const activeOrders = state.orders.filter((order) => order.status !== "delivered");
   const orderNotifications = useMemo(
@@ -572,6 +580,7 @@ export default function AdminApp() {
 
   const saveNewsItem = async (
     news: Omit<BranchNews, "id" | "publishedAt"> & { id?: string },
+    options: { branchIds?: string[] } = {},
   ) => {
     const { imageUrl: rawImageUrl, ...rest } = news;
     const payload = {
@@ -589,8 +598,18 @@ export default function AdminApp() {
       });
       notify("Novedad actualizada");
     } else {
-      await addBranchNews(payload);
-      notify("Novedad publicada en la sucursal");
+      const targetBranchIds = options.branchIds?.length
+        ? options.branchIds
+        : undefined;
+      await addBranchNews(payload, targetBranchIds);
+      const totalBranches = targetBranchIds?.length ?? 1;
+      notify(
+        totalBranches > 2
+          ? `Novedad publicada en ${totalBranches} sedes`
+          : totalBranches === 2
+            ? "Novedad publicada en ambas sedes"
+            : "Novedad publicada en la sucursal",
+      );
     }
     setNewsModalOpen(false);
     setEditingNews(null);
@@ -1518,6 +1537,7 @@ export default function AdminApp() {
         news={editingNews}
         branchId={state.activeBranchId}
         branchName={activeBranch?.name ?? storeInfo.name}
+        otherBranches={otherBranches}
         onClose={() => {
           setNewsModalOpen(false);
           setEditingNews(null);
@@ -1703,6 +1723,7 @@ function NewsEditorModal({
   news,
   branchId,
   branchName,
+  otherBranches,
   onClose,
   onSave,
 }: {
@@ -1710,9 +1731,11 @@ function NewsEditorModal({
   news: BranchNews | null;
   branchId: string;
   branchName: string;
+  otherBranches: Branch[];
   onClose: () => void;
   onSave: (
     item: Omit<BranchNews, "id" | "publishedAt"> & { id?: string },
+    options: { branchIds?: string[] },
   ) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
@@ -1721,6 +1744,7 @@ function NewsEditorModal({
   const [ctaLabel, setCtaLabel] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [alsoOtherBranches, setAlsoOtherBranches] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1735,6 +1759,7 @@ function NewsEditorModal({
     setCtaLabel(news?.ctaLabel ?? "");
     setImageUrl(news?.imageUrl ?? "");
     setIsActive(news?.isActive ?? true);
+    setAlsoOtherBranches(false);
     setUploading(false);
     setError(null);
   }, [open, news]);
@@ -1770,16 +1795,23 @@ function NewsEditorModal({
     try {
       const cleanImage = imageUrl.trim();
       const sendImage = cleanImage.length > 0 || Boolean(news?.imageUrl);
-      await onSave({
-        ...(news ? { id: news.id } : {}),
-        branchId,
-        title: title.trim(),
-        body: body.trim(),
-        badge: badge.trim() || undefined,
-        ctaLabel: ctaLabel.trim() || undefined,
-        ...(sendImage ? { imageUrl: cleanImage } : {}),
-        isActive,
-      });
+      const targetBranchIds =
+        !news && alsoOtherBranches && otherBranches.length > 0
+          ? [branchId, ...otherBranches.map((branch) => branch.id)]
+          : undefined;
+      await onSave(
+        {
+          ...(news ? { id: news.id } : {}),
+          branchId,
+          title: title.trim(),
+          body: body.trim(),
+          badge: badge.trim() || undefined,
+          ctaLabel: ctaLabel.trim() || undefined,
+          ...(sendImage ? { imageUrl: cleanImage } : {}),
+          isActive,
+        },
+        { branchIds: targetBranchIds },
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -1807,8 +1839,20 @@ function NewsEditorModal({
           </span>
           <h2>{news ? "Editar novedad" : "Nueva novedad"}</h2>
           <p>
-            Se mostrará en la sección de novedades de{" "}
-            <strong>{branchName}</strong>.
+            {alsoOtherBranches && !news && otherBranches.length > 0
+              ? "Se publicará en las novedades de "
+              : "Se mostrará en la sección de novedades de "}
+            <strong>{branchName}</strong>
+            {alsoOtherBranches && !news && otherBranches.length > 0 ? (
+              <>
+                {" "}
+                y{" "}
+                <strong>
+                  {otherBranches.map((branch) => branch.name).join(", ")}
+                </strong>
+              </>
+            ) : null}
+            .
           </p>
         </div>
 
@@ -1913,6 +1957,29 @@ function NewsEditorModal({
             <small>Si lo desactivas, la novedad se guarda pero no se muestra.</small>
           </span>
         </label>
+        {!news && otherBranches.length > 0 && (
+          <label className="news-modal__toggle">
+            <input
+              type="checkbox"
+              checked={alsoOtherBranches}
+              onChange={(event) => setAlsoOtherBranches(event.target.checked)}
+            />
+            <span>
+              <strong>
+                {otherBranches.length === 1
+                  ? "Agregar la misma novedad en ambas sedes"
+                  : "Agregar la misma novedad en todas las sedes"}
+              </strong>
+              <small>
+                {otherBranches.length === 1
+                  ? `Se publicará una copia en ${otherBranches[0].name} con el mismo contenido e imagen.`
+                  : `Se publicará una copia en ${otherBranches
+                      .map((branch) => branch.name)
+                      .join(", ")} con el mismo contenido e imagen.`}
+              </small>
+            </span>
+          </label>
+        )}
         {error && (
           <p className="news-modal__error" role="alert">
             {error}
@@ -1937,7 +2004,15 @@ function NewsEditorModal({
               body.trim().length < 4
             }
           >
-            {saving ? "Guardando…" : news ? "Guardar cambios" : "Publicar novedad"}
+            {saving
+              ? "Guardando…"
+              : news
+                ? "Guardar cambios"
+                : alsoOtherBranches && otherBranches.length > 0
+                  ? otherBranches.length === 1
+                    ? "Publicar en ambas sedes"
+                    : "Publicar en todas las sedes"
+                  : "Publicar novedad"}
           </button>
         </div>
       </form>

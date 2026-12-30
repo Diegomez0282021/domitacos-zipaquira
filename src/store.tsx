@@ -166,6 +166,7 @@ interface AppContextValue {
   createBranch: (branch: Branch) => Promise<void>;
   addBranchNews: (
     news: Omit<BranchNews, "id" | "publishedAt">,
+    branchIds?: string[],
   ) => Promise<void>;
   updateBranchNews: (news: BranchNews) => Promise<void>;
   uploadBranchNewsImage: (branchId: string, file: File) => Promise<string>;
@@ -1590,11 +1591,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const addBranchNews = useCallback(
-    async (news: Omit<BranchNews, "id" | "publishedAt">) => {
+    async (
+      news: Omit<BranchNews, "id" | "publishedAt">,
+      branchIds?: string[],
+    ) => {
       const publishedAt = Date.now();
+      const targetBranchIds = Array.from(
+        new Set(
+          (branchIds?.length ? branchIds : [news.branchId]).filter(
+            (branchId): branchId is string => Boolean(branchId),
+          ),
+        ),
+      );
+      if (targetBranchIds.length === 0) targetBranchIds.push(news.branchId);
       if (dataMode === "supabase") {
         try {
-          await insertBranchNewsRemote({ ...news, publishedAt });
+          for (const branchId of targetBranchIds) {
+            await insertBranchNewsRemote({ ...news, branchId, publishedAt });
+          }
           await refreshBranchNews();
         } catch (error) {
           reportDbError(error);
@@ -1602,16 +1616,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         return;
       }
-      const id =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `news-${publishedAt}-${Math.random().toString(36).slice(2, 8)}`;
+      const newItems = targetBranchIds.map((branchId, index) => {
+        const id =
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `news-${publishedAt}-${index}-${Math.random().toString(36).slice(2, 8)}`;
+        return { ...news, branchId, id, publishedAt };
+      });
       setState((prev) => ({
         ...prev,
-        branchNews: [
-          { ...news, id, publishedAt },
-          ...prev.branchNews,
-        ],
+        branchNews: [...newItems, ...prev.branchNews],
       }));
     },
     [refreshBranchNews],
