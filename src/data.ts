@@ -23,7 +23,7 @@ export const seedBranches: Branch[] = [
     name: "DomiTacos Zipaquirá Centro",
     address: "Calle 4 # 6-12, Centro",
     city: "Zipaquirá, Cundinamarca",
-    phone: "310 555 2214",
+    phone: "321 995 4827",
     hours: "12:00 p.m. – 10:00 p.m.",
     deliveryFee: DELIVERY_FEE,
     isActive: true,
@@ -106,7 +106,7 @@ export const STORE = {
   name: "DomiTacos Zipaquirá",
   address: "Calle 4 # 6-12, Centro",
   city: "Zipaquirá, Cundinamarca",
-  phone: "310 555 2214",
+  phone: "321 995 4827",
   hours: "12:00 p.m. – 10:00 p.m.",
 };
 

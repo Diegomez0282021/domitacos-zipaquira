@@ -86,7 +86,7 @@ reemplazando los valores:
 VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 VITE_DATA_MODE=local
-VITE_WHATSAPP_NUMBER=573105552214
+VITE_WHATSAPP_NUMBER=573219954827
 ```
 
 ### 3. Activar el acceso anónimo de clientes
@@ -402,7 +402,7 @@ En **Site configuration → Environment variables** agrega:
 VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 VITE_DATA_MODE=supabase
-VITE_WHATSAPP_NUMBER=573105552214
+VITE_WHATSAPP_NUMBER=573219954827
 ```
 
 Luego **Deploys → Trigger deploy → Clear cache and deploy site**. Las

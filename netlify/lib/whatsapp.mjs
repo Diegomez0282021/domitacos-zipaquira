@@ -5,16 +5,24 @@ export const DEFAULT_APP_URL = "https://domitacosapp.netlify.app";
 export const DEFAULT_VERIFY_TOKEN =
   "61b99df9e025976932019a84c312a3b09ae818a1a24893a54abd029e30772d00";
 
-export const STORE = {
-  name: "DomiTacos Zipaquirá",
-  address: "Calle 4 # 6-12, Centro, Zipaquirá",
-  hours: "Todos los días de 12:00 p.m. a 10:00 p.m.",
-  phone: "310 555 2214",
-  deliveryFee: "$6.000",
-};
-
-export const NON_TEXT_REPLY =
-  "Por ahora solo puedo leer mensajes de texto. Escribe *menú*, *domicilio*, *horario* o *asesor* y te ayudo.";
+/**
+ * Respuesta automática que se envía a cualquier mensaje entrante.
+ */
+export const WELCOME_REPLY = [
+  "🌮 ¡Hola! ¡Bienvenido a Tacos Xochimilco! 🇲🇽🔥",
+  "",
+  "¡Nos alegra que nos escribas! ❤️",
+  "",
+  "En nuestra página web encontrarás todo nuestro menú, podrás conocer nuestros productos y realizar tu pedido a domicilio de manera rápida y sencilla.",
+  "",
+  "🛒 ¡Mira nuestro menú y haz tu pedido aquí!",
+  "",
+  "👉 https://domitacosapp.netlify.app",
+  "",
+  "📲 ¡Selecciona tus tacos favoritos, realiza tu pedido y nosotros nos encargamos de llevarlos hasta tu puerta!",
+  "",
+  "¡En DomiTacos el antojo se convierte en felicidad! 🌮🔥",
+].join("\n");
 
 function safeCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || !a || !b) {
@@ -115,115 +123,11 @@ export function extractIncomingMessages(payload) {
   return incoming;
 }
 
-export function normalizeText(value) {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-const ORDER_CODE_PATTERN = /\bDT[-\s]?(\d{3,})\b/i;
-
-export function extractOrderCode(text) {
-  const match = String(text ?? "").match(ORDER_CODE_PATTERN);
-  return match ? `DT-${match[1]}` : null;
-}
-
-function menuReply(appUrl) {
-  return [
-    `¡Estos son nuestros antojos en ${STORE.name}!`,
-    "Tenemos tacos, especiales, para compartir y bebidas.",
-    `Mira el menú completo y haz tu pedido aquí: ${appUrl}`,
-  ].join("\n");
-}
-
 /**
- * Respuesta del chatbot según la intención del mensaje entrante.
+ * Devuelve siempre el mensaje de bienvenida, sin importar el texto recibido.
  */
-export function buildBotReply(text, options = {}) {
-  const appUrl = (options.appUrl || DEFAULT_APP_URL).replace(/\/+$/, "");
-  const original = String(text ?? "");
-  const normalized = normalizeText(original);
-
-  if (!normalized) {
-    return NON_TEXT_REPLY;
-  }
-
-  const code = extractOrderCode(original);
-  if (code) {
-    return [
-      `¡Gracias! Recibimos tu mensaje sobre el pedido ${code}.`,
-      "El equipo de DomiTacos lo está revisando y continuará con la preparación.",
-      `Puedes consultar el seguimiento en la app: ${appUrl}`,
-    ].join("\n");
-  }
-
-  if (
-    /\b(asesor|humano|persona|agente|hablar con alguien|queja|reclamo)\b/.test(
-      normalized,
-    )
-  ) {
-    return [
-      "En un momento un miembro del equipo te atiende por este chat.",
-      `Si es urgente, también puedes llamar al ${STORE.phone}.`,
-    ].join("\n");
-  }
-
-  if (/\b(menu|carta|productos|precios|que tienen|que venden)\b/.test(normalized)) {
-    return menuReply(appUrl);
-  }
-
-  if (
-    /\b(domicilio|domicilios|envio|envios|entrega|entregas|reparto)\b/.test(
-      normalized,
-    )
-  ) {
-    return [
-      `Hacemos domicilio en Zipaquirá. El envío cuesta ${STORE.deliveryFee}.`,
-      `Atendemos ${STORE.hours}.`,
-      `Haz tu pedido aquí: ${appUrl}`,
-    ].join("\n");
-  }
-
-  if (/\b(horario|horarios|abren|cierran|a que hora|abierto)\b/.test(normalized)) {
-    return `Atendemos ${STORE.hours}.`;
-  }
-
-  if (/\b(donde quedan|ubicacion|direccion|como llegar)\b/.test(normalized)) {
-    return `Estamos en ${STORE.address}.`;
-  }
-
-  if (
-    /\b(estado|seguimiento|mi pedido|pedido|donde va|como va)\b/.test(normalized)
-  ) {
-    return [
-      "Para revisar tu pedido envíame el código que aparece en tu recibo (por ejemplo, DT-1049).",
-      `También puedes verlo en la app: ${appUrl}`,
-    ].join("\n");
-  }
-
-  if (/\b(gracias|listo|ok|perfecto)\b/.test(normalized)) {
-    return "¡Con gusto! Si necesitas algo más, aquí estamos.";
-  }
-
-  if (/\b(hola|buenas|buenos dias|buenas tardes|buenas noches|saludos)\b/.test(normalized)) {
-    return [
-      `¡Hola! Soy el asistente de ${STORE.name}.`,
-      "Puedo ayudarte con el menú, domicilios, horarios y seguimiento de pedidos.",
-      "¿Qué necesitas?",
-    ].join("\n");
-  }
-
-  return [
-    `¡Hola! Soy el asistente de ${STORE.name}. Puedo ayudarte con:`,
-    "• Menú y pedidos",
-    "• Domicilios",
-    "• Horarios y ubicación",
-    "• Seguimiento de tu pedido (envía tu código DT-####)",
-    '• Hablar con una persona (escribe "asesor")',
-  ].join("\n");
+export function buildBotReply() {
+  return WELCOME_REPLY;
 }
 
 /**

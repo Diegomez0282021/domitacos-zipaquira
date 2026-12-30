@@ -27,7 +27,7 @@ En cocina, los pedidos hechos por clientes aparecen bloqueados con el aviso **Es
 Copia `.env.example` a `.env` y ajusta el número del restaurante:
 
 ```env
-VITE_WHATSAPP_NUMBER=573105552214
+VITE_WHATSAPP_NUMBER=573219954827
 ```
 
 El flujo actual usa `wa.me` (click-to-chat). Para enviar confirmaciones automáticas con WhatsApp Cloud API y validar por webhook, revisa [`docs/WHATSAPP.md`](docs/WHATSAPP.md).
