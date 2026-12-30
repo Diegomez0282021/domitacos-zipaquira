@@ -105,6 +105,18 @@ Invoke-WebRequest "https://domitacosapp.netlify.app/api/whatsapp?hub.mode=subscr
 
 Debe responder `12345` con estado 200. Si responde 403, el token no coincide; si responde 500, falta `WHATSAPP_VERIFY_TOKEN` en Netlify.
 
+### Diagnóstico de credenciales
+
+Para revisar si las variables están configuradas y si el token/Phone Number ID son
+válidos sin exponer sus valores:
+
+```powershell
+Invoke-WebRequest "https://domitacosapp.netlify.app/api/whatsapp?diagnostico=61b99df9e025976932019a84c312a3b09ae818a1a24893a54abd029e30772d00" -UseBasicParsing
+```
+
+Responde un JSON con `env` (booleanos de cada variable) y `graph` (resultado real
+de Graph API: `ok`, número de negocio y error si el token venció o el ID no existe).
+
 ### 5. Probar el chatbot
 
 1. En **WhatsApp → API Setup** agrega tu número personal como destinatario de prueba (mientras la app no esté publicada).

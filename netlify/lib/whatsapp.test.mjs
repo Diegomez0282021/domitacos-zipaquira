@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_VERIFY_TOKEN,
   buildBotReply,
+  diagnoseWhatsApp,
   extractIncomingMessages,
   extractOrderCode,
   isValidMetaSignature,
   sendWhatsAppText,
+  tokensMatch,
   verifyWebhookChallenge,
 } from "./whatsapp.mjs";
 
@@ -62,6 +64,84 @@ describe("verifyWebhookChallenge", () => {
       expectedToken: DEFAULT_VERIFY_TOKEN,
     });
     expect(result).toEqual({ ok: true, status: 200, body: "54321" });
+  });
+});
+
+describe("tokensMatch", () => {
+  it("compara tokens sin filtrar su valor", () => {
+    expect(tokensMatch("abc", "abc")).toBe(true);
+    expect(tokensMatch("abc", "abd")).toBe(false);
+    expect(tokensMatch("", "abc")).toBe(false);
+    expect(tokensMatch(null, "abc")).toBe(false);
+  });
+});
+
+describe("diagnoseWhatsApp", () => {
+  it("reporta variables faltantes sin llamar a Graph API", async () => {
+    const fetchImpl = vi.fn();
+    const report = await diagnoseWhatsApp({
+      env: { WHATSAPP_APP_SECRET: "secret" },
+      fetchImpl,
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(report.env).toMatchObject({
+      verifyToken: false,
+      appSecret: true,
+      token: false,
+      phoneNumberId: false,
+    });
+    expect(report.graph.skipped).toBe(true);
+  });
+
+  it("valida el token y el Phone Number ID contra Graph API", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        display_phone_number: "573105552214",
+        verified_name: "DomiTacos",
+        quality_rating: "GREEN",
+      }),
+    });
+    const report = await diagnoseWhatsApp({
+      env: {
+        WHATSAPP_TOKEN: "EAA-secreto-123",
+        WHATSAPP_PHONE_NUMBER_ID: "123",
+        WHATSAPP_APP_SECRET: "secret",
+      },
+      fetchImpl,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://graph.facebook.com/v21.0/123?fields=display_phone_number,verified_name,quality_rating",
+      { headers: { Authorization: "Bearer EAA-secreto-123" } },
+    );
+    expect(report.graph.ok).toBe(true);
+    expect(report.graph.phone).toMatchObject({
+      displayPhoneNumber: "573105552214",
+      verifiedName: "DomiTacos",
+    });
+    expect(JSON.stringify(report)).not.toContain("EAA-secreto-123");
+  });
+
+  it("expone el error de Graph API cuando el token venció", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({
+        error: { message: "Error validating access token", code: 190 },
+      }),
+    });
+    const report = await diagnoseWhatsApp({
+      env: {
+        WHATSAPP_TOKEN: "expired",
+        WHATSAPP_PHONE_NUMBER_ID: "123",
+      },
+      fetchImpl,
+    });
+    expect(report.graph.ok).toBe(false);
+    expect(report.graph.status).toBe(401);
+    expect(report.graph.code).toBe(190);
+    expect(report.graph.error).toContain("access token");
   });
 });
 
