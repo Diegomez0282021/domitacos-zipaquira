@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -2538,138 +2539,142 @@ function CheckoutFlow({
         </button>
       </div>
 
-      {exitConfirmOpen && (
-        <div
-          className="checkout-exit"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Salir del pedido pendiente"
-        >
-          <div className="checkout-exit__card">
-            <span className="checkout-exit__icon">
-              <ShieldCheck size={20} />
-            </span>
-            <h2>Tu pedido aún no está confirmado</h2>
-            <p>
-              Puedes dejarlo pendiente para retomarlo desde el banner, o
-              cancelarlo y volver al carrito con tus productos.
-            </p>
-            <div className="checkout-exit__actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => setExitConfirmOpen(false)}
-              >
-                Seguir verificando
-              </button>
-              <button
-                type="button"
-                className="btn btn--outline"
-                onClick={leavePending}
-              >
-                Dejar pendiente y salir
-              </button>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => {
-                  setExitConfirmOpen(false);
-                  void cancelAndExit(true);
-                }}
-              >
-                Cancelar pedido y volver al carrito
-              </button>
+      {exitConfirmOpen &&
+        createPortal(
+          <div
+            className="checkout-exit"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Salir del pedido pendiente"
+          >
+            <div className="checkout-exit__card">
+              <span className="checkout-exit__icon">
+                <ShieldCheck size={20} />
+              </span>
+              <h2>Tu pedido aún no está confirmado</h2>
+              <p>
+                Puedes dejarlo pendiente para retomarlo desde el banner, o
+                cancelarlo y volver al carrito con tus productos.
+              </p>
+              <div className="checkout-exit__actions">
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => setExitConfirmOpen(false)}
+                >
+                  Seguir verificando
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--outline"
+                  onClick={leavePending}
+                >
+                  Dejar pendiente y salir
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => {
+                    setExitConfirmOpen(false);
+                    void cancelAndExit(true);
+                  }}
+                >
+                  Cancelar pedido y volver al carrito
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
-      {pendingConflictOpen && pendingOrder && (
-        <div
-          className="checkout-exit"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Pedido pendiente"
-        >
-          <div className="checkout-exit__card">
-            <span className="checkout-exit__icon">
-              <Clock3 size={20} />
-            </span>
-            <h2>
-              {pendingOrderConfirmed
-                ? "Tu pedido pendiente ya fue confirmado"
-                : "Ya tienes un pedido pendiente"}
-            </h2>
-            <p>
-              El pedido <strong>{pendingOrder.code}</strong> ·{" "}
-              {money(pendingOrder.total)}.{" "}
-              {pendingOrderConfirmed
-                ? "El equipo ya validó tu WhatsApp."
-                : "Está esperando la validación por WhatsApp."}{" "}
-              ¿Qué quieres hacer?
-            </p>
-            <div className="checkout-exit__actions">
-              {pendingOrderConfirmed ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={() => {
-                      setPendingConflictOpen(false);
-                      setSuccessOrder(pendingOrder);
-                      setStep(2);
-                    }}
-                  >
-                    Ver mi pedido
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--outline"
-                    onClick={() => {
-                      setPendingConflictOpen(false);
-                      setStep(2);
-                    }}
-                  >
-                    Hacer otro pedido
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={() => {
-                      setPendingConflictOpen(false);
-                      setSuccessOrder(pendingOrder);
-                      setStep(2);
-                    }}
-                  >
-                    Verificar mi pedido pendiente
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--outline"
-                    onClick={() => void discardPendingAndContinue()}
-                    disabled={pendingBusy}
-                  >
-                    {pendingBusy
-                      ? "Cancelando…"
-                      : "Descartar el pendiente y continuar"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--ghost"
-                    onClick={() => setPendingConflictOpen(false)}
-                    disabled={pendingBusy}
-                  >
-                    Cancelar
-                  </button>
-                </>
-              )}
+      {pendingConflictOpen && pendingOrder &&
+        createPortal(
+          <div
+            className="checkout-exit"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pedido pendiente"
+          >
+            <div className="checkout-exit__card">
+              <span className="checkout-exit__icon">
+                <Clock3 size={20} />
+              </span>
+              <h2>
+                {pendingOrderConfirmed
+                  ? "Tu pedido pendiente ya fue confirmado"
+                  : "Ya tienes un pedido pendiente"}
+              </h2>
+              <p>
+                El pedido <strong>{pendingOrder.code}</strong> ·{" "}
+                {money(pendingOrder.total)}.{" "}
+                {pendingOrderConfirmed
+                  ? "El equipo ya validó tu WhatsApp."
+                  : "Está esperando la validación por WhatsApp."}{" "}
+                ¿Qué quieres hacer?
+              </p>
+              <div className="checkout-exit__actions">
+                {pendingOrderConfirmed ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={() => {
+                        setPendingConflictOpen(false);
+                        setSuccessOrder(pendingOrder);
+                        setStep(2);
+                      }}
+                    >
+                      Ver mi pedido
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline"
+                      onClick={() => {
+                        setPendingConflictOpen(false);
+                        setStep(2);
+                      }}
+                    >
+                      Hacer otro pedido
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      onClick={() => {
+                        setPendingConflictOpen(false);
+                        setSuccessOrder(pendingOrder);
+                        setStep(2);
+                      }}
+                    >
+                      Verificar mi pedido pendiente
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline"
+                      onClick={() => void discardPendingAndContinue()}
+                      disabled={pendingBusy}
+                    >
+                      {pendingBusy
+                        ? "Cancelando…"
+                        : "Descartar el pendiente y continuar"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      onClick={() => setPendingConflictOpen(false)}
+                      disabled={pendingBusy}
+                    >
+                      Cancelar
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       {successOrder ? (
         <OrderSuccess
