@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_BRANCH_ID,
   NORTH_BRANCH_ID,
   createSeedOrders,
   createSeedOrdersForBranch,
   createSeedOrdersNorth,
+  seedBranches,
   seedProducts,
   seedProductsNorth,
 } from "./data";
@@ -92,9 +94,18 @@ describe("menú real de Tacos Xochimilco", () => {
       seedProductsNorth.every(
         (product) =>
           product.branchId === NORTH_BRANCH_ID &&
-          product.available === true,
+          product.available === true &&
+          product.isShared !== false,
       ),
     ).toBe(true);
+  });
+
+  it("nombra la sede de Calle 4 # 6-12 como Sede Principal", () => {
+    const main = seedBranches.find((branch) => branch.id === DEFAULT_BRANCH_ID);
+    expect(main).toMatchObject({
+      name: "DomiTacos Sede Principal",
+      address: "Calle 4 # 6-12, Centro",
+    });
   });
 
   it("solo arma pedidos de ejemplo con productos vigentes del menú", () => {

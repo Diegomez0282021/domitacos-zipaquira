@@ -16,11 +16,12 @@ export const DELIVERY_FEE = 6000;
 export const WAITER_NAME = "Camila Beltrán";
 export const DEFAULT_BRANCH_ID = "zipaquira-centro";
 export const NORTH_BRANCH_ID = "zipaquira-norte";
+export const MAIN_BRANCH_NAME = "DomiTacos Sede Principal";
 
 export const seedBranches: Branch[] = [
   {
     id: DEFAULT_BRANCH_ID,
-    name: "DomiTacos Zipaquirá Centro",
+    name: MAIN_BRANCH_NAME,
     address: "Calle 4 # 6-12, Centro",
     city: "Zipaquirá, Cundinamarca",
     phone: "321 995 4827",
@@ -387,6 +388,7 @@ export const seedProducts: Product[] = [
 export const seedProductsNorth: Product[] = seedProducts.map((product) => ({
   ...product,
   branchId: NORTH_BRANCH_ID,
+  isShared: product.isShared !== false,
 }));
 
 export const seedReviewsNorth: Review[] = [
@@ -726,10 +728,11 @@ export function createSeedOrdersNorth(): Order[] {
 
 export function createSeedProductsForBranch(branchId: string): Product[] {
   return branchId === NORTH_BRANCH_ID
-    ? seedProductsNorth
+    ? seedProductsNorth.map((product) => ({ ...product }))
     : seedProducts.map((product) => ({
         ...product,
         branchId: DEFAULT_BRANCH_ID,
+        isShared: product.isShared !== false,
       }));
 }
 
