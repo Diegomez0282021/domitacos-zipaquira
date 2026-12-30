@@ -1,4 +1,5 @@
 import { requireSupabase } from "./client";
+import { requestEmailJsRecoveryCode } from "../lib/passwordRecovery";
 import {
   createIdempotencyKey,
   isValidIdempotencyKey,
@@ -456,6 +457,9 @@ const AUTH_ERRORS: Record<string, string> = {
     "Se enviaron demasiados correos. Espera unos minutos e inténtalo de nuevo.",
   "Unable to validate email address: invalid format":
     "El correo no tiene un formato válido.",
+  "Token has expired or is invalid":
+    "El código no es válido o ya venció. Pide uno nuevo.",
+  "Invalid token": "El código no es válido o ya venció. Pide uno nuevo.",
 };
 
 function authMessage(message: string): string {
@@ -465,6 +469,9 @@ function authMessage(message: string): string {
     )
   ) {
     return "Se alcanzó el límite de envío de correos. Espera unos minutos y vuelve a intentarlo. Si el problema continúa, contacta a soporte.";
+  }
+  if (/token has expired|invalid.*(otp|token)|otp.*(expired|invalid)/i.test(message)) {
+    return "El código no es válido o ya venció. Pide uno nuevo.";
   }
   const exact = AUTH_ERRORS[message];
   if (exact) return exact;
@@ -637,13 +644,24 @@ export async function signOutStaff(): Promise<void> {
 }
 
 /**
- * Solicita el correo de recuperación de Supabase Auth.
+ * Solicita el código de recuperación de contraseña.
  *
- * EmailJS no puede restablecer contraseñas de forma segura: el enlace debe
- * generarlo el servidor de autenticación. Supabase envía ese correo usando el
- * SMTP configurado en el proyecto.
+ * Primero intenta el backend propio (`/api/password-recovery`), que genera el
+ * OTP y el enlace con Supabase Admin y los envía por EmailJS. Si EmailJS aún
+ * no está configurado o no estamos en Netlify (desarrollo local), usa el
+ * correo de recuperación de Supabase Auth como respaldo.
  */
-export async function requestPasswordResetRemote(email: string): Promise<void> {
+export async function requestPasswordResetRemote(
+  email: string,
+): Promise<"code" | "link"> {
+  const trimmed = email.trim();
+  const delivery = await requestEmailJsRecoveryCode(trimmed);
+  if (delivery === "code") return "code";
+  await requestSupabasePasswordResetRemote(trimmed);
+  return "link";
+}
+
+async function requestSupabasePasswordResetRemote(email: string): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/`,
@@ -655,6 +673,32 @@ export async function updatePasswordRemote(password: string): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new Error(authMessage(error.message));
+}
+
+/**
+ * Verifica el código OTP de recuperación enviado por EmailJS, actualiza la
+ * contraseña y cierra la sesión de recuperación para que el usuario inicie
+ * sesión con su nueva clave.
+ */
+export async function resetPasswordWithRecoveryCodeRemote(
+  email: string,
+  code: string,
+  password: string,
+): Promise<void> {
+  const supabase = requireSupabase();
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: code.trim(),
+    type: "recovery",
+  });
+  if (verifyError) throw new Error(authMessage(verifyError.message));
+
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  if (updateError) {
+    await supabase.auth.signOut().catch(() => undefined);
+    throw new Error(authMessage(updateError.message));
+  }
+  await supabase.auth.signOut().catch(() => undefined);
 }
 
 // ── Pedidos ─────────────────────────────────────────────────────────────────

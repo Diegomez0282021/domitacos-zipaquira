@@ -94,6 +94,7 @@ import {
   releaseTableRemote,
   reopenTableRemote,
   requestPasswordResetRemote,
+  resetPasswordWithRecoveryCodeRemote,
   roleCanAccess,
   setProductAvailabilityRemote,
   setStaffStatusRemote,
@@ -145,6 +146,8 @@ function loadStoreInfo(): StoreInfo {
 interface SignInResult {
   ok: boolean;
   error?: string;
+  /** Cómo llegó el código de recuperación: EmailJS (código) o respaldo Supabase (enlace). */
+  recoveryFlow?: "code" | "link";
 }
 
 interface CustomerAuthResult extends SignInResult {
@@ -193,6 +196,11 @@ interface AppContextValue {
   ) => Promise<CustomerAuthResult>;
   signOutCustomer: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<SignInResult>;
+  completePasswordResetWithCode: (
+    email: string,
+    code: string,
+    password: string,
+  ) => Promise<SignInResult>;
   updatePassword: (password: string) => Promise<SignInResult>;
   productById: (id: string) => Product | undefined;
   activeOrder: Order | undefined;
@@ -1882,7 +1890,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
         };
       }
       try {
-        await requestPasswordResetRemote(email);
+        const flow = await requestPasswordResetRemote(email);
+        return { ok: true, recoveryFlow: flow };
+      } catch (error) {
+        return { ok: false, error: messageFrom(error) };
+      }
+    },
+    [],
+  );
+
+  const completePasswordResetWithCode = useCallback(
+    async (
+      email: string,
+      code: string,
+      password: string,
+    ): Promise<SignInResult> => {
+      if (dataMode !== "supabase") {
+        return {
+          ok: false,
+          error: "El cambio de contraseña requiere Supabase conectado.",
+        };
+      }
+      try {
+        await resetPasswordWithRecoveryCodeRemote(email, code, password);
+        setCustomerSession(null);
+        setStaffSession(null);
+        // La sesión de recuperación se cierra; restauramos la sesión anónima
+        // para que la tienda siga funcionando mientras el usuario inicia sesión.
+        await ensureClientSession().catch(() => undefined);
         return { ok: true };
       } catch (error) {
         return { ok: false, error: messageFrom(error) };
@@ -3222,6 +3257,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signUpCustomer,
       signOutCustomer,
       requestPasswordReset,
+      completePasswordResetWithCode,
       updatePassword,
       productById,
       activeOrder,
@@ -3291,6 +3327,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signUpCustomer,
       signOutCustomer,
       requestPasswordReset,
+      completePasswordResetWithCode,
       updatePassword,
       productById,
       activeOrder,
