@@ -1,0 +1,1271 @@
+/* ==========================================================================
+   DOMITACOS · ACCESIBILIDAD Y LEGIBILIDAD
+   Capa final, cargada después de todos los estilos del proyecto.
+   Objetivo: texto más legible, contraste AA, áreas táctiles cómodas,
+   foco visible y retroalimentación clara en cada acción, sin cambiar la
+   identidad visual ni quitar funciones.
+   ========================================================================== */
+
+/* ---------- 1. Tokens de contraste ---------- */
+:root {
+  /* Texto secundario legible sobre todos los papeles claros (>= 4.5:1). */
+  --muted: #555f59;
+  --ink-3: #4f5a53;
+  /* Rojo para texto pequeño; --red se conserva para fondos y acentos. */
+  --red-ink: #a43622;
+  --gold-on-dark: #f0c470;
+  --a11y-focus: #a43622;
+  --a11y-success: #1f6b4a;
+  --a11y-success-soft: #e3efe7;
+}
+
+[data-theme="dark"] {
+  --muted: #a3b0a4;
+  --ink-3: #bcc5b9;
+  --red-ink: #f09a84;
+  --gold-on-dark: #f0c470;
+  --a11y-focus: #f0c470;
+  --a11y-success: #8fd0aa;
+  --a11y-success-soft: #1f3528;
+}
+
+/* ---------- 2. Base tipográfica y campos ---------- */
+/* Los rótulos pequeños usan el rojo oscuro legible sobre papel claro. */
+.eyebrow:not(.eyebrow--light) {
+  color: var(--red-ink);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+/* Evita el zoom automático de iOS en campos de texto y mejora la lectura. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Mejor lectura en textos de párrafo del cliente. */
+.client-app p,
+.checkout-modal p,
+.tracking-page p {
+  text-wrap: pretty;
+}
+
+/* ---------- 3. Foco visible para teclado ---------- */
+:focus-visible {
+  outline: 3px solid var(--a11y-focus) !important;
+  outline-offset: 3px !important;
+  border-radius: 6px;
+}
+
+/* Sobre superficies oscuras (historia, pie, botones sólidos) el anillo es claro. */
+.story__frame :focus-visible,
+.client-footer :focus-visible,
+.mobile-nav button.is-active:focus-visible,
+.btn--primary:focus-visible,
+.btn--success:focus-visible,
+.btn--confirm:focus-visible,
+.btn--danger:focus-visible,
+.cart-button:focus-visible,
+.category-pill.is-active:focus-visible,
+.product-card__add:focus-visible,
+.story__quick-add.is-added:focus-visible,
+.cart-suggestion button.is-added:focus-visible {
+  outline-color: var(--gold-on-dark) !important;
+}
+
+/* La tarjeta de producto lleva el foco dentro, para que se vea completa. */
+.product-card__open:focus-visible {
+  outline-offset: -4px !important;
+  border-radius: 16px;
+}
+
+/* ---------- 4. Áreas táctiles cómodas (>= 44px) ---------- */
+.btn {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.btn--sm {
+  min-height: 44px;
+  padding: 10px 15px;
+  font-size: 13px;
+}
+
+.btn--lg {
+  min-height: 52px;
+  font-size: 15px;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 6px;
+  font-size: 13.5px;
+}
+
+.icon-button,
+.modal-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ---------- 5. Cabecera del cliente ---------- */
+.client-header .brand-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+}
+
+.client-nav button {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.client-header .location-chip--button {
+  min-height: 44px;
+  height: auto;
+  max-width: 260px;
+  padding: 6px 10px;
+  gap: 7px;
+}
+
+.client-header .location-chip--button strong {
+  max-width: 180px;
+  font-size: 13px;
+}
+
+.location-chip--button small {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* La sede ya se entiende con el nombre y el chevron; el texto extra
+   "Cambiar de sede" se conserva en el aria-label para no saturar la cabecera. */
+.client-header .location-chip__change {
+  display: none;
+}
+
+.client-header .theme-toggle {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.role-switch__trigger {
+  min-height: 44px;
+}
+
+.header-install {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.client-header .cart-button {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 16px;
+  font-size: 13.5px;
+}
+
+.cart-button__count {
+  font-size: 12px;
+}
+
+.cart-button__count:not(.is-pending) {
+  background: #a43622;
+  color: #fff;
+}
+
+.cart-button__count.is-pending {
+  background: #f0b35e;
+  color: #2a1a0a;
+}
+
+@media (max-width: 760px) {
+  .client-header__inner {
+    gap: 8px;
+  }
+
+  .client-header__actions {
+    gap: 4px;
+  }
+
+  /* En móvil la sede se vuelve un botón de icono con etiqueta accesible,
+     para que tema, cuenta y carrito siempre quepan en pantalla. */
+  .client-header .location-chip--button {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .client-header .location-chip--button > span,
+  .client-header .location-chip--button > svg:last-child {
+    display: none;
+  }
+
+  .client-header .location-chip--button > svg:first-child {
+    width: 19px;
+    height: 19px;
+  }
+
+  .header-role .role-switch__live,
+  .header-role .role-switch__theme-icon {
+    display: none;
+  }
+
+  .header-role .role-switch__trigger {
+    gap: 5px;
+    height: 44px;
+    padding: 0 9px;
+  }
+
+  .client-header .theme-toggle {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .client-header .cart-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .role-switch__trigger {
+    height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .client-header__inner {
+    width: calc(100% - 16px);
+  }
+
+  .client-header .brand__mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .client-header .brand__word {
+    font-size: 18px;
+  }
+
+  .header-role .role-switch__trigger {
+    padding: 0 8px;
+  }
+
+  .header-role .role-switch__trigger strong {
+    max-width: 70px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 350px) {
+  .client-header .brand__word {
+    display: none;
+  }
+}
+
+/* ---------- 6. Hero ---------- */
+.hero__eyebrow {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hero__lede {
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.hero__meta strong {
+  font-size: 14px;
+}
+
+.hero__meta small {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.hero__tag {
+  font-size: 12.5px;
+}
+
+@media (max-width: 760px) {
+  .hero__lede {
+    font-size: 16px;
+  }
+
+  .hero__actions .btn--lg {
+    min-height: 52px;
+  }
+}
+
+/* ---------- 7. Menú, búsqueda y categorías ---------- */
+.menu-search {
+  height: 48px;
+}
+
+.menu-search input {
+  font-size: 16px;
+}
+
+.menu-search button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  margin-right: -9px;
+  border-radius: 10px;
+}
+
+.category-pill {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 13.5px;
+}
+
+.category-pill span {
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .category-pill {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+}
+
+.menu-footnote {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.menu-empty p {
+  font-size: 14px;
+}
+
+/* ---------- 8. Tarjetas de producto ---------- */
+.product-card {
+  position: relative;
+}
+
+/* Botón invisible que cubre la tarjeta: abre el detalle con teclado o clic. */
+.product-card__open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.product-card:focus-within {
+  border-color: var(--line-strong);
+  box-shadow: 0 24px 44px -26px rgba(48, 29, 16, 0.32);
+  transform: translateY(-3px);
+}
+
+.product-card__body {
+  padding: 14px 15px 15px;
+}
+
+.product-card__category {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.product-card h3 {
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.product-card__body > p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.product-card__price {
+  font-size: 20px;
+}
+
+.product-card__add {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.product-card__badge,
+.product-card__time {
+  font-size: 12px;
+}
+
+.product-card__soldout {
+  background: rgba(33, 22, 17, 0.72);
+  font-size: 13px;
+}
+
+.product-card__spice {
+  background: rgba(33, 22, 17, 0.72);
+}
+
+.product-card__time {
+  color: var(--cream);
+}
+
+@media (max-width: 760px) {
+  .product-card__body {
+    padding: 12px 12px 13px;
+  }
+
+  .product-card h3 {
+    font-size: 15px;
+  }
+
+  .product-card__body > p {
+    font-size: 13px;
+  }
+
+  .product-card__price {
+    font-size: 18px;
+  }
+
+  .product-card__add {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- 9. Historia ---------- */
+.story__quick-add {
+  min-height: 44px;
+  padding: 10px 15px;
+}
+
+.story__quick-add span {
+  font-size: 13px;
+}
+
+.story__quick-add small {
+  font-size: 12px;
+}
+
+.story__quote .eyebrow,
+.client-app .story__quote .eyebrow {
+  color: var(--gold-on-dark);
+}
+
+.story__quote > p {
+  color: rgba(250, 246, 236, 0.9);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.story__signature strong {
+  font-size: 14px;
+}
+
+.story__signature small {
+  color: rgba(250, 246, 236, 0.84);
+  font-size: 12.5px;
+}
+
+.story__stats small {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+@media (max-width: 760px) {
+  .story__quote > p {
+    font-size: 14.5px;
+  }
+}
+
+/* ---------- 10. Reseñas ---------- */
+.reviews__score small,
+.review-card__head small {
+  font-size: 12.5px;
+}
+
+.review-card__head strong {
+  font-size: 14px;
+}
+
+.review-card p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.review-card__tag {
+  font-size: 12px;
+}
+
+.review-form__head strong {
+  font-size: 15px;
+}
+
+.review-form__head small {
+  font-size: 12.5px;
+}
+
+.review-form__fields label {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.review-form__fields input,
+.review-form__fields textarea {
+  min-height: 48px;
+  padding: 12px 14px;
+  font-size: 16px;
+}
+
+.review-form__fields textarea {
+  min-height: 112px;
+}
+
+.review-form__hint {
+  font-size: 12.5px;
+}
+
+.review-form__rating button {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- 11. Pie de página y navegación móvil ---------- */
+.client-footer {
+  color: rgba(250, 246, 236, 0.9);
+}
+
+.client-footer__brand p,
+.client-footer__col p {
+  color: rgba(250, 246, 236, 0.88);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.client-footer__col {
+  gap: 0;
+  font-size: 13.5px;
+}
+
+.client-footer__col > span {
+  margin-bottom: 4px;
+  color: var(--gold-on-dark);
+  font-size: 12.5px;
+  letter-spacing: 0.11em;
+}
+
+.client-footer__col button,
+.client-footer__col a {
+  min-height: 44px;
+  padding: 9px 0;
+  color: rgba(250, 246, 236, 0.92);
+  font-size: 13.5px;
+  text-decoration-color: rgba(250, 246, 236, 0.45);
+  text-underline-offset: 3px;
+}
+
+.client-footer__col a {
+  text-decoration: underline;
+}
+
+.client-footer__col button:hover,
+.client-footer__col a:hover {
+  color: #ffe1a6;
+}
+
+.client-footer__col p {
+  padding: 3px 0;
+}
+
+.client-footer__social a {
+  width: 44px;
+  height: 44px;
+  border-color: rgba(250, 246, 236, 0.38);
+  color: rgba(250, 246, 236, 0.95);
+}
+
+.client-footer__bottom {
+  color: rgba(250, 246, 236, 0.8);
+  font-size: 12.5px;
+}
+
+.client-footer__bottom button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 2px;
+  color: rgba(250, 246, 236, 0.95);
+  font-size: 12.5px;
+}
+
+.mobile-nav button {
+  min-height: 56px;
+  font-size: 12.5px;
+}
+
+/* ---------- 12. Modal de producto ---------- */
+.product-modal__body h2 {
+  line-height: 1.08;
+}
+
+.product-modal__category {
+  color: var(--red-ink);
+  font-size: 12px;
+}
+
+.dot-sep {
+  color: var(--muted);
+}
+
+.product-modal__rating {
+  font-size: 13px;
+}
+
+.product-modal__description {
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.product-modal__tags span {
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.product-modal__allergens {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.notes-field {
+  font-size: 13px;
+}
+
+.notes-field textarea {
+  min-height: 88px;
+  padding: 12px 14px;
+  font-size: 16px;
+}
+
+.product-modal__gallery-nav {
+  width: 44px;
+  height: 44px;
+}
+
+.product-modal__gallery-count,
+.product-modal__media-note {
+  font-size: 12px;
+}
+
+.product-modal__media-note {
+  background: rgba(33, 22, 17, 0.62);
+}
+
+.product-modal__thumbs button {
+  width: 44px;
+  height: 44px;
+}
+
+.quantity-stepper button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.product-modal__actions .btn {
+  min-height: 48px;
+  padding-right: 18px;
+  padding-left: 18px;
+  font-size: 15px;
+}
+
+@media (max-width: 760px) {
+  .product-modal__body h2 {
+    font-size: 30px;
+  }
+
+  .product-modal__description {
+    font-size: 14.5px;
+  }
+
+  .product-modal__actions .btn {
+    font-size: 14px;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 380px) {
+  .product-modal__actions {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .product-modal__actions .btn {
+    padding-right: 12px;
+    padding-left: 12px;
+    font-size: 13.5px;
+  }
+}
+
+/* ---------- 13. Carrito ---------- */
+.cart-empty p {
+  max-width: 280px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.free-shipping__top,
+.free-shipping__hint {
+  font-size: 13px;
+}
+
+.free-shipping--fee .free-shipping__hint {
+  font-size: 12.5px;
+}
+
+.cart-line__top strong {
+  font-size: 14px;
+}
+
+.cart-line__top small {
+  font-size: 12.5px;
+}
+
+.cart-line__remove {
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  margin: -8px -8px -8px 0;
+  border-radius: 10px;
+  color: var(--ink-3);
+}
+
+.cart-line__bottom > strong {
+  font-size: 13.5px;
+}
+
+.line-note-add,
+.line-note-edit,
+.line-note-editor__save,
+.line-note-editor__cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.line-note-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.line-note-editor textarea {
+  font-size: 16px;
+}
+
+.cart-suggestion {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding: 11px 12px;
+}
+
+.cart-suggestion small {
+  font-size: 12px;
+}
+
+.cart-suggestion strong {
+  font-size: 13.5px;
+}
+
+.cart-suggestion button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+.cart-summary > div {
+  font-size: 13.5px;
+}
+
+.cart-summary > p {
+  font-size: 12.5px;
+}
+
+.cart-summary__total {
+  font-size: 14px !important;
+}
+
+.cart-summary .link-button {
+  display: inline-flex;
+  margin: 0 auto;
+}
+
+/* ---------- 14. Checkout y seguimiento ---------- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 4px;
+}
+
+.checkout-topbar button,
+.checkout-topbar a,
+.tracking-topbar button,
+.tracking-topbar a {
+  min-height: 44px;
+}
+
+.form-field > small,
+.checkout-modal .form-field small {
+  color: var(--red-ink);
+}
+
+.checkout-summary__eta small,
+.tracking-head__eta small {
+  color: var(--a11y-success);
+}
+
+/* La tarjeta de ayuda del seguimiento conserva fondo claro en ambos temas. */
+.timeline-card__support span {
+  color: #4f5a53;
+}
+
+.timeline-card__support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 2px;
+  margin: -8px 0;
+  color: #a43622;
+}
+
+.rating-stars button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.rating-card__actions {
+  flex-wrap: wrap;
+}
+
+.rating-card__actions .btn {
+  min-height: 44px;
+}
+
+.delivery-schedule-note.is-invalid,
+.delivery-schedule-note.is-invalid svg {
+  color: var(--red-ink);
+}
+
+/* Campos y opciones del checkout con cómoda área de toque. */
+.checkout-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.checkout-modal textarea,
+.checkout-modal select {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.payment-option,
+.delivery-window__options button,
+.order-status-options button,
+.pay-methods button {
+  min-height: 44px;
+}
+
+/* ---------- 15. Toasts, selector de rol y sucursal ---------- */
+.toast-stack {
+  width: min(400px, calc(100vw - 24px));
+}
+
+.toast {
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.toast__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.toast__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px 0;
+  color: var(--ink-3);
+}
+
+.role-option {
+  min-height: 56px;
+}
+
+.role-menu__theme button,
+.role-menu__reset {
+  min-height: 44px;
+}
+
+.role-menu__eyebrow {
+  color: var(--red-ink);
+}
+
+.branch-option {
+  min-height: 68px;
+}
+
+.branch-option__cta {
+  color: var(--red-ink);
+}
+
+.branch-option__meta,
+.branch-option__address {
+  font-size: 12.5px;
+}
+
+.branch-switcher__hint {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.branch-switcher__warning small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------- 16. Retroalimentación de acciones ---------- */
+.product-card__add,
+.btn,
+.cart-suggestion button,
+.story__quick-add {
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease,
+    color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn:active:not(:disabled),
+.product-card__add:active:not(:disabled),
+.cart-suggestion button:active:not(:disabled),
+.story__quick-add:active {
+  transform: scale(0.96);
+}
+
+.product-card__add.is-added,
+.story__quick-add.is-added,
+.product-modal__actions .btn.is-added,
+.cart-suggestion button.is-added {
+  border-color: transparent;
+  background: var(--a11y-success);
+  color: #fff;
+  animation: a11y-added-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-theme="dark"] .product-card__add.is-added,
+[data-theme="dark"] .story__quick-add.is-added,
+[data-theme="dark"] .product-modal__actions .btn.is-added,
+[data-theme="dark"] .cart-suggestion button.is-added {
+  background: #2f7a55;
+  color: #f6fff9;
+}
+
+.product-card__add.is-added:hover:not(:disabled),
+.product-modal__actions .btn.is-added:hover:not(:disabled),
+.cart-suggestion button.is-added:hover:not(:disabled) {
+  background: var(--a11y-success);
+}
+
+.story__quick-add.is-added > svg,
+.story__quick-add.is-added small {
+  color: #fff;
+}
+
+.cart-suggestion button.is-added {
+  background: var(--a11y-success);
+}
+
+@keyframes a11y-added-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Aparición clara para mensajes de validación. */
+.field-error,
+.form-field > small,
+.branch-switcher__warning {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ---------- 17. Vistas operativas y autenticación ---------- */
+.admin-nav button,
+.admin-mobile-nav button,
+.admin-topbar button,
+.kitchen-topbar button,
+.kitchen-tabs button,
+.waiter-topbar button,
+.waiter-tabs button,
+.delivery-topbar button,
+.delivery-tabs button,
+.super-topbar button,
+.super-nav button,
+.staff-login button,
+.account-auth button {
+  min-height: 44px;
+}
+
+.admin-topbar select,
+.staff-login select,
+.store-selector {
+  min-height: 44px;
+}
+
+.ops-branch {
+  height: auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.staff-login__control input,
+.account-auth input {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+/* Administrador: controles y rótulos con contraste y área táctil cómoda. */
+.sidebar-brand {
+  min-height: 44px;
+}
+
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.panel__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 2px;
+  font-size: 13px;
+}
+
+.live-stats button {
+  min-height: 44px;
+}
+
+.admin-mobile-nav button {
+  min-width: 44px;
+}
+
+.popular-item__rank,
+.recent-table__head {
+  color: var(--muted);
+}
+
+/* Superadministrador. */
+.super-refresh {
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.super-admin-pill,
+.super-hero__eyebrow {
+  color: var(--red-ink);
+}
+
+/* Cocina (taquero): cabecera y pie oscuros, tarjetas claras. */
+.kitchen-topbar .kitchen-user small {
+  color: rgba(250, 246, 236, 0.9);
+}
+
+.kitchen-topbar .kitchen-sound {
+  width: 44px;
+  height: 44px;
+  color: rgba(250, 246, 236, 0.9);
+}
+
+.kitchen-topbar .kitchen-sound.is-on {
+  color: var(--gold-on-dark);
+}
+
+.kitchen-topbar .kitchen-bell {
+  width: 44px;
+  height: 44px;
+}
+
+.kitchen-tool {
+  height: auto;
+  min-height: 44px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.kitchen-app .eyebrow {
+  color: var(--gold-on-dark);
+}
+
+.kitchen-footer {
+  color: rgba(250, 246, 236, 0.88);
+}
+
+.kitchen-footer__hint {
+  color: rgba(250, 246, 236, 0.84);
+}
+
+/* KDS compartido por cocina y mesero. */
+.kds-card__count {
+  color: var(--red-ink);
+}
+
+:root:not([data-theme="dark"]) .kitchen-mode,
+:root:not([data-theme="dark"]) .waiter-mode {
+  color: var(--red-ink);
+}
+
+.kds-timer--late,
+.kds-notes-flag {
+  color: var(--red-ink);
+}
+
+.kds-item__qty {
+  background: #a43622;
+  color: #fff;
+}
+
+.kds-card__actions-mini button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.waiter-app .kds-action,
+.waiter-app .waiter-kds-action {
+  min-height: 46px;
+}
+
+.waiter-online--off,
+.waiter-shift__status--off {
+  color: var(--red-ink);
+}
+
+/* Domiciliario: pasos de entrega y tarjeta de ganancias. */
+.delivery-active-steps span {
+  color: var(--muted);
+}
+
+.delivery-active-route small {
+  color: var(--a11y-success);
+}
+
+.delivery-turn-card__earnings small,
+.delivery-turn-card__earnings span {
+  color: #eef6f0;
+}
+
+.delivery-turn-card__earnings strong {
+  color: #ffe6ad;
+}
+
+/* ---------- 18. Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .product-card:focus-within,
+  .product-card:hover {
+    transform: none;
+  }
+
+  .btn:hover:not(:disabled),
+  .product-card__add:hover:not(:disabled),
+  .story__quick-add:hover {
+    transform: none;
+  }
+
+  /* Las transiciones de estado siguen siendo visibles por color e icono. */
+  .product-card__add.is-added,
+  .story__quick-add.is-added,
+  .product-modal__actions .btn.is-added,
+  .cart-suggestion button.is-added {
+    animation: none;
+  }
+}

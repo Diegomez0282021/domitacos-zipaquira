@@ -98,14 +98,14 @@
 
 .hero__photo-tag small {
   color: rgba(255, 253, 249, 0.62);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .hero__photo-tag strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -214,13 +214,13 @@
 }
 
 .cart-service strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .cart-service small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .free-shipping--table {
@@ -309,7 +309,7 @@
 
 .service-choice__card small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .table-picker {
@@ -337,7 +337,7 @@
 
 .table-picker__legend strong {
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -345,7 +345,7 @@
 
 .table-picker__legend span {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .table-picker__grid {
@@ -387,7 +387,7 @@
   align-items: center;
   gap: 2px;
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .table-chip.is-active {
@@ -420,7 +420,7 @@
   border-radius: 999px;
   background: var(--orange-dark);
   color: var(--white);
-  font-size: 6.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -430,7 +430,7 @@
   display: block;
   margin-top: 6px;
   color: var(--red);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -494,7 +494,7 @@
   top: 16px;
   left: 18px;
   color: rgba(77, 60, 49, 0.4);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -512,7 +512,7 @@
   border-radius: 12px;
   background: rgba(255, 253, 249, 0.92);
   color: var(--ink-2);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   box-shadow: 0 10px 24px -16px rgba(48, 29, 16, 0.4);
 }
@@ -594,7 +594,7 @@
 
 .table-map__copy small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .table-map__steps {
@@ -615,7 +615,7 @@
   border-radius: 999px;
   background: rgba(255, 253, 249, 0.7);
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -663,12 +663,12 @@
 
 .kitchen-tables__head strong {
   color: #f6ebdc;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kitchen-tables__head small {
   color: rgba(246, 235, 220, 0.45);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .kitchen-tables__count {
@@ -677,7 +677,7 @@
   border-radius: 999px;
   background: rgba(255, 247, 233, 0.08);
   color: rgba(246, 235, 220, 0.7);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -699,7 +699,7 @@
 
 .kitchen-tables__empty {
   color: rgba(246, 235, 220, 0.4);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kitchen-table-chip {
@@ -745,12 +745,12 @@
 
 .kitchen-table-chip__copy strong {
   color: #f6ebdc;
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .kitchen-table-chip__copy small {
   color: rgba(246, 235, 220, 0.44);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .kds-card--table {
@@ -793,7 +793,7 @@
 
 .kds-table-banner__copy small {
   color: var(--ink-3);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -858,7 +858,7 @@
 
 .team-summary small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -916,7 +916,7 @@
 
 .team-card__head small {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .staff-status {
@@ -925,7 +925,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: 999px;
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -968,7 +968,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-3);
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .team-card__meta svg {
@@ -993,14 +993,14 @@
 
 .team-card__stats small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
 }
 
 .team-card__stats strong {
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .team-card__action {
@@ -1060,7 +1060,7 @@
 
 .report-kpi small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1077,7 +1077,7 @@
 
 .report-kpi__hint {
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .report-grid {
@@ -1131,13 +1131,13 @@
 
 .report-bar strong {
   color: var(--ink-2);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .report-bar span {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1157,7 +1157,7 @@
 
 .report-empty {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .channel-split {
@@ -1203,7 +1203,7 @@
 
 .channel-split__visual small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .channel-split__legend {
@@ -1218,7 +1218,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .channel-split__legend strong {
@@ -1244,7 +1244,7 @@
   border-radius: 9px;
   background: #f7efdf;
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1304,12 +1304,12 @@
 
 .export-card strong {
   color: var(--ink);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .export-card small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .export-card > svg {
@@ -1353,7 +1353,7 @@
 
 .table-highlight small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1372,7 +1372,7 @@
   border-radius: 999px;
   background: var(--white);
   color: var(--red);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1447,7 +1447,7 @@
 
 .store-modal__rows small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1455,12 +1455,12 @@
 
 .store-modal__rows strong {
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .store-modal__rows em {
   color: var(--ink-3);
-  font-size: 9.5px;
+  font-size: 12px;
   font-style: normal;
 }
 
@@ -1480,7 +1480,7 @@
 .staff-modal__head p {
   margin: 7px 0 0;
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1542,7 +1542,7 @@
 .projection-head p {
   margin: 0;
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1566,7 +1566,7 @@
 
 .projection-kpis small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -1580,7 +1580,7 @@
 
 .projection-kpis span {
   color: var(--ink-3);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .projection-timeline {
@@ -1596,7 +1596,7 @@
 
 .projection-timeline > span {
   color: var(--ink-2);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
@@ -1605,7 +1605,7 @@
 
 .projection-timeline small {
   color: var(--muted);
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1656,12 +1656,12 @@
 
 .projection-branches strong {
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .projection-branches small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .projection-branches__tag {
@@ -1669,7 +1669,7 @@
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
 }
