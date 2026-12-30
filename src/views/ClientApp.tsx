@@ -483,18 +483,25 @@ export default function ClientApp() {
     openTracking();
   }, [state.trackingRequested, clearTrackingRequest, activeOrder?.id, pendingOrder?.id]);
 
-  const quickAdd = (product: Product, anchor?: HTMLElement) => {
+  const quickAdd = (
+    product: Product,
+    anchor?: HTMLElement,
+    options: { openDrawer?: boolean } = {},
+  ) => {
+    const { openDrawer = true } = options;
     addToCart(product.id, 1);
     navigator.vibrate?.(8);
     notify(`${product.name} agregado al pedido`);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (anchor && !reducedMotion && flyProductToCart(product, anchor)) {
-      cancelCartOpenTimer();
-      cartOpenTimer.current = window.setTimeout(() => {
-        cartOpenTimer.current = null;
-        setCartOpen(true);
-      }, 650);
-    } else {
+      if (openDrawer) {
+        cancelCartOpenTimer();
+        cartOpenTimer.current = window.setTimeout(() => {
+          cartOpenTimer.current = null;
+          setCartOpen(true);
+        }, 650);
+      }
+    } else if (openDrawer) {
       openCart();
     }
   };
@@ -600,7 +607,9 @@ export default function ClientApp() {
                     product={product}
                     index={index}
                     onOpen={() => setSelectedProduct(product)}
-                    onAdd={() => setSelectedProduct(product)}
+                    onQuickAdd={(anchor) =>
+                      quickAdd(product, anchor, { openDrawer: false })
+                    }
                   />
                 ))}
               </div>
@@ -942,7 +951,7 @@ function Hero({ onOrder, onStory }: { onOrder: () => void; onStory: () => void }
             Tacos con <em>alma mexicana</em>, directo a tu puerta.
           </h1>
           <p className="hero__lede">
-            Masa nixtamalizada, carbón y salsas de la casa. Domicilios en
+            Masa nixtamalizada, carbón y salsas de la casa. Domicilios en{" "}
             {city}, recién hechos y bien empacados.
           </p>
           <div className="hero__actions">
@@ -1078,20 +1087,48 @@ function ProductCard({
   product,
   index,
   onOpen,
-  onAdd,
+  onQuickAdd,
 }: {
   product: Product;
   index: number;
   onOpen: () => void;
-  onAdd: () => void;
+  onQuickAdd: (anchor: HTMLElement) => void;
 }) {
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+    },
+    [],
+  );
+
+  const handleQuickAdd = (anchor: HTMLElement) => {
+    if (!product.available) return;
+    onQuickAdd(anchor);
+    setJustAdded(true);
+    if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+    addedTimer.current = window.setTimeout(() => {
+      addedTimer.current = null;
+      setJustAdded(false);
+    }, 1500);
+  };
+
   return (
     <article
-      className={`product-card ${!product.available ? "is-unavailable" : ""} ${product.popular ? "product-card--highlight" : ""}`}
+      className={`product-card ${!product.available ? "is-unavailable" : ""} ${product.popular ? "product-card--highlight" : ""} ${justAdded ? "is-added" : ""}`}
       data-category={product.category}
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
-      onClick={product.available ? onOpen : undefined}
     >
+      {product.available && (
+        <button
+          type="button"
+          className="product-card__open"
+          onClick={onOpen}
+          aria-label={`Ver detalle de ${product.name}`}
+        />
+      )}
       <div className="product-card__media">
         <img
           src={product.image}
@@ -1127,15 +1164,19 @@ function ProductCard({
           <span className="product-card__price">{money(product.price)}</span>
           <button
             type="button"
-            className="product-card__add"
+            className={`product-card__add ${justAdded ? "is-added" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
-              onAdd();
+              handleQuickAdd(event.currentTarget);
             }}
             disabled={!product.available}
-            aria-label={`Agregar ${product.name}`}
+            aria-label={
+              justAdded
+                ? `${product.name} agregado al pedido`
+                : `Agregar ${product.name} al pedido`
+            }
           >
-            <Plus size={18} />
+            {justAdded ? <Check size={19} strokeWidth={2.6} /> : <Plus size={19} />}
           </button>
         </div>
       </div>
@@ -1314,6 +1355,26 @@ function StorySection({
   onOrder: () => void;
   onQuickAdd: (anchor: HTMLElement) => void;
 }) {
+  const [justAdded, setJustAdded] = useState(false);
+  const addedTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+    },
+    [],
+  );
+
+  const handleQuickAdd = (anchor: HTMLElement) => {
+    onQuickAdd(anchor);
+    setJustAdded(true);
+    if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+    addedTimer.current = window.setTimeout(() => {
+      addedTimer.current = null;
+      setJustAdded(false);
+    }, 1600);
+  };
+
   return (
     <section className="story" id="story">
       <div className="story__frame">
@@ -1368,14 +1429,18 @@ function StorySection({
           </div>
           <button
             type="button"
-            className="story__quick-add"
-            onClick={(event) => onQuickAdd(event.currentTarget)}
-            aria-label="Agregar Taco al Pastor al pedido"
+            className={`story__quick-add ${justAdded ? "is-added" : ""}`}
+            onClick={(event) => handleQuickAdd(event.currentTarget)}
+            aria-label={
+              justAdded
+                ? "Taco al Pastor agregado al pedido"
+                : "Agregar Taco al Pastor al pedido"
+            }
           >
-            <Plus size={18} />
+            {justAdded ? <Check size={18} strokeWidth={2.6} /> : <Plus size={18} />}
             <span>
-              <small>Agrega a tu antojo</small>
-              Taco al Pastor · $6.000
+              <small>{justAdded ? "Listo" : "Agrega a tu antojo"}</small>
+              {justAdded ? "¡Agregado al pedido!" : "Taco al Pastor · $6.000"}
             </span>
           </button>
         </div>
@@ -1396,18 +1461,32 @@ function ProductModal({
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [added, setAdded] = useState(false);
+  const addedTimer = useRef<number | null>(null);
   const gallery = useMemo(
     () => (product ? productGallery(product) : []),
     [product],
   );
 
   useEffect(() => {
+    if (addedTimer.current !== null) {
+      window.clearTimeout(addedTimer.current);
+      addedTimer.current = null;
+    }
+    setAdded(false);
     if (product) {
       setQuantity(1);
       setNotes("");
       setActiveImageIndex(0);
     }
   }, [product]);
+
+  useEffect(
+    () => () => {
+      if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+    },
+    [],
+  );
 
   if (!product) return null;
 
@@ -1560,11 +1639,34 @@ function ProductModal({
           </div>
           <button
             type="button"
-            className="btn btn--primary btn--grow"
-            onClick={() => onAdd(quantity, notes.trim())}
+            className={`btn btn--primary btn--grow ${added ? "is-added" : ""}`}
+            disabled={added}
+            onClick={() => {
+              if (added) return;
+              setAdded(true);
+              const reducedMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)",
+              ).matches;
+              addedTimer.current = window.setTimeout(
+                () => {
+                  addedTimer.current = null;
+                  onAdd(quantity, notes.trim());
+                },
+                reducedMotion ? 180 : 420,
+              );
+            }}
           >
-            Agregar al pedido
-            <span>{money(product.price * quantity)}</span>
+            {added ? (
+              <>
+                <Check size={18} strokeWidth={2.6} />
+                Agregado
+              </>
+            ) : (
+              <>
+                Agregar al pedido
+                <span>{money(product.price * quantity)}</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -1702,6 +1804,37 @@ function CartDrawer({
   onMenu: () => void;
 }) {
   const { state, storeInfo, setCartQuantity, setCartLineNotes, removeCartLine } = useApp();
+  const { notify } = useToast();
+  const [suggestionAdded, setSuggestionAdded] = useState(false);
+  const suggestionTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (suggestionTimer.current !== null) window.clearTimeout(suggestionTimer.current);
+    },
+    [],
+  );
+
+  const addNachosSuggestion = () => {
+    const nachos = state.products.find((item) => item.id === "nachos");
+    if (!nachos || !nachos.available) {
+      notify("Los nachos no están disponibles en este momento.", "info");
+      return;
+    }
+    const existing = state.cart.find(
+      (line) => line.productId === "nachos" && line.notes === "",
+    );
+    setCartQuantity("nachos", (existing?.quantity ?? 0) + 1);
+    navigator.vibrate?.(8);
+    notify("Nachos para compartir agregados al pedido");
+    setSuggestionAdded(true);
+    if (suggestionTimer.current !== null) window.clearTimeout(suggestionTimer.current);
+    suggestionTimer.current = window.setTimeout(() => {
+      suggestionTimer.current = null;
+      setSuggestionAdded(false);
+    }, 1600);
+  };
+
   const lines = state.cart
     .map((line) => {
       const product = state.products.find((item) => item.id === line.productId);
@@ -1888,12 +2021,23 @@ function CartDrawer({
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  const nachos = state.products.find((p) => p.id === "nachos");
-                  if (nachos) setCartQuantity("nachos", 1);
-                }}
+                className={suggestionAdded ? "is-added" : ""}
+                onClick={addNachosSuggestion}
+                disabled={suggestionAdded}
+                aria-label={
+                  suggestionAdded
+                    ? "Nachos para compartir agregados al pedido"
+                    : "Agregar nachos para compartir al pedido"
+                }
               >
-                + $28.000
+                {suggestionAdded ? (
+                  <>
+                    <Check size={14} strokeWidth={2.6} />
+                    Agregado
+                  </>
+                ) : (
+                  "+ $28.000"
+                )}
               </button>
             </div>
           </div>

@@ -60,7 +60,7 @@
 
 .payment-summary small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -112,7 +112,7 @@
   border-radius: 3px;
   background: var(--paper-2);
   color: var(--ink-3);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -184,7 +184,7 @@
 
 .pay-table__title small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .pay-table__status {
@@ -192,7 +192,7 @@
   border-radius: 3px;
   background: var(--navy-soft);
   color: var(--navy);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -225,7 +225,7 @@
 
 .pay-table__amounts small {
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -266,7 +266,7 @@
 
 .pay-order__code {
   color: var(--ink-2);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -281,19 +281,19 @@
 .pay-order__copy strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 9.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .pay-order__copy small {
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .pay-order__total {
   color: var(--ink);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -302,7 +302,7 @@
   align-items: center;
   gap: 3px;
   color: var(--navy);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -340,7 +340,7 @@
   border-radius: 3px;
   background: transparent;
   color: var(--ink-3);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -364,7 +364,7 @@
   align-items: center;
   gap: 5px;
   color: var(--green);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -372,7 +372,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -396,11 +396,11 @@
 
 .payments-empty strong {
   color: var(--ink-2);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .payments-empty span {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 @media (max-width: 1180px) {
@@ -460,7 +460,7 @@
 
   .pay-methods button {
     min-height: 42px;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .pay-table__actions .btn {
@@ -549,14 +549,14 @@
 
 .admin-nav__label {
   color: var(--gold);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.18em;
 }
 
 .admin-nav button {
   border-radius: 4px;
   color: rgba(243, 233, 213, 0.6);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -636,7 +636,7 @@
 
 .admin-topbar__crumb {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -715,7 +715,7 @@
 
 .kpi-card__label {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -799,7 +799,7 @@
 .orders-tabs button {
   border-radius: 3px;
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -827,7 +827,7 @@
   border-bottom: 1px solid var(--line-strong);
   background: var(--paper-2);
   color: var(--ink-3);
-  font-size: 7.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
 }
 
@@ -874,7 +874,7 @@
 
 .product-row__category {
   color: var(--gold-dark);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1047,7 +1047,7 @@
 .admin-mobile-nav button {
   border-radius: 3px;
   color: var(--ink-3);
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1434,7 +1434,7 @@
   }
 
   .admin-page-head p {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .admin-page-head__actions {
@@ -1520,7 +1520,7 @@
   }
 
   .super-hero__copy p {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .super-hero__impact {
@@ -1567,7 +1567,7 @@
   }
 
   .kpi-card__label {
-    font-size: 7.5px;
+    font-size: 12px;
   }
 
   .orders-tabs {
@@ -1578,7 +1578,7 @@
     flex: 1;
     justify-content: center;
     padding: 8px 4px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .product-row {
@@ -1604,7 +1604,7 @@
   }
 
   .super-kpi__label {
-    font-size: 7.5px;
+    font-size: 12px;
   }
 
   .super-hero__copy h2 {

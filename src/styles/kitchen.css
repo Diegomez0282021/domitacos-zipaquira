@@ -38,7 +38,7 @@
   border-radius: 999px;
   background: rgba(243, 160, 59, 0.07);
   color: var(--orange);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -58,7 +58,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
   color: rgba(246, 235, 220, 0.65);
 }
@@ -67,7 +67,7 @@
   padding-left: 12px;
   border-left: 1px solid rgba(255, 247, 233, 0.1);
   color: #f6ebdc;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -109,13 +109,13 @@
 }
 
 .kitchen-user strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .kitchen-user small {
   color: rgba(246, 235, 220, 0.4);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .kitchen-content {
@@ -152,7 +152,7 @@
 .kitchen-head p {
   margin-top: 8px;
   color: rgba(246, 235, 220, 0.43);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kitchen-head__actions {
@@ -170,7 +170,7 @@
   border-radius: 8px;
   background: rgba(255, 247, 233, 0.035);
   color: rgba(246, 235, 220, 0.62);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -241,7 +241,7 @@
 
 .kitchen-stat small {
   color: rgba(246, 235, 220, 0.38);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kitchen-stat strong {
@@ -254,7 +254,7 @@
 .kitchen-stat__trend {
   margin-left: auto;
   color: rgba(246, 235, 220, 0.34);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kitchen-connection {
@@ -279,13 +279,13 @@
 }
 
 .kitchen-connection strong {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .kitchen-connection small {
   color: rgba(246, 235, 220, 0.37);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kitchen-paused {
@@ -298,7 +298,7 @@
   border-radius: 10px;
   background: rgba(243, 160, 59, 0.08);
   color: var(--orange);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kitchen-paused span {
@@ -312,7 +312,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--orange);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -360,7 +360,7 @@
 .kitchen-column__dot--green { background: #62b982; }
 
 .kitchen-column__head h2 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -374,13 +374,13 @@
   border-radius: 999px;
   background: rgba(255, 247, 233, 0.07);
   color: rgba(246, 235, 220, 0.62);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .kitchen-column__head > small {
   color: rgba(246, 235, 220, 0.28);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kitchen-cards {
@@ -424,7 +424,7 @@
   border-radius: 8px;
   background: var(--green-soft);
   color: var(--green);
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -440,12 +440,12 @@
 }
 
 .kds-whatsapp-block strong {
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .kds-whatsapp-block small {
   color: var(--ink-2);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .kds-card__head {
@@ -463,14 +463,14 @@
 }
 
 .kds-card__code {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .kds-card__count {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .kds-timer {
@@ -479,7 +479,7 @@
   gap: 3px;
   padding: 3px 6px;
   border-radius: 999px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -504,7 +504,7 @@
   gap: 8px;
   padding: 0 11px 8px;
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kds-card__meta > span:first-child {
@@ -517,7 +517,7 @@
   margin-left: auto;
   padding: 2px 5px;
   border-radius: 999px;
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -555,7 +555,7 @@
   border-radius: 5px;
   background: var(--ink);
   color: #fffdf7;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -567,7 +567,7 @@
 }
 
 .kds-item strong {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -577,7 +577,7 @@
   gap: 3px;
   margin-top: 1px;
   color: #b65328;
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -595,7 +595,7 @@
   border-radius: 5px;
   background: rgba(232, 75, 47, 0.075);
   color: #a44a2d;
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kds-card__foot {
@@ -645,7 +645,7 @@
   padding: 5px 9px;
   border: 0;
   border-radius: 7px;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 700;
   transition: background 0.18s ease, transform 0.18s ease;
 }
@@ -702,14 +702,14 @@
 .kitchen-empty strong {
   margin-top: 8px;
   color: rgba(246, 235, 220, 0.65);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .kitchen-empty p {
   margin-top: 3px;
   color: rgba(246, 235, 220, 0.3);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .kitchen-footer {
@@ -720,7 +720,7 @@
   padding: 11px 30px;
   border-top: 1px solid rgba(255, 247, 233, 0.07);
   color: rgba(246, 235, 220, 0.28);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .kitchen-footer span {

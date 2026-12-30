@@ -219,12 +219,12 @@ h3 {
 
 .eyebrow {
   color: var(--red);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
 }
 
 .eyebrow--small {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 /* ---------- 3. Elementos decorativos ---------- */
@@ -454,7 +454,7 @@ h3 {
 .cart-button__count {
   min-width: 20px;
   height: 20px;
-  font-size: 10px;
+  font-size: 12px;
   border: 2px solid var(--agave);
 }
 
@@ -489,7 +489,7 @@ h3 {
   align-items: center;
   gap: 7px;
   color: var(--red-dark);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -557,7 +557,7 @@ h3 {
 .hero__meta small {
   display: block;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -643,7 +643,7 @@ h3 {
 .active-order__copy small {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
 
@@ -668,7 +668,7 @@ h3 {
   align-items: center;
   gap: 3px;
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -795,7 +795,7 @@ h3 {
   border-radius: 999px;
   background: rgba(30, 42, 35, 0.07);
   color: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -869,7 +869,7 @@ h3 {
 
 .product-card__category {
   color: var(--gold-dark);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -936,7 +936,7 @@ h3 {
 .product-card__badge,
 .product-card__time,
 .product-card__spice {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .product-card__badge {
@@ -946,7 +946,7 @@ h3 {
   border-radius: 999px;
   background: rgba(255, 253, 248, 0.9);
   color: var(--orange-dark);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.03em;
   line-height: 1.2;
@@ -965,7 +965,7 @@ h3 {
 }
 
 .product-card__soldout {
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .menu-empty {
@@ -1186,7 +1186,7 @@ h3 {
 
 .story__signature small {
   color: rgba(248, 243, 231, 0.68);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .story__quote .btn--cream {
@@ -1241,7 +1241,7 @@ h3 {
   display: block;
   margin-top: 2px;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.3;
 }
 
@@ -1275,7 +1275,7 @@ h3 {
 .story__quick-add small {
   display: block;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1309,7 +1309,7 @@ h3 {
 
 .client-footer__col > span {
   color: var(--gold);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1346,12 +1346,12 @@ h3 {
   padding: 18px 20px calc(22px + var(--safe-bottom));
   border-top: 1px solid rgba(248, 243, 231, 0.14);
   color: rgba(248, 243, 231, 0.5);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .client-footer__bottom button {
   color: var(--cream);
-  font-size: 11.5px;
+  font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1489,7 +1489,7 @@ h3 {
 
 .form-field > small.field-hint {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.45;
 }
@@ -1617,7 +1617,7 @@ h3 {
 .courier-mode {
   padding: 5px 10px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1641,7 +1641,7 @@ h3 {
 .kitchen-user small,
 .waiter-user small,
 .courier-user small {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* Encabezados de sección operativos */
@@ -1722,7 +1722,7 @@ h3 {
 
 .kitchen-stat small {
   color: rgba(244, 236, 221, 0.58);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1736,7 +1736,7 @@ h3 {
 
 .kitchen-stat__trend {
   color: rgba(244, 236, 221, 0.5);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .kitchen-connection {
@@ -1755,7 +1755,7 @@ h3 {
 }
 
 .kitchen-tables__head small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .kitchen-table-chip {
@@ -1772,7 +1772,7 @@ h3 {
 }
 
 .kitchen-table-chip__copy small {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .kitchen-tabs {
@@ -1790,7 +1790,7 @@ h3 {
 .kitchen-tabs b {
   min-width: 20px;
   height: 20px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kitchen-column__head h2 {
@@ -1803,7 +1803,7 @@ h3 {
 }
 
 .kitchen-column__head small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* Comanda / ticket */
@@ -1820,7 +1820,7 @@ h3 {
 }
 
 .kds-table-banner__copy small {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 
@@ -1835,7 +1835,7 @@ h3 {
 }
 
 .kds-card__count {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .kds-timer {
@@ -1855,7 +1855,7 @@ h3 {
 }
 
 .kds-card__ready {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .kds-items {
@@ -1888,7 +1888,7 @@ h3 {
 }
 
 .kds-notes-flag {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .kds-card__actions-mini button {
@@ -1924,7 +1924,7 @@ h3 {
 }
 
 .kitchen-footer {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- 15. Mesero ---------- */
@@ -1969,7 +1969,7 @@ h3 {
   display: block;
   overflow: visible;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: normal;
@@ -2024,7 +2024,7 @@ h3 {
 }
 
 .waiter-ready-card__body span {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .waiter-ready-card__items {
@@ -2055,16 +2055,16 @@ h3 {
 }
 
 .waiter-table__state {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .waiter-table__meta {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .waiter-table__bill {
   max-width: 100%;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.25;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -2091,7 +2091,7 @@ h3 {
 }
 
 .waiter-bills__copy small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .waiter-bills__total {
@@ -2113,7 +2113,7 @@ h3 {
 
 .delivery-card small,
 .delivery-card__meta {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .delivery-card .btn {
@@ -2220,7 +2220,7 @@ h3 {
 
 .admin-mobile-nav button {
   min-height: 46px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -2242,7 +2242,7 @@ h3 {
 }
 
 .orders-table__head {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .order-row {
@@ -2258,7 +2258,7 @@ h3 {
 }
 
 .order-row__client small {
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* Detalle del pedido (drawer) */
@@ -2274,7 +2274,7 @@ h3 {
 
 .drawer-label {
   color: var(--gold-dark);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .drawer-item strong {
@@ -2282,7 +2282,7 @@ h3 {
 }
 
 .drawer-item small {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .order-status-options button {
@@ -2323,7 +2323,7 @@ h3 {
 }
 
 .order-payment__detail {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .order-drawer__actions .btn {
@@ -2636,7 +2636,7 @@ h3 {
   }
 
   .hero__meta small {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .active-order-wrap {
@@ -2655,7 +2655,7 @@ h3 {
   }
 
   .active-order__copy small {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .active-order__copy strong {
@@ -2808,7 +2808,7 @@ h3 {
   }
 
   .story__stats small {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .story__quick-add {
@@ -2861,7 +2861,7 @@ h3 {
     border-radius: var(--radius-md);
     background: transparent;
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
   }
 
@@ -3197,7 +3197,7 @@ h3 {
     gap: 2px;
     min-width: 0;
     padding: 5px 2px;
-    font-size: 8.5px;
+    font-size: 12px;
     line-height: 1.1;
   }
 
@@ -3412,7 +3412,7 @@ h3 {
 
 .order-success__whatsapp-copy small {
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -3477,13 +3477,13 @@ h3 {
 }
 
 .order-whatsapp__copy strong {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .order-whatsapp__copy small {
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -3500,7 +3500,7 @@ h3 {
   align-items: center;
   gap: 2px;
   color: var(--orange-dark);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -3509,7 +3509,7 @@ h3 {
   border: 0;
   background: transparent;
   color: var(--ink-3);
-  font-size: 9.5px;
+  font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -3546,7 +3546,7 @@ h3 {
   gap: 7px;
   margin-top: 12px;
   color: rgba(248, 243, 231, 0.72);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -3806,7 +3806,7 @@ body {
 
 .reviews__score small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .reviews__grid {
@@ -3871,7 +3871,7 @@ body {
   border-radius: 50%;
   background: var(--navy);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
 }
@@ -3892,7 +3892,7 @@ body {
 
 .review-card__head small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .review-card__quote {
@@ -3921,7 +3921,7 @@ body {
   gap: 4px;
   margin-top: 14px;
   color: var(--green);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3962,7 +3962,7 @@ body {
 
 .review-form__head small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .review-form__rating {
@@ -3994,7 +3994,7 @@ body {
   flex-direction: column;
   gap: 5px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4047,7 +4047,7 @@ body {
   gap: 8px 14px;
   margin-top: 12px;
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .checkout-trust span {
@@ -4110,7 +4110,7 @@ body {
 .payment-receipt-note p {
   margin-top: 2px;
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -4123,7 +4123,7 @@ body {
 
 .checkout-payment-notes > span {
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4164,7 +4164,7 @@ body {
 
 .delivery-detail__note strong {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -4172,7 +4172,7 @@ body {
   display: block;
   margin-top: 1px;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -4194,7 +4194,7 @@ body {
   gap: 6px;
   margin-top: 10px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -4261,7 +4261,7 @@ body {
 
 .checkout-tip__head small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .checkout-tip__head > strong {
@@ -4283,7 +4283,7 @@ body {
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4306,7 +4306,7 @@ body {
   border-radius: 6px;
   background: var(--white);
   color: var(--ink-3);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -4338,7 +4338,7 @@ body {
 
 .delivery-window__copy small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .delivery-window__options {
@@ -4354,7 +4354,7 @@ body {
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -5345,7 +5345,7 @@ body {
   }
 
   .payment-option small {
-    font-size: 9.5px;
+    font-size: 12px;
     line-height: 1.3;
   }
 }
@@ -5499,7 +5499,7 @@ body {
   display: block;
   margin-top: 7px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* Enlaces del pie con área táctil real. */
@@ -5654,7 +5654,7 @@ body {
   }
 
   .hero__meta small {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .menu-grid {
@@ -5686,7 +5686,7 @@ body {
 
   .product-card__body > p {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.35;
   }
 
@@ -5910,11 +5910,11 @@ body {
   }
 
   .cart-service strong {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .cart-service small {
-    font-size: 8.5px;
+    font-size: 12px;
   }
 
   .cart-panel > .free-shipping {
@@ -6109,7 +6109,7 @@ body {
   gap: 10px;
   margin-bottom: 8px;
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -6122,7 +6122,7 @@ body {
   border-radius: 7px;
   background: var(--white);
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -6135,7 +6135,7 @@ body {
 }
 
 .store-schedule__row .form-field > span {
-  font-size: 9.5px;
+  font-size: 12px;
 }
 
 .store-schedule__remove {
@@ -6150,7 +6150,7 @@ body {
   display: block;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -6174,7 +6174,7 @@ body {
   border: 0;
   background: transparent;
   color: var(--orange-dark);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -6193,7 +6193,7 @@ body {
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--red);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .cart-line__notes > span {
@@ -6218,7 +6218,7 @@ body {
   background: var(--white);
   color: var(--ink);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -6242,7 +6242,7 @@ body {
   min-height: 27px;
   padding: 4px 9px;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -6267,19 +6267,19 @@ body {
 .line-note-editor--compact textarea {
   min-height: 40px;
   padding: 6px 8px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .line-note-editor--compact .line-note-editor__save,
 .line-note-editor--compact .line-note-editor__cancel {
   min-height: 24px;
   padding: 3px 7px;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .line-note-add--compact,
 .cart-line__notes--compact {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 /* ---------- 22. Reseñas en administración ---------- */
@@ -6295,7 +6295,7 @@ body {
   border-radius: 999px;
   background: var(--orange-soft);
   color: var(--orange-dark);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -6309,7 +6309,7 @@ body {
   flex: 1;
   margin: 0;
   color: var(--ink-2);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -6350,7 +6350,7 @@ body {
 
 .reviews-admin__empty p {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* ---------- 23. Campanita de cocina ---------- */
@@ -6391,7 +6391,7 @@ body {
   border-radius: 999px;
   background: var(--red);
   color: #fff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--paper);
@@ -6472,7 +6472,7 @@ body {
 
 .kitchen-bell__head small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .kitchen-bell__close {
@@ -6510,7 +6510,7 @@ body {
   align-items: center;
   gap: 6px;
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -6531,7 +6531,7 @@ body {
   border-radius: 7px;
   background: var(--white);
   color: var(--ink-3);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -6586,7 +6586,7 @@ body {
   border-radius: 6px;
   background: var(--red);
   color: var(--cream);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
 }
@@ -6602,7 +6602,7 @@ body {
 .kitchen-bell__info strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6611,7 +6611,7 @@ body {
 .kitchen-bell__info small {
   overflow: hidden;
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6625,14 +6625,14 @@ body {
   border-radius: 999px;
   background: var(--orange-soft);
   color: var(--orange-dark);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .kitchen-bell__empty {
   margin: 18px 10px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -6641,7 +6641,7 @@ body {
   padding: 8px 15px 10px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -6727,7 +6727,7 @@ body {
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--green-soft) 55%, var(--white));
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -6763,7 +6763,7 @@ body {
   border-radius: 999px;
   background: var(--white);
   color: var(--orange-dark);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -6776,7 +6776,7 @@ body {
   border: 1px dashed var(--line-strong);
   border-radius: 999px;
   color: var(--ink-3);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -6800,12 +6800,12 @@ body {
 }
 
 .order-success__expired strong {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .order-success__expired small {
   color: var(--ink-3);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .order-success__whatsapp.is-expired {
@@ -6852,7 +6852,7 @@ body {
   align-items: flex-start;
   gap: 8px;
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -6874,7 +6874,7 @@ body {
 
 .order-success__skip-copy small {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .order-success__skip-actions {

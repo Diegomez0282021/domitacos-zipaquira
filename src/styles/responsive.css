@@ -139,7 +139,7 @@
     border-radius: 7px;
     background: transparent;
     color: rgba(246, 235, 220, 0.48);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 500;
   }
 
@@ -157,7 +157,7 @@
     border-radius: 999px;
     background: rgba(255, 247, 233, 0.1);
     color: inherit;
-    font-size: 7.5px;
+    font-size: 12px;
   }
 
   .kitchen-tab-dot {
@@ -242,7 +242,7 @@
     border-radius: 9px;
     background: transparent;
     color: var(--muted);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 500;
   }
 
@@ -269,7 +269,7 @@
     border-radius: 999px;
     background: var(--red);
     color: #fff;
-    font-size: 6.5px;
+    font-size: 12px;
     font-style: normal;
   }
 
@@ -545,7 +545,7 @@
     min-width: 17px;
     height: 17px;
     border: 2px solid var(--paper);
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .cart-button {
@@ -625,11 +625,11 @@
   }
 
   .hero__stamp-inner small {
-    font-size: 6.5px;
+    font-size: 12px;
   }
 
   .hero__stamp-inner strong {
-    font-size: 8.5px;
+    font-size: 12px;
   }
 
   .marquee {
@@ -642,7 +642,7 @@
   }
 
   .marquee__group span {
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .active-order-wrap,
@@ -711,7 +711,7 @@
   .category-pill {
     min-height: 35px;
     padding: 7px 12px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .menu-grid {
@@ -728,7 +728,7 @@
   }
 
   .product-card__body > p {
-    font-size: 9.5px;
+    font-size: 12px;
     -webkit-line-clamp: 2;
   }
 
@@ -823,7 +823,7 @@
     border-radius: 11px;
     background: transparent;
     color: var(--muted);
-    font-size: 8px;
+    font-size: 12px;
     font-weight: 500;
   }
 
@@ -860,7 +860,7 @@
     border-radius: 999px;
     background: var(--red);
     color: #fff;
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .toast-stack {
@@ -938,7 +938,7 @@
 
   .checkout-steps {
     gap: 6px;
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .checkout-steps__line {
@@ -989,7 +989,7 @@
 
   .map-pin__label {
     padding: 5px 7px;
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .map-pin--home .map-pin__label {
@@ -1001,7 +1001,7 @@
   }
 
   .tracking-map__badge {
-    font-size: 7.5px;
+    font-size: 12px;
   }
 
   .rating-card {
@@ -1279,7 +1279,7 @@
   }
 
   .comparison-row {
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .comparison-row > span:nth-child(3) {
@@ -1406,7 +1406,7 @@
   }
 
   .product-card__body > p {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .product-card h3 {
@@ -1564,7 +1564,7 @@
   }
 
   .product-row__price {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .product-row__actions .icon-button {
@@ -1581,7 +1581,7 @@
   }
 
   .delivery-stat small {
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .delivery-stat strong {
@@ -1602,7 +1602,7 @@
   }
 
   .delivery-active-steps span {
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .delivery-completed__list small {
@@ -1664,7 +1664,7 @@
   }
 
   .kitchen-tabs button {
-    font-size: 8px;
+    font-size: 12px;
     padding: 5px;
   }
 
@@ -1681,7 +1681,7 @@
   }
 
   .admin-page-head__actions .btn {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .admin-content {
@@ -1742,7 +1742,7 @@
   }
 
   .role-switch__trigger strong {
-    font-size: 10.5px;
+    font-size: 12px;
   }
 
   .client-header .brand__word {
@@ -1754,7 +1754,7 @@
   }
 
   .hero__eyebrow {
-    font-size: 9px;
+    font-size: 12px;
   }
 
   .hero__visual {
@@ -1787,7 +1787,7 @@
 
   .kitchen-tabs button b {
     display: inline-flex;
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .super-page-head h1 {
@@ -1799,7 +1799,7 @@
   }
 
   .super-kpi__label {
-    font-size: 7.5px;
+    font-size: 12px;
   }
 
   .delivery-head h1 {
@@ -1915,7 +1915,7 @@
   }
 
   .admin-mobile-nav button {
-    font-size: 8px;
+    font-size: 12px;
     gap: 3px;
     padding: 5px 3px;
   }

@@ -120,7 +120,7 @@
   border-radius: 999px;
   background: var(--red);
   color: #fff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
 }
@@ -166,7 +166,7 @@
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -196,7 +196,7 @@
 
 .admin-notifications__summary span {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -207,7 +207,7 @@
   border: 0;
   background: transparent;
   color: var(--red);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -276,7 +276,7 @@
 .admin-notification__copy strong {
   overflow: hidden;
   color: var(--ink);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -284,14 +284,14 @@
 .admin-notification__copy > span {
   overflow: hidden;
   color: var(--ink-2);
-  font-size: 9px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .admin-notification__copy small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .admin-notification > svg {
@@ -319,11 +319,11 @@
 
 .admin-notifications__empty strong {
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .admin-notifications__empty p {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .admin-notifications__all {
@@ -337,6 +337,6 @@
   border-top: 1px solid var(--line);
   background: var(--paper);
   color: var(--red);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }

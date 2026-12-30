@@ -36,7 +36,7 @@
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -53,7 +53,7 @@
   align-items: center;
   gap: 6px;
   color: var(--green);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -84,13 +84,13 @@
 }
 
 .courier-user strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .courier-user small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-content {
@@ -119,7 +119,7 @@
 .delivery-head p {
   margin-top: 8px;
   color: var(--ink-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .delivery-shift {
@@ -155,11 +155,11 @@
 
 .delivery-shift small {
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .delivery-shift strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -182,7 +182,7 @@
 .delivery-shift > small:last-child {
   grid-column: 2;
   color: var(--muted);
-  font-size: 7px;
+  font-size: 12px;
 }
 
 .delivery-stats {
@@ -227,7 +227,7 @@
 
 .delivery-stat small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-stat strong {
@@ -243,7 +243,7 @@
   align-items: center;
   gap: 2px;
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -282,7 +282,7 @@
   align-items: center;
   gap: 5px;
   color: var(--red);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -297,7 +297,7 @@
 
 .delivery-section__count {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-cards {
@@ -342,7 +342,7 @@
 
 .delivery-card__code {
   color: var(--ink-3);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -351,7 +351,7 @@
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-card__body {
@@ -372,13 +372,13 @@
 }
 
 .delivery-card__customer strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-card__customer span {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-card__customer .icon-button {
@@ -441,14 +441,14 @@
   display: flex;
   flex-direction: column;
   color: var(--ink-2);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
 }
 
 .delivery-route-labels small {
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -461,7 +461,7 @@
   border-radius: 7px;
   background: var(--orange-soft);
   color: var(--orange-dark);
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -477,7 +477,7 @@
   margin-top: 10px;
   padding-bottom: 10px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-card__meta span {
@@ -495,7 +495,7 @@
 
 .delivery-card__actions .btn {
   min-height: 36px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .delivery-card__actions .btn--grow {
@@ -527,14 +527,14 @@
 
 .delivery-empty strong {
   display: block;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-empty p {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 /* Active order body */
@@ -572,20 +572,20 @@
 
 .delivery-active-route small {
   color: #588269;
-  font-size: 7.5px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .delivery-active-route strong {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-active-route span:last-child {
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-active-route .icon-button {
@@ -611,14 +611,14 @@
 }
 
 .delivery-active-customer strong {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-active-customer span {
   overflow: hidden;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -648,7 +648,7 @@
   align-items: center;
   gap: 3px;
   color: #b0a396;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -685,7 +685,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-2);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .delivery-completed__toggle > span {
@@ -705,7 +705,7 @@
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-completed__toggle > svg {
@@ -761,7 +761,7 @@
 }
 
 .delivery-completed__list strong {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -769,7 +769,7 @@
   overflow: hidden;
   max-width: 280px;
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -849,7 +849,7 @@
 
 .route-choice__app small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .route-choice__app > svg {
@@ -933,7 +933,7 @@
 .delivery-map__street {
   position: absolute;
   color: rgba(33, 22, 17, 0.26);
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -990,13 +990,13 @@
   border-radius: 9px;
   background: rgba(255, 253, 249, 0.92);
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   backdrop-filter: blur(8px);
 }
 
 .delivery-map__summary strong {
   color: var(--ink);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .delivery-map__open {
@@ -1011,7 +1011,7 @@
   border-radius: 999px;
   background: rgba(255, 253, 249, 0.92);
   color: var(--ink-2);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   backdrop-filter: blur(8px);
 }
@@ -1042,7 +1042,7 @@
 .delivery-turn-card__earnings small {
   display: block;
   color: rgba(255, 247, 233, 0.5);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .delivery-turn-card__earnings strong {
@@ -1056,7 +1056,7 @@
 
 .delivery-turn-card__earnings span {
   color: rgba(255, 247, 233, 0.38);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .delivery-turn-card__metrics {
@@ -1077,13 +1077,13 @@
 }
 
 .delivery-turn-card__metrics strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .delivery-turn-card__metrics small {
   color: var(--muted);
-  font-size: 7px;
+  font-size: 12px;
 }
 
 .delivery-turn-card__meter {
@@ -1094,7 +1094,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--ink-3);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-turn-card__bar {
@@ -1116,7 +1116,7 @@
   display: block;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -1149,13 +1149,13 @@
 }
 
 .delivery-support strong {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-support p {
   color: var(--muted);
-  font-size: 7.5px;
+  font-size: 12px;
 }
 
 .delivery-support .icon-button {
@@ -1180,7 +1180,7 @@
 
 .delivery-safety p {
   color: #8e6736;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1198,7 +1198,7 @@
 
 .delivery-detail__status > span:last-child {
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-detail__customer {
@@ -1219,13 +1219,13 @@
 }
 
 .delivery-detail__customer strong {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-detail__customer small {
   color: var(--muted);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-detail__address {
@@ -1256,13 +1256,13 @@
 }
 
 .delivery-detail__address strong {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .delivery-detail__address small {
   color: var(--ink-3);
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .delivery-detail__meta {
@@ -1271,7 +1271,7 @@
   gap: 9px;
   margin-top: 9px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-detail__meta span {
@@ -1299,12 +1299,12 @@
 
 .delivery-detail__whatsapp strong {
   color: var(--orange-dark);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .delivery-detail__whatsapp small {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -1314,5 +1314,5 @@
 
 .delivery-detail__whatsapp .btn {
   flex: 0 0 auto;
-  font-size: 9px;
+  font-size: 12px;
 }
