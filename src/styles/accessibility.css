@@ -1244,6 +1244,35 @@ textarea {
   color: #ffe6ad;
 }
 
+/* ---------- 17b. Novedades (admin): superficies oscuras y toque cómodo ---------- */
+.news-modal__toggle {
+  min-height: 44px;
+}
+
+.news-modal__toggle input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+
+.news-admin-card.is-hidden {
+  opacity: 1;
+  border-style: dashed;
+}
+
+[data-theme="dark"] .news-admin-card {
+  background: var(--white);
+}
+
+[data-theme="dark"] .news-admin-card.is-hidden {
+  background: var(--paper-2);
+}
+
+[data-theme="dark"] .news-modal__toggle,
+[data-theme="dark"] .news-modal__image {
+  background: var(--paper-2);
+}
+
 /* ---------- 18. Movimiento reducido ---------- */
 @media (prefers-reduced-motion: reduce) {
   html {

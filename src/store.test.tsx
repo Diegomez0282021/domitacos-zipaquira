@@ -20,6 +20,7 @@ const apiMocks = vi.hoisted(() => ({
   getCustomerSession: vi.fn(),
   getPendingOrderRemote: vi.fn(),
   getStaffSession: vi.fn(),
+  insertBranchNewsRemote: vi.fn(),
   insertStaffRemote: vi.fn(),
   placeOrderRemote: vi.fn(),
   placeTableOrderRemote: vi.fn(),
@@ -694,6 +695,67 @@ describe("order recovery and idempotency store", () => {
         id: "staff-domi",
         branchId: NORTH_BRANCH_ID,
       }),
+    );
+  });
+
+  it("publishes the same news in both branches when branchIds are provided", async () => {
+    renderApp();
+    await waitForReady();
+    apiMocks.fetchBranchNews.mockClear();
+
+    const payload = {
+      branchId: "zipaquira-centro",
+      title: "Nuevo horario de fin de semana",
+      body: "Ahora atendemos hasta las 11:00 p.m. en ambas sedes.",
+      badge: "Aviso",
+      ctaLabel: "Ver menú",
+      isActive: true,
+    };
+
+    await act(async () => {
+      await currentApp().addBranchNews(payload, [
+        "zipaquira-centro",
+        NORTH_BRANCH_ID,
+      ]);
+    });
+
+    expect(apiMocks.insertBranchNewsRemote).toHaveBeenCalledTimes(2);
+    expect(apiMocks.insertBranchNewsRemote).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        ...payload,
+        branchId: "zipaquira-centro",
+        publishedAt: expect.any(Number),
+      }),
+    );
+    expect(apiMocks.insertBranchNewsRemote).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        ...payload,
+        branchId: NORTH_BRANCH_ID,
+        publishedAt: expect.any(Number),
+      }),
+    );
+    expect(apiMocks.fetchBranchNews).toHaveBeenCalledTimes(1);
+  });
+
+  it("publishes news only in the current branch by default", async () => {
+    renderApp();
+    await waitForReady();
+    apiMocks.fetchBranchNews.mockClear();
+
+    await act(async () => {
+      await currentApp().addBranchNews({
+        branchId: NORTH_BRANCH_ID,
+        title: "Promo de tacos",
+        body: "Martes de 2x1 en tacos al pastor.",
+        isActive: true,
+      });
+    });
+
+    expect(apiMocks.insertBranchNewsRemote).toHaveBeenCalledTimes(1);
+    expect(apiMocks.insertBranchNewsRemote).toHaveBeenCalledWith(
+      expect.objectContaining({ branchId: NORTH_BRANCH_ID }),
     );
   });
 
