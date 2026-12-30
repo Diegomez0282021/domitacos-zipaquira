@@ -5,14 +5,27 @@ import {
   buildBotReply,
   diagnoseWhatsApp,
   extractIncomingMessages,
-  extractOrderCode,
   isValidMetaSignature,
   sendWhatsAppText,
   tokensMatch,
   verifyWebhookChallenge,
 } from "./whatsapp.mjs";
 
-const APP_URL = "https://domitacosapp.netlify.app";
+const EXPECTED_WELCOME = [
+  "🌮 ¡Hola! ¡Bienvenido a Tacos Xochimilco! 🇲🇽🔥",
+  "",
+  "¡Nos alegra que nos escribas! ❤️",
+  "",
+  "En nuestra página web encontrarás todo nuestro menú, podrás conocer nuestros productos y realizar tu pedido a domicilio de manera rápida y sencilla.",
+  "",
+  "🛒 ¡Mira nuestro menú y haz tu pedido aquí!",
+  "",
+  "👉 https://domitacosapp.netlify.app",
+  "",
+  "📲 ¡Selecciona tus tacos favoritos, realiza tu pedido y nosotros nos encargamos de llevarlos hasta tu puerta!",
+  "",
+  "¡En DomiTacos el antojo se convierte en felicidad! 🌮🔥",
+].join("\n");
 
 describe("verifyWebhookChallenge", () => {
   it("devuelve el challenge cuando el modo y el token coinciden", () => {
@@ -98,7 +111,7 @@ describe("diagnoseWhatsApp", () => {
       ok: true,
       status: 200,
       json: async () => ({
-        display_phone_number: "573105552214",
+        display_phone_number: "573219954827",
         verified_name: "DomiTacos",
         quality_rating: "GREEN",
       }),
@@ -117,7 +130,7 @@ describe("diagnoseWhatsApp", () => {
     );
     expect(report.graph.ok).toBe(true);
     expect(report.graph.phone).toMatchObject({
-      displayPhoneNumber: "573105552214",
+      displayPhoneNumber: "573219954827",
       verifiedName: "DomiTacos",
     });
     expect(JSON.stringify(report)).not.toContain("EAA-secreto-123");
@@ -217,47 +230,22 @@ describe("extractIncomingMessages", () => {
   });
 });
 
-describe("extractOrderCode", () => {
-  it("encuentra el código sin importar mayúsculas o guion", () => {
-    expect(extractOrderCode("Quiero confirmar mi pedido Código: DT-1049")).toBe(
-      "DT-1049",
-    );
-    expect(extractOrderCode("dt 1050")).toBe("DT-1050");
-    expect(extractOrderCode("hola")).toBeNull();
-  });
-});
-
 describe("buildBotReply", () => {
-  it("responde con acuse cuando hay código de pedido", () => {
-    const reply = buildBotReply("Código: DT-1049", { appUrl: APP_URL });
-    expect(reply).toContain("DT-1049");
-    expect(reply).toContain(APP_URL);
+  it("responde exactamente el mensaje de bienvenida a cualquier entrada", () => {
+    expect(buildBotReply("hola")).toBe(EXPECTED_WELCOME);
+    expect(buildBotReply("menú")).toBe(EXPECTED_WELCOME);
+    expect(buildBotReply("domicilio")).toBe(EXPECTED_WELCOME);
+    expect(buildBotReply("DT-1049")).toBe(EXPECTED_WELCOME);
+    expect(buildBotReply("")).toBe(EXPECTED_WELCOME);
+    expect(buildBotReply("cualquier cosa")).toBe(EXPECTED_WELCOME);
   });
 
-  it("responde el menú con enlace a la app", () => {
-    const reply = buildBotReply("menú", { appUrl: `${APP_URL}/` });
-    expect(reply).toContain("menú completo");
-    expect(reply).toContain(APP_URL);
-  });
-
-  it("responde domicilio, horario y ubicación", () => {
-    expect(buildBotReply("domicilio")).toContain("$6.000");
-    expect(buildBotReply("horario")).toContain("12:00 p.m.");
-    expect(buildBotReply("dónde quedan")).toContain("Calle 4 # 6-12");
-  });
-
-  it("pide el código cuando consultan el estado sin código", () => {
-    expect(buildBotReply("estado de mi pedido")).toContain("DT-1049");
-  });
-
-  it("responde asesor y saludo", () => {
-    expect(buildBotReply("quiero hablar con un asesor")).toContain("equipo");
-    expect(buildBotReply("hola")).toContain("asistente");
-  });
-
-  it("responde con menú de opciones para texto desconocido o vacío", () => {
-    expect(buildBotReply("xdxd")).toContain("Puedo ayudarte");
-    expect(buildBotReply("")).toContain("solo puedo leer mensajes de texto");
+  it("incluye el nombre del negocio, el enlace y los emojis solicitados", () => {
+    const reply = buildBotReply("lo que sea");
+    expect(reply).toContain("Tacos Xochimilco");
+    expect(reply).toContain("https://domitacosapp.netlify.app");
+    expect(reply).toContain("🌮");
+    expect(reply).toContain("🇲🇽🔥");
   });
 });
 

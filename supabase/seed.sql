@@ -14,7 +14,7 @@ insert into public.business_settings
   (id, name, address, phone, hours, delivery_fee, tax_rate)
 values
   (1, 'DomiTacos Zipaquirá', 'Calle 4 # 6-12, Centro',
-   '300 123 4567', '12:00 p.m. – 10:00 p.m.', 6000, 0.0800)
+   '321 995 4827', '12:00 p.m. – 10:00 p.m.', 6000, 0.0800)
 on conflict (id) do nothing;
 
 -- ── Sucursales ──────────────────────────────────────────────────────────────
@@ -23,7 +23,7 @@ insert into public.branches
 values
   ('zipaquira-centro', 'DomiTacos Zipaquirá Centro',
    'Calle 4 # 6-12, Centro', 'Zipaquirá, Cundinamarca',
-   '310 555 2214', '12:00 p.m. – 10:00 p.m.', 6000, true, false, 1),
+   '321 995 4827', '12:00 p.m. – 10:00 p.m.', 6000, true, false, 1),
   ('zipaquira-norte', 'DomiTacos Zipaquirá Norte',
    'Carrera 9 # 12-40, Local 2', 'Zipaquirá, Cundinamarca',
    '310 555 2215', '12:00 p.m. – 10:00 p.m.', 7000, true, true, 2)

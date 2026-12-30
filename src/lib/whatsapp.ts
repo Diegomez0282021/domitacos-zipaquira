@@ -5,7 +5,7 @@ import type { Order } from "../types";
  * Número del restaurante en formato internacional, sin "+" ni espacios.
  * Se puede sobreescribir con VITE_WHATSAPP_NUMBER en el archivo .env.
  */
-const FALLBACK_NUMBER = "573105552214";
+const FALLBACK_NUMBER = "573219954827";
 
 const digits = (value: string) => value.replace(/\D/g, "");
 
@@ -13,7 +13,7 @@ export const RESTAURANT_WHATSAPP_NUMBER = digits(
   import.meta.env.VITE_WHATSAPP_NUMBER || FALLBACK_NUMBER,
 );
 
-export const RESTAURANT_WHATSAPP_DISPLAY = "+57 310 555 2214";
+export const RESTAURANT_WHATSAPP_DISPLAY = "+57 321 995 4827";
 
 const paymentLabels: Record<Order["paymentMethod"], string> = {
   cash: "Efectivo al recibir",

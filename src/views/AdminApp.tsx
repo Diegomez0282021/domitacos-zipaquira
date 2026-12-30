@@ -2455,7 +2455,7 @@ function NewBranchModal({
           </label>
           <label className="form-field">
             <span>Teléfono</span>
-            <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="310 555 2214" inputMode="tel" />
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="321 995 4827" inputMode="tel" />
           </label>
           <label className="form-field">
             <span>Costo de domicilio</span>
@@ -2649,7 +2649,7 @@ function StoreSettingsModal({
             <input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
-              placeholder="310 555 2214"
+              placeholder="321 995 4827"
               inputMode="tel"
             />
           </label>

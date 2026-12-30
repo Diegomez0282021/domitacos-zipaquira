@@ -11,7 +11,7 @@ Hasta que exista una validación guardada por el equipo, el cliente conserva el 
 Copia `.env.example` a `.env` y ajusta el número del restaurante:
 
 ```env
-VITE_WHATSAPP_NUMBER=573105552214
+VITE_WHATSAPP_NUMBER=573219954827
 ```
 
 ## Webhook de WhatsApp Cloud API (Netlify Function)
@@ -120,27 +120,38 @@ de Graph API: `ok`, número de negocio y error si el token venció o el ID no ex
 ### 5. Probar el chatbot
 
 1. En **WhatsApp → API Setup** agrega tu número personal como destinatario de prueba (mientras la app no esté publicada).
-2. Envía un mensaje al número de negocio: `hola`, `menú`, `domicilio`, `horario`, `asesor` o un código `DT-1049`.
-3. El webhook responde automáticamente con texto libre (válido dentro de la ventana de servicio de 24 h).
+2. Envía cualquier mensaje al número de negocio de producción (**+57 321 995 4827**).
+3. El webhook responde automáticamente con el mensaje de bienvenida de Tacos Xochimilco y el enlace a la app (texto libre, válido dentro de la ventana de servicio de 24 h).
 
 > Mientras la app esté sin publicar, Meta solo entrega webhooks de prueba enviados desde el panel. Para recibir mensajes reales de producción, publica la app (**App Mode → Live**) y completa la verificación de negocio.
 
-### Respuestas del chatbot
+### Respuesta del chatbot
 
-| El cliente escribe | Respuesta automática |
-| --- | --- |
-| `hola`, `buenas` | Saludo y opciones disponibles |
-| `menú`, `carta`, `precios` | Categorías y enlace a la app |
-| `domicilio`, `envío`, `entrega` | Costo del envío, horario y enlace |
-| `horario`, `abren`, `cierran` | Horario de atención |
-| `ubicación`, `dirección` | Dirección del restaurante |
-| `pedido`, `estado`, `seguimiento` | Pide el código `DT-####` |
-| `DT-1049` (código) | Acuse del pedido y enlace de seguimiento |
-| `asesor`, `humano`, `persona` | Aviso de atención por el equipo + teléfono |
-| Cualquier otro texto | Menú de opciones |
+El chatbot responde **siempre el mismo mensaje de bienvenida** a cualquier mensaje entrante:
 
-El texto de las respuestas y los datos del negocio están en `netlify/lib/whatsapp.mjs`.
-Si quieres respuestas distintas, edita ese archivo y vuelve a desplegar.
+> 🌮 ¡Hola! ¡Bienvenido a Tacos Xochimilco! 🇲🇽🔥
+>
+> ¡Nos alegra que nos escribas! ❤️
+>
+> En nuestra página web encontrarás todo nuestro menú, podrás conocer nuestros productos y realizar tu pedido a domicilio de manera rápida y sencilla.
+>
+> 🛒 ¡Mira nuestro menú y haz tu pedido aquí!
+>
+> 👉 https://domitacosapp.netlify.app
+>
+> 📲 ¡Selecciona tus tacos favoritos, realiza tu pedido y nosotros nos encargamos de llevarlos hasta tu puerta!
+>
+> ¡En DomiTacos el antojo se convierte en felicidad! 🌮🔥
+
+El texto está en `WELCOME_REPLY` dentro de `netlify/lib/whatsapp.mjs`.
+Si quieres cambiar el mensaje, edita ese archivo y vuelve a desplegar.
+
+### Número de producción
+
+El número del negocio es **+57 321 995 4827** (`573219954827` en formato internacional).
+Debe estar registrado y verificado como número de WhatsApp Business en Meta, y su
+**Phone number ID** debe ser el valor de `WHATSAPP_PHONE_NUMBER_ID` en Netlify.
+La app usa `VITE_WHATSAPP_NUMBER=573219954827` para abrir los chats con ese mismo número.
 
 ## Envío proactivo con plantillas (opcional)
 

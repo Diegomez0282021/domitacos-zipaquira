@@ -64,7 +64,6 @@ export default async (request) => {
     const token = process.env.WHATSAPP_TOKEN;
     const fallbackPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v21.0";
-    const appUrl = process.env.PUBLIC_APP_URL || "https://domitacosapp.netlify.app";
 
     if (!token || !fallbackPhoneNumberId) {
       console.error(
@@ -76,7 +75,7 @@ export default async (request) => {
     await Promise.allSettled(
       messages.map(async (message) => {
         if (!message.from) return;
-        const reply = buildBotReply(message.text, { appUrl });
+        const reply = buildBotReply();
         const result = await sendWhatsAppText({
           to: message.from,
           text: reply,
