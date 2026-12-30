@@ -44,6 +44,7 @@ export interface ProductRow {
   popular: boolean;
   prep_time: string | null;
   sort_order: number;
+  is_shared?: boolean | null;
   product_images?: ProductImageRow[] | null;
 }
 
@@ -210,6 +211,7 @@ export function productFromRow(row: ProductRow): Product {
     available: Boolean(row.available),
     popular: Boolean(row.popular),
     prepTime: row.prep_time ?? "",
+    isShared: row.is_shared !== false,
   };
 }
 

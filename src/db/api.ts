@@ -1123,24 +1123,38 @@ export async function upsertProductRemote(product: Product): Promise<void> {
     sortOrder = ((last as { sort_order: number } | null)?.sort_order ?? 0) + 1;
   }
 
-  const { error } = await supabase.from("products").upsert(
-    {
-      branch_id: branchId,
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      price: Math.max(0, Math.round(product.price)),
-      category: product.category,
-      image: coverImage,
-      badge: product.badge ?? null,
-      spicy: product.spicy,
-      available: product.available,
-      popular: product.popular,
-      prep_time: product.prepTime,
-      sort_order: sortOrder,
-    },
+  const productRow = {
+    branch_id: branchId,
+    id: product.id,
+    name: product.name,
+    description: product.description,
+    price: Math.max(0, Math.round(product.price)),
+    category: product.category,
+    image: coverImage,
+    badge: product.badge ?? null,
+    spicy: product.spicy,
+    available: product.available,
+    popular: product.popular,
+    prep_time: product.prepTime,
+    sort_order: sortOrder,
+  };
+  let { error } = await supabase.from("products").upsert(
+    { ...productRow, is_shared: product.isShared !== false },
     { onConflict: "branch_id,id" },
   );
+  // Si la migración de menú compartido aún no se aplicó, guardar sin la
+  // columna nueva para no romper la edición de productos.
+  if (
+    error &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /is_shared/i.test(error.message ?? ""))
+  ) {
+    const retry = await supabase.from("products").upsert(productRow, {
+      onConflict: "branch_id,id",
+    });
+    error = retry.error;
+  }
   if (error) fail(error);
 
   if (gallery !== null) {

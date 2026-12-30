@@ -301,6 +301,90 @@ describe("local/demo order integrity", () => {
     expect(localOrder(order.id).status).toBe("delivered");
   });
 
+  it("syncs shared product content across branches while keeping extras and availability per branch", async () => {
+    renderApp();
+    await waitFor(() => expect(currentApp().ready).toBe(true));
+
+    const mainBranch = currentApp().state.branches.find(
+      (branch) => branch.id === "zipaquira-centro",
+    );
+    expect(mainBranch?.name).toBe("DomiTacos Sede Principal");
+
+    const alambre = currentApp().state.products.find(
+      (product) => product.id === "alambre",
+    );
+    if (!alambre) throw new Error("El seed local no tiene el taco de alambre.");
+
+    await act(async () => {
+      await currentApp().switchBranch("zipaquira-norte");
+    });
+    await waitFor(() =>
+      expect(currentApp().state.activeBranchId).toBe("zipaquira-norte"),
+    );
+    await act(async () => {
+      await currentApp().toggleProductAvailability("alambre");
+    });
+    expect(
+      currentApp().state.products.find((product) => product.id === "alambre")
+        ?.available,
+    ).toBe(false);
+
+    await act(async () => {
+      await currentApp().switchBranch("zipaquira-centro");
+    });
+    const sharedWithNewImage: Product = {
+      ...alambre,
+      image: "https://cdn.example/alambre-nuevo.jpg",
+      images: [
+        { id: "img-alambre-nueva", url: "https://cdn.example/alambre-nuevo.jpg" },
+      ],
+    };
+    await act(async () => {
+      await currentApp().saveProduct(sharedWithNewImage);
+    });
+
+    await act(async () => {
+      await currentApp().switchBranch("zipaquira-norte");
+    });
+    expect(
+      currentApp().state.products.find((product) => product.id === "alambre"),
+    ).toMatchObject({
+      image: "https://cdn.example/alambre-nuevo.jpg",
+      available: false,
+      isShared: true,
+    });
+
+    const extraNorth: Product = {
+      ...alambre,
+      id: "extra-solo-norte",
+      name: "Extra solo Norte",
+      isShared: false,
+      image: "https://cdn.example/extra-norte.jpg",
+      images: [{ id: "img-extra-norte", url: "https://cdn.example/extra-norte.jpg" }],
+    };
+    await act(async () => {
+      await currentApp().saveProduct(extraNorth);
+    });
+    expect(
+      currentApp().state.products.some(
+        (product) => product.id === "extra-solo-norte",
+      ),
+    ).toBe(true);
+
+    await act(async () => {
+      await currentApp().switchBranch("zipaquira-centro");
+    });
+    expect(
+      currentApp().state.products.some(
+        (product) => product.id === "extra-solo-norte",
+      ),
+    ).toBe(false);
+    expect(
+      currentApp().state.products.find((product) => product.id === "alambre")
+        ?.available,
+    ).toBe(true);
+  });
+
   it("rejects delivery orders when the branch hours are invalid", async () => {
     renderApp();
     await waitFor(() => expect(currentApp().ready).toBe(true));

@@ -31,6 +31,11 @@ export interface Product {
   available: boolean;
   popular: boolean;
   prepTime: string;
+  /**
+   * true (por defecto): parte del menú compartido, visible y sincronizado en
+   * todas las sedes. false: producto adicional que solo se vende en su sede.
+   */
+  isShared?: boolean;
 }
 
 export interface CartLine {

@@ -16,6 +16,7 @@ import {
   createSeedStaffForBranch,
   DEFAULT_BRANCH_ID,
   DELIVERY_FEE,
+  MAIN_BRANCH_NAME,
   NORTH_BRANCH_ID,
   seedBranches,
   seedBranchNews,
@@ -49,6 +50,11 @@ import {
   isWhatsappConfirmationVerified,
 } from "./lib/whatsappConfirmation";
 import { shouldAutoStartMeseroShift } from "./lib/staffManagement";
+import {
+  isSharedProduct,
+  mergeSharedProductIntoBranch,
+  reconcileSharedMenu,
+} from "./lib/sharedMenu";
 import {
   clearCheckoutIdempotencyKey,
   createIdempotencyKey,
@@ -453,6 +459,41 @@ function seedLocalBranchData(branchId: string): LocalBranchData {
   };
 }
 
+function reconcileLocalBranchesData(
+  branchesData: Record<string, LocalBranchData>,
+): Record<string, LocalBranchData> {
+  const productsByBranch = Object.fromEntries(
+    Object.entries(branchesData).map(([id, data]) => [id, data.products ?? []]),
+  );
+  const reconciled = reconcileSharedMenu(productsByBranch, DEFAULT_BRANCH_ID);
+  return Object.fromEntries(
+    Object.entries(branchesData).map(([id, data]) => [
+      id,
+      {
+        ...data,
+        products: reconciled[id] ?? data.products ?? [],
+      },
+    ]),
+  );
+}
+
+function normalizeLocalBranchNames(branches: Branch[]): Branch[] {
+  const legacyMainName = /^DomiTacos\s+Zipaquir[áa]\s+Centro$/i;
+  return branches.map((branch) => {
+    const isMainByAddress = branch.address
+      .trim()
+      .toLowerCase()
+      .startsWith("calle 4 # 6-12");
+    if (
+      (branch.id === DEFAULT_BRANCH_ID || isMainByAddress) &&
+      legacyMainName.test(branch.name.trim())
+    ) {
+      return { ...branch, name: MAIN_BRANCH_NAME };
+    }
+    return branch;
+  });
+}
+
 function createLocalDoc(
   branchId: string,
   branchConfirmed: boolean,
@@ -582,6 +623,16 @@ function loadLocalBoot(): LocalBoot {
     }
   } catch {
     // A fresh demo state is safer than a broken local copy.
+  }
+
+  if (doc) {
+    doc = {
+      ...doc,
+      branches: normalizeLocalBranchNames(
+        doc.branches?.length ? doc.branches : seedBranches,
+      ),
+      branchesData: reconcileLocalBranchesData(doc.branchesData),
+    };
   }
 
   const branches = doc?.branches ?? seedBranches;
@@ -2795,16 +2846,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveProduct = useCallback(
     async (product: Product) => {
       const branchId = activeBranchRef.current;
+      const previousProduct = stateRef.current.products.find(
+        (item) => item.id === product.id,
+      );
       const gallery = product.images?.filter((image) =>
         Boolean(image.url?.trim()),
       );
       const normalized: Product = {
         ...product,
         branchId,
+        isShared: isSharedProduct(product),
         ...(gallery && gallery.length > 0
           ? { image: gallery[0].url, images: gallery }
           : { images: gallery }),
       };
+
+      if (dataMode !== "supabase") {
+        const boot = bootRef.current;
+        if (boot) {
+          const branchesData = { ...boot.branchesData };
+          for (const id of Object.keys(branchesData)) {
+            if (id === branchId) continue;
+            const data = branchesData[id];
+            if (!data) continue;
+            if (isSharedProduct(normalized)) {
+              branchesData[id] = {
+                ...data,
+                products: mergeSharedProductIntoBranch(
+                  data.products ?? [],
+                  normalized,
+                  id,
+                ),
+              };
+            } else if (previousProduct && isSharedProduct(previousProduct)) {
+              branchesData[id] = {
+                ...data,
+                products: (data.products ?? []).filter(
+                  (item) => item.id !== normalized.id,
+                ),
+              };
+            }
+          }
+          bootRef.current = { ...boot, branchesData };
+        }
+      }
 
       setState((prev) => {
         const exists = prev.products.some((item) => item.id === normalized.id);
@@ -2848,6 +2933,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const deleteProduct = useCallback(
     async (id: string) => {
       const branchId = activeBranchRef.current;
+      const current = stateRef.current.products.find(
+        (product) =>
+          product.id === id && productMatchesBranch(product, branchId),
+      );
+
+      if (dataMode !== "supabase") {
+        const boot = bootRef.current;
+        if (boot && (!current || isSharedProduct(current))) {
+          const branchesData = { ...boot.branchesData };
+          for (const key of Object.keys(branchesData)) {
+            if (key === branchId) continue;
+            const data = branchesData[key];
+            if (!data) continue;
+            branchesData[key] = {
+              ...data,
+              products: (data.products ?? []).filter(
+                (product) => product.id !== id,
+              ),
+            };
+          }
+          bootRef.current = { ...boot, branchesData };
+        }
+      }
+
       setState((prev) => ({
         ...prev,
         products: prev.products.filter((product) => product.id !== id),

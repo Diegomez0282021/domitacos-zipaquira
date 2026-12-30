@@ -36,6 +36,7 @@ migración, porque el modo se controla con `VITE_DATA_MODE`.
 | `supabase/migrations/20261223000900_security_hardening.sql` | Endurecimiento S1/S10: cada usuario solo lee su propio perfil (admin/superadmin listan todos) y la limpieza de expirados solo borra pedidos propios salvo admin/superadmin o pg_cron. |
 | `supabase/migrations/20261223001000_delivery_hours.sql` | Restringe pedidos a domicilio al horario de la sucursal (`branches.hours`); horario vacío/inválido bloquea domicilios. |
 | `supabase/migrations/20261224000100_branch_news_images.sql` | Agrega `branch_news.image_url` para mostrar una imagen opcional subida al bucket `product-images` (carpeta `news/`). |
+| `supabase/migrations/20261230000200_shared_menu.sql` | Renombra la sede de Calle 4 # 6-12 como **DomiTacos Sede Principal**, comparte el menú e imágenes de esa sede en todas las sedes (`is_shared`) y conserva productos adicionales por sede (`is_shared = false`) con disponibilidad independiente. |
 | `supabase/seed.sql` | Datos iniciales por sucursal: menú, 12 mesas, personal y reseñas para Centro y Norte. |
 | `supabase/tests/order_integrity.test.sql` | Pruebas pgTAP de estados, permisos, idempotencia, recuperación y horario de domicilios (112 aserciones). |
 | `supabase/tests/delivery_hours.test.sql` | Pruebas pgTAP del parser/evaluador SQL de horarios de domicilio. |

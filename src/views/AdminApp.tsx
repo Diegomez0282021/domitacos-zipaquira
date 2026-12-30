@@ -118,6 +118,7 @@ import {
   productImageStoragePath,
 } from "../lib/productImage";
 import { appRoleForStaffRole, staffShiftLabel } from "../lib/staffManagement";
+import { isSharedProduct } from "../lib/sharedMenu";
 import { validateScheduleEntry } from "../lib/deliverySchedule";
 import {
   getAdminOrderNotificationSummary,
@@ -1470,7 +1471,16 @@ export default function AdminApp() {
         }}
         onSave={(product) => {
           void saveProduct(product);
-          notify(editingProduct ? "Producto actualizado" : "Producto agregado al menú");
+          const shared = isSharedProduct(product);
+          notify(
+            editingProduct
+              ? shared
+                ? "Producto actualizado en todas las sedes"
+                : "Producto actualizado solo en esta sede"
+              : shared
+                ? "Producto agregado al menú de todas las sedes"
+                : "Producto adicional agregado solo a esta sede",
+          );
           setEditorOpen(false);
           setEditingProduct(null);
         }}
@@ -1489,8 +1499,9 @@ export default function AdminApp() {
             </span>
             <h2>¿Eliminar {deletingProduct.name}?</h2>
             <p>
-              Saldrá del menú para tus clientes. Los pedidos anteriores no se verán
-              afectados.
+              {deletingProduct.isShared === false
+                ? "Saldrá del menú de esta sede. Los pedidos anteriores no se verán afectados."
+                : "Saldrá del menú compartido en todas las sedes. Los pedidos anteriores no se verán afectados."}
             </p>
             <div className="confirm-modal__actions">
               <button type="button" className="btn btn--ghost" onClick={() => setDeletingProduct(null)}>
@@ -4121,7 +4132,11 @@ function ProductsView({
                   {product.name}
                   {product.popular && <Flame size={12} className="product-row__popular" />}
                 </strong>
-                <small>{product.badge || (product.spicy ? "Con picante" : "Suave")}</small>
+                <small>
+                  {product.isShared === false
+                    ? `Solo esta sede${product.badge ? ` · ${product.badge}` : ""}`
+                    : product.badge || (product.spicy ? "Con picante" : "Suave")}
+                </small>
               </span>
             </div>
             <span className="product-row__category">{product.category}</span>
@@ -4156,7 +4171,7 @@ function ProductsView({
       </div>
       <div className="orders-footer">
         <span>{filtered.length} productos en esta vista</span>
-        <span>Los cambios se reflejan de inmediato en el menú del cliente.</span>
+        <span>Los productos compartidos se sincronizan en todas las sedes.</span>
       </div>
     </div>
   );
@@ -4654,6 +4669,7 @@ function emptyProduct(): Product {
     available: true,
     popular: false,
     prepTime: "8 min",
+    isShared: true,
   };
 }
 
@@ -4948,7 +4964,11 @@ function ProductEditor({
           <div>
             <span className="eyebrow eyebrow--small">{product ? "Editar producto" : "Nuevo producto"}</span>
             <h2>{product ? product.name : "Agrega un antojo"}</h2>
-            <span>Los cambios se publican en el menú al guardar.</span>
+            <span>
+              {form.isShared === false
+                ? "Producto adicional: solo se muestra en esta sede."
+                : "Se muestra en el menú compartido de todas las sedes."}
+            </span>
           </div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={19} />
@@ -5217,8 +5237,27 @@ function ProductEditor({
           <div className="editor-toggles">
             <label>
               <span>
+                <strong>Producto adicional solo para esta sede</strong>
+                <small>
+                  {form.isShared === false
+                    ? "Solo se vende en esta sede; no aparece en las demás."
+                    : "Apagado: se publica en el menú compartido de todas las sedes."}
+                </small>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.isShared === false}
+                  onChange={(event) => update("isShared", !event.target.checked)}
+                  aria-label="Producto adicional solo para esta sede"
+                />
+                <span className="switch__track"><span className="switch__thumb" /></span>
+              </span>
+            </label>
+            <label>
+              <span>
                 <strong>Disponible en el menú</strong>
-                <small>Los clientes pueden pedirlo ahora</small>
+                <small>Los clientes pueden pedirlo ahora en esta sede</small>
               </span>
               <span className="switch">
                 <input
@@ -5259,7 +5298,9 @@ function ProductEditor({
                 ? "Subiendo foto…"
                 : product
                   ? "Guardar cambios"
-                  : "Agregar al menú"}
+                  : form.isShared === false
+                    ? "Agregar solo a esta sede"
+                    : "Agregar al menú"}
             </button>
           </div>
         </div>
