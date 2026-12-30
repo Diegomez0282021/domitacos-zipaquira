@@ -162,7 +162,7 @@ export interface PlaceOrderPayload {
   items: OrderItemPayload[];
 }
 
-const CATEGORIES: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+const CATEGORIES: Category[] = ["Tacos", "Para compartir"];
 const ZONES: TableZone[] = ["Salón", "Terraza", "Barra"];
 
 function timestamp(value: string | null): number | undefined {

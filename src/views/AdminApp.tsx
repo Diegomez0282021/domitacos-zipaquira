@@ -141,7 +141,7 @@ const navItems: Array<{
   { id: "reports", label: "Reportes", short: "Reportes", icon: <BarChart3 size={18} /> },
 ];
 
-const categories: Category[] = ["Tacos", "Especiales", "Para compartir", "Bebidas"];
+const categories: Category[] = ["Tacos", "Para compartir"];
 const MAX_SAVED_READ_NOTIFICATIONS = 2_000;
 
 function loadReadNotificationIds(storageKey: string): Set<string> {
@@ -4554,16 +4554,17 @@ function OrderDetailDrawer({
 }
 
 const imageOptions = [
+  "images/alambre.jpg",
   "images/pexels-37331926.jpg",
+  "images/cochinita.jpg",
   "images/pexels-8448332.jpg",
-  "images/pexels-14179985.jpg",
-  "images/pexels-10296432.jpg",
-  "images/pexels-30007063.jpg",
   "images/pexels-5458335.jpg",
-  "images/pexels-39545213.jpg",
-  "images/pexels-28525164.jpg",
-  "images/pexels-34566510.jpg",
+  "images/campechano.jpg",
   "images/nachos.jpg",
+  "images/burritos.jpg",
+  "images/quesadillas.jpg",
+  "images/gringas.jpg",
+  "images/sopes.jpg",
 ];
 
 function emptyProduct(): Product {

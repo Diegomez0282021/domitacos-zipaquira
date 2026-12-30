@@ -71,13 +71,7 @@ function readWaiterSoundPreference(): boolean {
   }
 }
 
-const CATEGORIES: Array<"Todas" | Category> = [
-  "Todas",
-  "Tacos",
-  "Especiales",
-  "Para compartir",
-  "Bebidas",
-];
+const CATEGORIES: Array<"Todas" | Category> = ["Todas", "Tacos", "Para compartir"];
 
 interface TableGroup {
   table: TableSpot;
@@ -1262,7 +1256,7 @@ function OrderComposer({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar taco, bebida o especial"
+            placeholder="Buscar en el menú"
             aria-label="Buscar productos"
           />
         </div>
