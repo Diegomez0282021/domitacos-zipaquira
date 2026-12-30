@@ -1,9 +1,11 @@
 import {
   DEFAULT_VERIFY_TOKEN,
   buildBotReply,
+  diagnoseWhatsApp,
   extractIncomingMessages,
   isValidMetaSignature,
   sendWhatsAppText,
+  tokensMatch,
   verifyWebhookChallenge,
 } from "../lib/whatsapp.mjs";
 
@@ -16,11 +18,24 @@ const textResponse = (body, status = 200, headers = {}) =>
 export default async (request) => {
   if (request.method === "GET") {
     const url = new URL(request.url);
+    const expectedToken = process.env.WHATSAPP_VERIFY_TOKEN || DEFAULT_VERIFY_TOKEN;
+
+    if (url.searchParams.has("diagnostico")) {
+      if (!tokensMatch(url.searchParams.get("diagnostico"), expectedToken)) {
+        return textResponse("Forbidden", 403);
+      }
+      const report = await diagnoseWhatsApp({ env: process.env });
+      return new Response(JSON.stringify(report, null, 2), {
+        status: 200,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+
     const result = verifyWebhookChallenge({
       mode: url.searchParams.get("hub.mode"),
       token: url.searchParams.get("hub.verify_token"),
       challenge: url.searchParams.get("hub.challenge"),
-      expectedToken: process.env.WHATSAPP_VERIFY_TOKEN || DEFAULT_VERIFY_TOKEN,
+      expectedToken,
     });
     return textResponse(result.body, result.status);
   }

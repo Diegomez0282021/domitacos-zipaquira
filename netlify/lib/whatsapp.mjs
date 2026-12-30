@@ -25,6 +25,10 @@ function safeCompare(a, b) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+export function tokensMatch(a, b) {
+  return safeCompare(a, b);
+}
+
 /**
  * Valida la petición GET que Meta envía para verificar el webhook.
  */
@@ -220,6 +224,64 @@ export function buildBotReply(text, options = {}) {
     "• Seguimiento de tu pedido (envía tu código DT-####)",
     '• Hablar con una persona (escribe "asesor")',
   ].join("\n");
+}
+
+/**
+ * Revisa qué variables existen y valida el token contra Graph API.
+ * Nunca devuelve los valores de los secretos.
+ */
+export async function diagnoseWhatsApp({ env = process.env, fetchImpl = fetch } = {}) {
+  const token = env.WHATSAPP_TOKEN || "";
+  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID || "";
+  const graphVersion = env.WHATSAPP_GRAPH_VERSION || "v21.0";
+
+  const report = {
+    env: {
+      verifyToken: Boolean(env.WHATSAPP_VERIFY_TOKEN),
+      appSecret: Boolean(env.WHATSAPP_APP_SECRET),
+      token: Boolean(token),
+      phoneNumberId: Boolean(phoneNumberId),
+      graphVersion,
+      publicAppUrl: env.PUBLIC_APP_URL || DEFAULT_APP_URL,
+    },
+    graph: { ok: false, skipped: false, status: 0, error: "" },
+  };
+
+  if (!token || !phoneNumberId) {
+    report.graph.skipped = true;
+    report.graph.error = "Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_NUMBER_ID.";
+    return report;
+  }
+
+  try {
+    const response = await fetchImpl(
+      `https://graph.facebook.com/${graphVersion}/${encodeURIComponent(phoneNumberId)}?fields=display_phone_number,verified_name,quality_rating`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    report.graph.status = response.status;
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (response.ok) {
+      report.graph.ok = true;
+      report.graph.phone = {
+        displayPhoneNumber: data?.display_phone_number ?? "",
+        verifiedName: data?.verified_name ?? "",
+        qualityRating: data?.quality_rating ?? "",
+      };
+    } else {
+      report.graph.error = data?.error?.message || `HTTP ${response.status}`;
+      report.graph.code = data?.error?.code ?? null;
+      report.graph.subcode = data?.error?.error_subcode ?? null;
+    }
+  } catch (error) {
+    report.graph.error = error instanceof Error ? error.message : String(error);
+  }
+
+  return report;
 }
 
 /**
