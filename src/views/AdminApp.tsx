@@ -100,6 +100,7 @@ import {
   timeAgo,
 } from "../lib";
 import {
+  isAutomatedWhatsappConfirmation,
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
 import {
@@ -4332,9 +4333,11 @@ function OrderDetailDrawer({
     state.staff.find(
       (member) => member.profileId === order.whatsappConfirmedBy,
     )?.name ??
-    (staffSession && staffSession.id === order.whatsappConfirmedBy
-      ? staffSession.fullName
-      : "Personal autorizado");
+    (isAutomatedWhatsappConfirmation(order.whatsappConfirmedBy)
+      ? "Verificación automática por WhatsApp"
+      : staffSession && staffSession.id === order.whatsappConfirmedBy
+        ? staffSession.fullName
+        : "Personal autorizado");
   const confirmWhatsApp = async () => {
     setConfirmingWhatsApp(true);
     try {

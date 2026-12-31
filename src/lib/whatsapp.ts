@@ -42,7 +42,6 @@ const itemLines = (order: Order) =>
  */
 export interface WhatsAppBranchContact {
   name?: string;
-  phone?: string;
 }
 
 export function buildOrderWhatsAppMessage(
@@ -53,8 +52,7 @@ export function buildOrderWhatsAppMessage(
     "Hola DomiTacos, quiero confirmar mi pedido:",
     "",
     ...(branch?.name ? [`Sucursal: ${branch.name}`] : []),
-    ...(branch?.phone ? [`Contacto: ${branch.phone}`] : []),
-    ...(branch?.name || branch?.phone ? [""] : []),
+    ...(branch?.name ? [""] : []),
     `Código: ${order.code}`,
     `Cliente: ${order.customerName}`,
     `Teléfono: ${order.phone}`,
@@ -98,26 +96,26 @@ export function buildOrderWhatsAppMessage(
   return lines.join("\n");
 }
 
-export function buildRestaurantWhatsAppLink(message: string, phone?: string) {
-  const number = phone ? customerWhatsAppNumber(phone) : "";
-  return `https://wa.me/${number || RESTAURANT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+/**
+ * Los chats del negocio siempre van al WhatsApp oficial (el mismo que atiende
+ * el chatbot). Los teléfonos de sucursal pueden ser de contacto interno y no
+ * necesariamente tienen WhatsApp, por eso no se usan para armar el enlace.
+ */
+export function buildRestaurantWhatsAppLink(message: string) {
+  return `https://wa.me/${RESTAURANT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildRestaurantOrderWhatsAppLink(
   order: Order,
   branch?: WhatsAppBranchContact,
 ) {
-  return buildRestaurantWhatsAppLink(
-    buildOrderWhatsAppMessage(order, branch),
-    branch?.phone,
-  );
+  return buildRestaurantWhatsAppLink(buildOrderWhatsAppMessage(order, branch));
 }
 
 export function buildGeneralWhatsAppLink(
   message = "Hola DomiTacos, quiero hacer un pedido.",
-  phone?: string,
 ) {
-  return buildRestaurantWhatsAppLink(message, phone);
+  return buildRestaurantWhatsAppLink(message);
 }
 
 /**

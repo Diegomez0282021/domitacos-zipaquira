@@ -36,6 +36,7 @@ import {
 import { calculateTeamShiftProgress } from "../lib/shiftProgress";
 import { deliveryStatusAfterRouteAction, isOrderDeliveredBy } from "../lib/orderActions";
 import {
+  isAutomatedWhatsappConfirmation,
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
 import { buildCustomerWhatsAppChatLink } from "../lib/whatsapp";
@@ -965,9 +966,11 @@ function DeliveryOrderModal({
     state.staff.find(
       (member) => member.profileId === order.whatsappConfirmedBy,
     )?.name ??
-    (staffSession && staffSession.id === order.whatsappConfirmedBy
-      ? staffSession.fullName
-      : "Personal autorizado");
+    (isAutomatedWhatsappConfirmation(order.whatsappConfirmedBy)
+      ? "Verificación automática por WhatsApp"
+      : staffSession && staffSession.id === order.whatsappConfirmedBy
+        ? staffSession.fullName
+        : "Personal autorizado");
   const confirmWhatsApp = async () => {
     setConfirmingWhatsApp(true);
     try {

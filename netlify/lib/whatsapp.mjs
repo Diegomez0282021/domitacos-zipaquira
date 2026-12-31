@@ -401,6 +401,10 @@ export async function diagnoseWhatsApp({ env = process.env, fetchImpl = fetch } 
       phoneNumberId: Boolean(phoneNumberId),
       graphVersion,
       publicAppUrl: env.PUBLIC_APP_URL || DEFAULT_APP_URL,
+      supabaseAutoVerify: Boolean(
+        (env.SUPABASE_URL || env.VITE_SUPABASE_URL) &&
+          (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY),
+      ),
     },
     graph: { ok: false, skipped: false, status: 0, error: "" },
   };

@@ -77,7 +77,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
       }),
     ).toBeNull();
     expect(
-      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+      screen.getByText(/Seguimiento disponible cuando se verifique tu pedido/i),
     ).toBeTruthy();
 
     const homeButton = screen.getByRole("button", { name: /Volver al menú/i });
@@ -86,7 +86,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(onHome).toHaveBeenCalledOnce();
   });
 
-  it("does not let the customer confirm the order or leave the receipt", () => {
+  it("does not let the customer confirm the order or leave the receipt manually", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     const confirmOrderWhatsApp = vi.fn().mockResolvedValue(undefined);
     mockedUseApp.mockReturnValue({
@@ -100,19 +100,20 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     });
     fireEvent.click(whatsappLink);
 
-    const confirmButton = screen.getByRole("button", { name: /Ya envié mi mensaje/i });
-    fireEvent.click(confirmButton);
-
     expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
     expect(onHome).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("button", {
-        name: /Mensaje enviado · esperando validación/i,
-      }),
-    ).toHaveProperty("disabled", true);
+      screen.queryByRole("button", { name: /Ya envié mi mensaje/i }),
+    ).toBeNull();
+    expect(
+      screen.getAllByText(/se verificará automáticamente/i).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Seguimiento disponible cuando se verifique tu pedido/i),
+    ).toBeTruthy();
   });
 
-  it("keeps the customer on the receipt while staff verification is pending", () => {
+  it("keeps the customer on the receipt while automatic verification is pending", () => {
     const pendingOrder = { ...demoOrder, whatsappConfirmedAt: undefined };
     const confirmOrderWhatsApp = vi.fn().mockRejectedValue(
       new Error("No puedes validar este pedido por WhatsApp."),
@@ -126,15 +127,11 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     fireEvent.click(
       screen.getByRole("link", { name: /Verifica tu pedido por WhatsApp/i }),
     );
-    const sendButton = screen.getByRole("button", {
-      name: /Ya envié mi mensaje/i,
-    });
-    fireEvent.click(sendButton);
 
     expect(confirmOrderWhatsApp).not.toHaveBeenCalled();
     expect(onHome).not.toHaveBeenCalled();
     expect(
-      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+      screen.getByText(/Seguimiento disponible cuando se verifique tu pedido/i),
     ).toBeTruthy();
   });
 
@@ -144,7 +141,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
 
     const view = renderSuccess(pendingOrder);
     expect(
-      screen.getByText(/Seguimiento disponible cuando el equipo confirme/i),
+      screen.getByText(/Seguimiento disponible cuando se verifique tu pedido/i),
     ).toBeTruthy();
 
     const confirmedOrder = {
@@ -169,7 +166,7 @@ describe("OrderSuccess WhatsApp confirmation gate", () => {
     expect(screen.getByText("Pedido verificado por WhatsApp")).toBeTruthy();
     expect(
       screen.getByText(
-        "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones.",
+        "Tu pedido quedó verificado por WhatsApp. Puedes consultar tu pedido aquí o en la campana de notificaciones.",
       ),
     ).toBeTruthy();
     fireEvent.click(trackButton);

@@ -161,6 +161,31 @@ Los textos y datos están en `netlify/lib/whatsapp.mjs` (`WELCOME_REPLY`,
 `BRANCHES`, `BUSINESS_HOURS`, `BOT_MENU_SECTIONS`). Si quieres cambiar un
 mensaje, una dirección o el horario, edita ese archivo y vuelve a desplegar.
 
+#### Verificación automática de pedidos
+
+Cuando el cliente hace un pedido desde la app, el botón de verificación abre
+WhatsApp con el resumen prellenado (incluye `Código: DT-...`). Al enviarlo, el
+webhook:
+
+1. Extrae el código `DT-...` del mensaje.
+2. Busca el pedido en Supabase.
+3. Comprueba que el WhatsApp remitente coincida con el teléfono registrado en
+   el pedido (últimos 10 dígitos).
+4. Comprueba que el pedido siga pendiente, sin confirmar y sin expirar.
+5. Lo marca como verificado automáticamente (`whatsapp_confirmed_at` y
+   `whatsapp_confirmed_by` con el identificador interno del sistema) y responde
+   al cliente por WhatsApp con la confirmación.
+
+La app consulta el pedido cada pocos segundos y por Realtime; en cuanto queda
+verificado se habilita el seguimiento y cocina puede prepararlo. Si el código
+no existe, el teléfono no coincide o el pedido expiró, no se confirma y se le
+responde al cliente el motivo.
+
+Para que funcione, el backend de Netlify necesita `SUPABASE_URL` y
+`SUPABASE_SERVICE_ROLE_KEY` (la misma service role que usa la recuperación de
+contraseña). Los enlaces de WhatsApp del negocio usan siempre el número oficial
+`VITE_WHATSAPP_NUMBER` (`573219954827`), nunca el teléfono de una sucursal.
+
 #### Pausa para atención humana
 
 Para que la pausa sobreviva entre invocaciones de Netlify, aplica la migración
