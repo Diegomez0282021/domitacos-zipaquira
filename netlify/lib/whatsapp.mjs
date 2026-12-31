@@ -99,6 +99,9 @@ const HUMAN_HANDOFF_REPLY = [
   "El asistente automático queda en pausa mientras te respondemos.",
 ].join("\n");
 
+const MENU_REPLY = `${WELCOME_REPLY}\n\n${MENU_TEXT}`;
+const BACK_TO_MENU_HINT = "Escribe *opciones* para ver el menú de nuevo.";
+
 const MENU_INTENT_ORDER = ["hours", "branches", "coverage", "order", "human"];
 const MENU_INTENTS = new Set(MENU_INTENT_ORDER);
 const NUMERIC_MENU = {
@@ -256,6 +259,7 @@ function detectIntents(normalizedText, replyId) {
   const intents = MENU_INTENT_ORDER.filter((intent) =>
     INTENT_PATTERNS[intent].test(normalizedText),
   );
+  if (normalizedText === "0") return [];
   if (!intents.includes("branches") && normalizedText === "donde") {
     intents.push("branches");
   }
@@ -369,17 +373,14 @@ export function buildBotReply(rawText, options = {}) {
     return {
       type: "text",
       intent: intents.join("+"),
-      text,
+      text: `${text}\n\n${BACK_TO_MENU_HINT}`,
     };
   }
 
   return {
-    type: "list",
+    type: "text",
     intent: "menu",
-    text: WELCOME_REPLY,
-    fallbackText: `${WELCOME_REPLY}\n\n${MENU_TEXT}`,
-    buttonText: "Ver opciones",
-    sections: BOT_MENU_SECTIONS,
+    text: MENU_REPLY,
   };
 }
 
