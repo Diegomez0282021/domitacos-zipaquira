@@ -100,11 +100,21 @@ describe("menú real de Tacos Xochimilco", () => {
     ).toBe(true);
   });
 
-  it("nombra la sede de Calle 4 # 6-12 como Sede Principal", () => {
+  it("muestra Café Estación como sede principal y Restaurante Xochimilco como secundaria", () => {
     const main = seedBranches.find((branch) => branch.id === DEFAULT_BRANCH_ID);
     expect(main).toMatchObject({
-      name: "DomiTacos Sede Principal",
-      address: "Calle 4 # 6-12, Centro",
+      name: "Café Estación",
+      address: "Cra. 10a #506",
+      city: "Zipaquirá, Cundinamarca",
+    });
+    const secondary = seedBranches.find(
+      (branch) => branch.id === NORTH_BRANCH_ID,
+    );
+    expect(secondary).toMatchObject({
+      name: "Restaurante Xochimilco",
+      address:
+        "Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo",
+      city: "Zipaquirá, Cundinamarca",
     });
   });
 

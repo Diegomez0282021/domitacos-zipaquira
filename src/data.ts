@@ -16,16 +16,16 @@ export const DELIVERY_FEE = 6000;
 export const WAITER_NAME = "Camila Beltrán";
 export const DEFAULT_BRANCH_ID = "zipaquira-centro";
 export const NORTH_BRANCH_ID = "zipaquira-norte";
-export const MAIN_BRANCH_NAME = "DomiTacos Sede Principal";
+export const MAIN_BRANCH_NAME = "Café Estación";
 
 export const seedBranches: Branch[] = [
   {
     id: DEFAULT_BRANCH_ID,
     name: MAIN_BRANCH_NAME,
-    address: "Calle 4 # 6-12, Centro",
+    address: "Cra. 10a #506",
     city: "Zipaquirá, Cundinamarca",
     phone: "321 995 4827",
-    hours: "12:00 p.m. – 10:00 p.m.",
+    hours: "12:00 p.m. – 9:00 p.m.",
     deliveryFee: DELIVERY_FEE,
     isActive: true,
     isNew: false,
@@ -33,11 +33,12 @@ export const seedBranches: Branch[] = [
   },
   {
     id: NORTH_BRANCH_ID,
-    name: "DomiTacos Zipaquirá Norte",
-    address: "Carrera 9 # 12-40, Local 2",
+    name: "Restaurante Xochimilco",
+    address:
+      "Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo",
     city: "Zipaquirá, Cundinamarca",
-    phone: "310 555 2215",
-    hours: "12:00 p.m. – 10:00 p.m.",
+    phone: "321 995 4827",
+    hours: "12:00 p.m. – 9:00 p.m.",
     deliveryFee: 7000,
     isActive: true,
     isNew: true,
@@ -49,22 +50,22 @@ export const seedBranchNews: BranchNews[] = [
   {
     id: "news-centro-1",
     branchId: DEFAULT_BRANCH_ID,
-    title: "Tacos recién hechos en el Centro de Zipaquirá",
+    title: "Tacos recién hechos en Café Estación",
     body:
-      "El trompo está encendido todos los días. Pide a domicilio o visítanos en Calle 4 # 6-12.",
-    badge: "Sede Centro",
-    ctaLabel: "Ver menú del Centro",
+      "El trompo está encendido todos los días. Pide a domicilio o visítanos en Café Estación, Cra. 10a #506.",
+    badge: "Café Estación",
+    ctaLabel: "Ver menú de Café Estación",
     isActive: true,
     publishedAt: Date.now() - 1000 * 60 * 60 * 48,
   },
   {
     id: "news-norte-1",
     branchId: NORTH_BRANCH_ID,
-    title: "¡Ya abrimos en el norte de Zipaquirá!",
+    title: "¡También te esperamos en Restaurante Xochimilco!",
     body:
-      "Nuestra segunda sede te espera en Carrera 9 # 12-40 con el mismo menú preparado al momento.",
-    badge: "Nueva sede",
-    ctaLabel: "Ver menú del Norte",
+      "Nuestra segunda sede te espera en Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo, con el mismo menú preparado al momento.",
+    badge: "Restaurante Xochimilco",
+    ctaLabel: "Ver menú de Restaurante Xochimilco",
     isActive: true,
     publishedAt: Date.now() - 1000 * 60 * 60 * 24,
   },
@@ -105,10 +106,10 @@ export const SUPPORT_EMAIL =
 
 export const STORE = {
   name: "DomiTacos Zipaquirá",
-  address: "Calle 4 # 6-12, Centro",
+  address: "Cra. 10a #506",
   city: "Zipaquirá, Cundinamarca",
   phone: "321 995 4827",
-  hours: "12:00 p.m. – 10:00 p.m.",
+  hours: "12:00 p.m. – 9:00 p.m.",
 };
 
 export interface TableSpot {

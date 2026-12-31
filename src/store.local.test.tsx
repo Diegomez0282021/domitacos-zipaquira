@@ -308,7 +308,7 @@ describe("local/demo order integrity", () => {
     const mainBranch = currentApp().state.branches.find(
       (branch) => branch.id === "zipaquira-centro",
     );
-    expect(mainBranch?.name).toBe("DomiTacos Sede Principal");
+    expect(mainBranch?.name).toBe("Café Estación");
 
     const alambre = currentApp().state.products.find(
       (product) => product.id === "alambre",

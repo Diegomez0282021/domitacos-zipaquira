@@ -16,7 +16,6 @@ import {
   createSeedStaffForBranch,
   DEFAULT_BRANCH_ID,
   DELIVERY_FEE,
-  MAIN_BRANCH_NAME,
   NORTH_BRANCH_ID,
   seedBranches,
   seedBranchNews,
@@ -478,17 +477,48 @@ function reconcileLocalBranchesData(
 }
 
 function normalizeLocalBranchNames(branches: Branch[]): Branch[] {
-  const legacyMainName = /^DomiTacos\s+Zipaquir[áa]\s+Centro$/i;
+  const mainSeed = seedBranches.find((branch) => branch.id === DEFAULT_BRANCH_ID);
+  const northSeed = seedBranches.find((branch) => branch.id === NORTH_BRANCH_ID);
+  const legacyMainName =
+    /^(DomiTacos\s+Zipaquir[áa]\s+Centro|DomiTacos\s+Sede\s+Principal)$/i;
+  const legacyNorthName = /^DomiTacos\s+Zipaquir[áa]\s+Norte$/i;
   return branches.map((branch) => {
-    const isMainByAddress = branch.address
-      .trim()
-      .toLowerCase()
-      .startsWith("calle 4 # 6-12");
+    const address = branch.address.trim().toLowerCase();
+    const isMainByAddress =
+      address.startsWith("calle 4 # 6-12") ||
+      address.startsWith("cra. 10a #506");
+    const isNorthByAddress =
+      address.startsWith("carrera 9 # 12-40") ||
+      address.startsWith("calle 3d # 13-12");
     if (
+      mainSeed &&
       (branch.id === DEFAULT_BRANCH_ID || isMainByAddress) &&
-      legacyMainName.test(branch.name.trim())
+      (legacyMainName.test(branch.name.trim()) ||
+        address.startsWith("calle 4 # 6-12"))
     ) {
-      return { ...branch, name: MAIN_BRANCH_NAME };
+      return {
+        ...branch,
+        name: mainSeed.name,
+        address: mainSeed.address,
+        city: mainSeed.city,
+        phone: mainSeed.phone,
+        hours: mainSeed.hours,
+      };
+    }
+    if (
+      northSeed &&
+      (branch.id === NORTH_BRANCH_ID || isNorthByAddress) &&
+      (legacyNorthName.test(branch.name.trim()) ||
+        address.startsWith("carrera 9 # 12-40"))
+    ) {
+      return {
+        ...branch,
+        name: northSeed.name,
+        address: northSeed.address,
+        city: northSeed.city,
+        phone: northSeed.phone,
+        hours: northSeed.hours,
+      };
     }
     return branch;
   });

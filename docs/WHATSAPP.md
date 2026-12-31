@@ -145,9 +145,11 @@ bot ejecuta esa opción.
 - **Horarios**: todos los días de 12:00 p. m. a 9:00 p. m. (hora de Bogotá).
   Calcula si está **Abierto ahora** o **Cerrado ahora** y cuándo abre.
 - **Sedes**:
-  - Sede principal: Calle 4 # 6-12, Zipaquirá.
-  - Sede secundaria: Carrera 9 # 12-40, Zipaquirá.
-  - Cada una incluye enlace a Google Maps.
+  - Sede principal: Café Estación, Cra. 10a #506, Zipaquirá.
+  - Sede secundaria: Restaurante Xochimilco, Calle 3D # 13-12, Local 2C,
+    Centro Comercial Nogal, Barrio San Pablo, Zipaquirá.
+  - Cada una incluye enlace a Google Maps (la principal usa el enlace directo
+    de Café Estación y la secundaria una búsqueda de Google Maps).
 - **Domicilios**: solo se hacen envíos dentro de Zipaquirá e incluye el enlace
   para pedir.
 - **Hablar con alguien**: avisa que una persona del equipo atenderá y pausa el

@@ -265,7 +265,8 @@ describe("buildBotReply", () => {
 
     const branches = buildBotReply("2");
     expect(branches.intent).toBe("branches");
-    expect(branches.text).toContain("Calle 4 # 6-12, Zipaquirá");
+    expect(branches.text).toContain("Cra. 10a #506, Zipaquirá, Cundinamarca");
+    expect(branches.text).toContain("Restaurante Xochimilco");
 
     const order = buildBotReply("3", { appUrl: "https://domitacos.test" });
     expect(order.intent).toBe("order");
@@ -329,13 +330,14 @@ describe("buildBotReply", () => {
   it("responde las dos sedes con sus direcciones y enlaces de Google Maps", () => {
     const reply = buildBotReply("dónde quedan las sedes");
     expect(reply.intent).toBe("branches");
-    expect(reply.text).toContain("Calle 4 # 6-12, Zipaquirá");
-    expect(reply.text).toContain("Carrera 9 # 12-40, Zipaquirá");
-    expect(reply.text).toContain("Calle%204%20%23%206-12");
-    expect(reply.text).toContain("Carrera%209%20%23%2012-40");
+    expect(reply.text).toContain("Café Estación (sede principal)");
+    expect(reply.text).toContain("Cra. 10a #506, Zipaquirá, Cundinamarca");
+    expect(reply.text).toContain("https://maps.app.goo.gl/tr4H78Ch5WT4TVgp7");
+    expect(reply.text).toContain("Restaurante Xochimilco (sede secundaria)");
+    expect(reply.text).toContain("Calle 3D # 13-12, Local 2C");
+    expect(reply.text).toContain("Centro Comercial Nogal");
+    expect(reply.text).toContain("Barrio San Pablo");
     expect(reply.text).toContain("google.com/maps");
-    expect(reply.text).toContain("Sede principal");
-    expect(reply.text).toContain("Sede secundaria");
   });
 
   it("responde la cobertura de domicilios solo en Zipaquirá", () => {
@@ -361,7 +363,7 @@ describe("buildBotReply", () => {
     const reply = buildBotReply("horario y dirección", { now: OPEN_TIME });
     expect(reply.intent).toBe("hours+branches");
     expect(reply.text).toContain("Abierto ahora");
-    expect(reply.text).toContain("Calle 4 # 6-12, Zipaquirá");
+    expect(reply.text).toContain("Cra. 10a #506, Zipaquirá, Cundinamarca");
   });
 
   it("reconoce los comandos para reactivar el bot", () => {
