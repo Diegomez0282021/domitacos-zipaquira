@@ -13,20 +13,21 @@
 insert into public.business_settings
   (id, name, address, phone, hours, delivery_fee, tax_rate)
 values
-  (1, 'DomiTacos Zipaquirá', 'Calle 4 # 6-12, Centro',
-   '321 995 4827', '12:00 p.m. – 10:00 p.m.', 6000, 0.0800)
+  (1, 'DomiTacos Zipaquirá', 'Cra. 10a #506',
+   '321 995 4827', '12:00 p.m. – 9:00 p.m.', 6000, 0.0800)
 on conflict (id) do nothing;
 
 -- ── Sucursales ──────────────────────────────────────────────────────────────
 insert into public.branches
   (id, name, address, city, phone, hours, delivery_fee, is_active, is_new, sort_order)
 values
-  ('zipaquira-centro', 'DomiTacos Zipaquirá Centro',
-   'Calle 4 # 6-12, Centro', 'Zipaquirá, Cundinamarca',
-   '321 995 4827', '12:00 p.m. – 10:00 p.m.', 6000, true, false, 1),
-  ('zipaquira-norte', 'DomiTacos Zipaquirá Norte',
-   'Carrera 9 # 12-40, Local 2', 'Zipaquirá, Cundinamarca',
-   '310 555 2215', '12:00 p.m. – 10:00 p.m.', 7000, true, true, 2)
+  ('zipaquira-centro', 'Café Estación',
+   'Cra. 10a #506', 'Zipaquirá, Cundinamarca',
+   '321 995 4827', '12:00 p.m. – 9:00 p.m.', 6000, true, false, 1),
+  ('zipaquira-norte', 'Restaurante Xochimilco',
+   'Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo',
+   'Zipaquirá, Cundinamarca',
+   '321 995 4827', '12:00 p.m. – 9:00 p.m.', 7000, true, true, 2)
 on conflict (id) do nothing;
 
 -- ── Novedades por sucursal ──────────────────────────────────────────────────
@@ -35,13 +36,13 @@ insert into public.branch_news
 select v.branch_id, v.title, v.body, v.badge, v.cta_label, true, v.published_at
 from (values
   ('zipaquira-centro',
-   'Tacos recién hechos en el Centro de Zipaquirá',
-   'El trompo está encendido todos los días. Pide a domicilio o visítanos en Calle 4 # 6-12.',
-   'Sede Centro', 'Ver menú del Centro', now() - interval '2 days'),
+   'Tacos recién hechos en Café Estación',
+   'El trompo está encendido todos los días. Pide a domicilio o visítanos en Café Estación, Cra. 10a #506.',
+   'Café Estación', 'Ver menú de Café Estación', now() - interval '2 days'),
   ('zipaquira-norte',
-   '¡Ya abrimos en el norte de Zipaquirá!',
-   'Nuestra segunda sede te espera en Carrera 9 # 12-40 con el mismo menú preparado al momento.',
-   'Nueva sede', 'Ver menú del Norte', now() - interval '1 day')
+   '¡También te esperamos en Restaurante Xochimilco!',
+   'Nuestra segunda sede te espera en Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo, con el mismo menú preparado al momento.',
+   'Restaurante Xochimilco', 'Ver menú de Restaurante Xochimilco', now() - interval '1 day')
 ) as v(branch_id, title, body, badge, cta_label, published_at)
 where not exists (
   select 1 from public.branch_news n where n.branch_id = v.branch_id

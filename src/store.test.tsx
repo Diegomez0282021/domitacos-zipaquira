@@ -514,7 +514,7 @@ describe("order recovery and idempotency store", () => {
     expect(currentApp().state.role).toBe("kitchen");
     expect(currentApp().canSwitchBranch).toBe(false);
     expect(currentApp().activeBranch?.id).toBe(NORTH_BRANCH_ID);
-    expect(currentApp().storeInfo.phone).toBe("310 555 2215");
+    expect(currentApp().storeInfo.phone).toBe("321 995 4827");
     expect(apiMocks.fetchOrders).toHaveBeenCalledWith(NORTH_BRANCH_ID);
     expect(apiMocks.fetchOrders).not.toHaveBeenCalledWith("zipaquira-centro");
     expect(apiMocks.fetchProducts).toHaveBeenCalledWith(NORTH_BRANCH_ID);

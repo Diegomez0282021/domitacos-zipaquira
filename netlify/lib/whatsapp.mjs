@@ -37,14 +37,17 @@ const mapsLink = (address) =>
 
 export const BRANCHES = [
   {
-    name: "Sede principal",
-    address: "Calle 4 # 6-12, Zipaquirá",
-    mapsUrl: mapsLink("Calle 4 # 6-12, Zipaquirá"),
+    name: "Café Estación (sede principal)",
+    address: "Cra. 10a #506, Zipaquirá, Cundinamarca",
+    mapsUrl: "https://maps.app.goo.gl/tr4H78Ch5WT4TVgp7",
   },
   {
-    name: "Sede secundaria",
-    address: "Carrera 9 # 12-40, Zipaquirá",
-    mapsUrl: mapsLink("Carrera 9 # 12-40, Zipaquirá"),
+    name: "Restaurante Xochimilco (sede secundaria)",
+    address:
+      "Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo, Zipaquirá",
+    mapsUrl: mapsLink(
+      "Restaurante Xochimilco, Calle 3D # 13-12, Local 2C, Centro Comercial Nogal, Barrio San Pablo, Zipaquirá",
+    ),
   },
 ];
 
