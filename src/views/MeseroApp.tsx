@@ -53,6 +53,7 @@ import {
   type TablePaymentSummary,
 } from "../lib";
 import {
+  isAutomatedWhatsappConfirmation,
   isWhatsappConfirmationVerified,
 } from "../lib/whatsappConfirmation";
 import { needsWhatsappConfirmationBeforeKitchen } from "../lib/orderActions";
@@ -1036,10 +1037,14 @@ function TableDrawer({
                         (member) =>
                           member.profileId === order.whatsappConfirmedBy,
                       )?.name ??
-                        (staffSession &&
-                        staffSession.id === order.whatsappConfirmedBy
-                          ? staffSession.fullName
-                          : "personal autorizado")}{" "}
+                        (isAutomatedWhatsappConfirmation(
+                          order.whatsappConfirmedBy,
+                        )
+                          ? "Verificación automática por WhatsApp"
+                          : staffSession &&
+                              staffSession.id === order.whatsappConfirmedBy
+                            ? staffSession.fullName
+                            : "personal autorizado")}{" "}
                       ·{" "}
                       {formatClock(order.whatsappConfirmedAt!)}
                     </span>

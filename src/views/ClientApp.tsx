@@ -3098,12 +3098,9 @@ export function OrderSuccess({
   onHome: () => void;
   onCancelOrder: (restoreCart: boolean) => Promise<boolean>;
 }) {
-  const { state, storeInfo } = useApp();
-  const { notify } = useToast();
+  const { state, storeInfo, refreshData } = useApp();
   const liveOrder = state.orders.find((item) => item.id === order.id) ?? order;
-  const branchContact = storeInfo
-    ? { name: storeInfo.name, phone: storeInfo.phone }
-    : undefined;
+  const branchContact = storeInfo ? { name: storeInfo.name } : undefined;
   const dineIn = liveOrder.serviceType === "dine_in";
   const confirmed = isWhatsappConfirmationVerified({
     confirmedAt: liveOrder.whatsappConfirmedAt,
@@ -3114,7 +3111,6 @@ export function OrderSuccess({
   const expired = remaining === 0;
   const expiresAt = liveOrder.confirmationExpiresAt;
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
-  const [messageSent, setMessageSent] = useState(false);
   const [cancelIntent, setCancelIntent] = useState<"edit" | "cancel" | null>(
     null,
   );
@@ -3126,11 +3122,16 @@ export function OrderSuccess({
     return () => window.clearInterval(timer);
   }, [confirmed, expiresAt]);
 
-  const markSent = () => {
-    if (confirmed || messageSent) return;
-    setMessageSent(true);
-    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
-  };
+  // Mientras el pedido sigue pendiente, consultamos Supabase cada pocos
+  // segundos para reflejar la verificación automática del webhook sin que el
+  // cliente tenga que recargar ni confirmar manualmente.
+  useEffect(() => {
+    if (confirmed || expired || typeof refreshData !== "function") return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshData();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [confirmed, expired, refreshData]);
 
   const confirmCancel = async () => {
     if (!cancelIntent || cancelling) return;
@@ -3177,7 +3178,7 @@ export function OrderSuccess({
           ? dineIn
             ? `Estamos preparando todo para servirte en la mesa ${liveOrder.tableNumber} (${liveOrder.tableZone}).`
             : "Estamos preparando todo al momento. Te avisaremos cuando tu pedido salga."
-          : "Para validarlo y evitar fraudes, envía el resumen por WhatsApp. Nuestro equipo lo revisará antes de prepararlo."}
+          : "Para validarlo y evitar fraudes, envía el resumen por WhatsApp. La verificación es automática y cocina lo preparará en cuanto se confirme."}
       </p>
       <div className="order-success__card">
         <div>
@@ -3242,10 +3243,10 @@ export function OrderSuccess({
             </strong>
             <small>
               {confirmed
-                ? "Nuestro equipo confirmó tu pedido. Puedes consultar tu pedido aquí o en la campana de notificaciones."
+                ? "Tu pedido quedó verificado por WhatsApp. Puedes consultar tu pedido aquí o en la campana de notificaciones."
                 : openedWhatsApp
-                  ? "Envía el resumen prellenado en el chat y luego confirma aquí abajo."
-                  : "Es obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen para que nuestro equipo lo revise."}
+                  ? "Envía el resumen prellenado en el chat. En cuanto lo recibamos, tu pedido se verificará automáticamente."
+                  : "Es obligatorio para validar tu pedido y evitar fraudes. Abre el chat y envía el resumen: la verificación es automática."}
             </small>
             {!confirmed && remaining !== null && !expired && (
               <small className="order-success__whatsapp-timer">
@@ -3261,27 +3262,14 @@ export function OrderSuccess({
         {!confirmed && !expired && (
           <div className={`order-success__verify-step ${openedWhatsApp ? "is-ready" : ""}`}>
             {openedWhatsApp ? (
-              <>
-                <span>
-                  <ShieldCheck size={15} />
-                  ¿Ya enviaste el mensaje con el código <strong>{liveOrder.code}</strong>?
-                </span>
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  onClick={markSent}
-                  disabled={messageSent}
-                >
-                  <Check size={15} />
-                  {messageSent
-                    ? "Mensaje enviado · esperando validación"
-                    : "Ya envié mi mensaje"}
-                </button>
-              </>
+              <span>
+                <ShieldCheck size={15} />
+                Envía el mensaje con el código <strong>{liveOrder.code}</strong> en WhatsApp. Tu pedido se verificará automáticamente en unos segundos.
+              </span>
             ) : (
               <span>
                 <ShieldCheck size={15} />
-                Abre WhatsApp y envía el mensaje. El equipo lo validará antes de prepararlo.
+                Abre WhatsApp y envía el mensaje. La verificación es automática; no necesitas confirmar nada más aquí.
               </span>
             )}
           </div>
@@ -3301,7 +3289,7 @@ export function OrderSuccess({
         ) : (
           <span className="order-success__status-chip">
             <Clock3 size={13} />
-            Seguimiento disponible cuando el equipo confirme
+            Seguimiento disponible cuando se verifique tu pedido
           </span>
         )}
         <button type="button" className="btn btn--ghost" onClick={onHome}>
@@ -3414,8 +3402,9 @@ function TrackingPage({
           </span>
           <h1>Tu pedido está pendiente de validación</h1>
           <p>
-            Lo recibimos, pero falta confirmar tu mensaje de WhatsApp. El equipo
-            lo revisará antes de prepararlo.
+            Lo recibimos, pero falta confirmar tu mensaje de WhatsApp. La
+            verificación es automática y cocina lo preparará en cuanto se
+            confirme.
           </p>
           {expiresAt !== undefined && (
             <p className="tracking-pending__expiry">
@@ -3828,19 +3817,17 @@ function TrackingPage({
 }
 
 function WhatsAppVerifyCard({ order }: { order: Order }) {
-  const { storeInfo } = useApp();
-  const { notify } = useToast();
+  const { storeInfo, refreshData } = useApp();
   const [openedWhatsApp, setOpenedWhatsApp] = useState(false);
-  const [messageSent, setMessageSent] = useState(false);
-  const branchContact = storeInfo
-    ? { name: storeInfo.name, phone: storeInfo.phone }
-    : undefined;
+  const branchContact = storeInfo ? { name: storeInfo.name } : undefined;
 
-  const markSent = () => {
-    if (messageSent) return;
-    setMessageSent(true);
-    notify("Mensaje enviado. El equipo validará tu pedido por WhatsApp.", "info");
-  };
+  useEffect(() => {
+    if (typeof refreshData !== "function") return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshData();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [refreshData]);
 
   return (
     <div className="whatsapp-verify-card" role="region" aria-label="Verificación por WhatsApp">
@@ -3850,8 +3837,9 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
       <div className="whatsapp-verify-card__copy">
         <strong>Verifica tu pedido por WhatsApp</strong>
         <p>
-          Para evitar pedidos fraudulentos, envía el resumen con tu código{" "}
-          <b>{order.code}</b>. Es casi obligatorio para que cocina lo prepare.
+          Envía el resumen con tu código <b>{order.code}</b> al WhatsApp del
+          negocio. La verificación es automática: esta pantalla se actualizará
+          en cuanto se confirme tu pedido.
         </p>
         <div className="whatsapp-verify-card__actions">
           <a
@@ -3864,19 +3852,6 @@ function WhatsAppVerifyCard({ order }: { order: Order }) {
             <MessageCircle size={15} />
             {openedWhatsApp ? "Abrir WhatsApp de nuevo" : "Abrir WhatsApp"}
           </a>
-          {openedWhatsApp && (
-            <button
-              type="button"
-              className="btn btn--outline btn--sm"
-              onClick={markSent}
-              disabled={messageSent}
-            >
-              <Check size={15} />
-              {messageSent
-                ? "Mensaje enviado · esperando validación"
-                : "Ya envié el mensaje"}
-            </button>
-          )}
         </div>
       </div>
     </div>
@@ -3971,7 +3946,7 @@ function ClientFooter({ onMenu, onTracking }: { onMenu: () => void; onTracking: 
             <a href="https://instagram.com/domitacos" target="_blank" rel="noreferrer" aria-label="Instagram">
               <Instagram size={16} />
             </a>
-            <a href={buildGeneralWhatsAppLink(undefined, storeInfo.phone)} target="_blank" rel="noreferrer" aria-label="WhatsApp">
+            <a href={buildGeneralWhatsAppLink()} target="_blank" rel="noreferrer" aria-label="WhatsApp">
               <MessageCircle size={16} />
             </a>
           </div>

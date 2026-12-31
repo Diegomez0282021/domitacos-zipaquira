@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { orderFromRows, type OrderRow } from "../db/rows";
 import {
+  WHATSAPP_SYSTEM_CONFIRMER_ID,
   canConfirmWhatsapp,
+  isAutomatedWhatsappConfirmation,
   isWhatsappConfirmationVerified,
 } from "./whatsappConfirmation";
 
@@ -18,6 +20,20 @@ describe("WhatsApp confirmation authorization", () => {
 });
 
 describe("verified WhatsApp confirmation", () => {
+  it("identifies automated WhatsApp webhook confirmations", () => {
+    expect(isAutomatedWhatsappConfirmation(WHATSAPP_SYSTEM_CONFIRMER_ID)).toBe(
+      true,
+    );
+    expect(isAutomatedWhatsappConfirmation("staff-profile-id")).toBe(false);
+    expect(isAutomatedWhatsappConfirmation(undefined)).toBe(false);
+    expect(
+      isWhatsappConfirmationVerified({
+        confirmedAt: 1_765_000_000_000,
+        confirmedBy: WHATSAPP_SYSTEM_CONFIRMER_ID,
+      }),
+    ).toBe(true);
+  });
+
   it("requires both a persisted timestamp and confirming staff identity", () => {
     expect(
       isWhatsappConfirmationVerified({

@@ -12,6 +12,10 @@ import {
   verifyWebhookChallenge,
 } from "../lib/whatsapp.mjs";
 import { createHandoffStore } from "../lib/whatsappHandoff.mjs";
+import {
+  autoVerifyOrderFromWhatsApp,
+  buildOrderVerificationReply,
+} from "../lib/whatsappOrderVerification.mjs";
 
 const textResponse = (body, status = 200, headers = {}) =>
   new Response(body, {
@@ -88,6 +92,40 @@ export default async (request) => {
       messages.map(async (message) => {
         if (!message.from) return;
 
+        const target = {
+          to: message.from,
+          phoneNumberId: message.phoneNumberId || fallbackPhoneNumberId,
+          token,
+          graphVersion,
+          replyToMessageId: message.messageId,
+        };
+
+        // Los mensajes con un código de pedido se verifican automáticamente
+        // aunque el chat esté en pausa por atención humana.
+        const verification = await autoVerifyOrderFromWhatsApp({
+          text: message.text,
+          from: message.from,
+          env: process.env,
+        });
+        if (verification.attempted) {
+          const verificationReply = buildOrderVerificationReply(verification, {
+            appUrl,
+          });
+          if (verificationReply) {
+            const sent = await sendWhatsAppText({
+              ...target,
+              text: verificationReply,
+            });
+            if (!sent.ok) {
+              console.error(
+                "WhatsApp webhook: error enviando confirmación de pedido",
+                sent,
+              );
+            }
+            return;
+          }
+        }
+
         const pausedForHuman = await handoffStore.isPaused(message.from);
         if (pausedForHuman) {
           if (!isResumeCommand(message.text)) return;
@@ -102,14 +140,6 @@ export default async (request) => {
         if (reply.intent === "human") {
           await handoffStore.pause(message.from, handoffMinutes);
         }
-
-        const target = {
-          to: message.from,
-          phoneNumberId: message.phoneNumberId || fallbackPhoneNumberId,
-          token,
-          graphVersion,
-          replyToMessageId: message.messageId,
-        };
 
         let result;
         if (reply.type === "list") {

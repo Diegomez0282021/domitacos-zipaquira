@@ -5,6 +5,19 @@ export interface WhatsappConfirmationFields {
   confirmedBy: string | undefined;
 }
 
+/**
+ * Identificador interno con el que el webhook marca los pedidos verificados
+ * automáticamente cuando el cliente envía su resumen por WhatsApp.
+ */
+export const WHATSAPP_SYSTEM_CONFIRMER_ID =
+  "00000000-0000-0000-0000-000000000001";
+
+export function isAutomatedWhatsappConfirmation(
+  confirmedBy: string | undefined,
+): boolean {
+  return confirmedBy === WHATSAPP_SYSTEM_CONFIRMER_ID;
+}
+
 const CONFIRMATION_ROLES: readonly Role[] = [
   "admin",
   "superadmin",
