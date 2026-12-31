@@ -127,24 +127,48 @@ de Graph API: `ok`, número de negocio y error si el token venció o el ID no ex
 
 ### Respuesta del chatbot
 
-El chatbot responde **siempre el mismo mensaje de bienvenida** a cualquier mensaje entrante:
+El chatbot reconoce saludos, preguntas frecuentes y las opciones del menú
+interactivo (lista desplegable) que envía por WhatsApp Cloud API.
 
-> 🌮 ¡Hola! ¡Bienvenido a Tacos Xochimilco! 🇲🇽🔥
->
-> ¡Nos alegra que nos escribas! ❤️
->
-> En nuestra página web encontrarás todo nuestro menú, podrás conocer nuestros productos y realizar tu pedido a domicilio de manera rápida y sencilla.
->
-> 🛒 ¡Mira nuestro menú y haz tu pedido aquí!
->
-> 👉 https://domitacosapp.netlify.app
->
-> 📲 ¡Selecciona tus tacos favoritos, realiza tu pedido y nosotros nos encargamos de llevarlos hasta tu puerta!
->
-> ¡En DomiTacos el antojo se convierte en felicidad! 🌮🔥
+- **Saludo o mensaje no reconocido**: envía el mensaje de bienvenida con el
+  botón **Ver opciones**, que abre la lista:
+  1. Horarios
+  2. Sedes
+  3. Hacer pedido
+  4. Domicilios
+  5. Hablar con alguien
+- **Menú / hacer pedido / precios / carta**: responde con el enlace a la app
+  (`PUBLIC_APP_URL` o `https://domitacosapp.netlify.app`).
+- **Horarios**: todos los días de 12:00 p. m. a 9:00 p. m. (hora de Bogotá).
+  Calcula si está **Abierto ahora** o **Cerrado ahora** y cuándo abre.
+- **Sedes**:
+  - Sede principal: Calle 4 # 6-12, Zipaquirá.
+  - Sede secundaria: Carrera 9 # 12-40, Zipaquirá.
+  - Cada una incluye enlace a Google Maps.
+- **Domicilios**: solo se hacen envíos dentro de Zipaquirá e incluye el enlace
+  para pedir.
+- **Hablar con alguien**: avisa que una persona del equipo atenderá y pausa el
+  bot para ese número durante `WHATSAPP_HANDOFF_MINUTES` (30 por defecto).
+  Mientras está en pausa no responde; si el cliente escribe `menú`, `opciones`,
+  `bot`, `inicio`, `volver` o `reiniciar`, se reactiva.
+- También se puede responder con el número de la opción (1 a 5) o escribir
+  directamente "horario", "dirección", "domicilio", "menú", etc.
 
-El texto está en `WELCOME_REPLY` dentro de `netlify/lib/whatsapp.mjs`.
-Si quieres cambiar el mensaje, edita ese archivo y vuelve a desplegar.
+Los textos y datos están en `netlify/lib/whatsapp.mjs` (`WELCOME_REPLY`,
+`BRANCHES`, `BUSINESS_HOURS`, `BOT_MENU_SECTIONS`). Si quieres cambiar un
+mensaje, una dirección o el horario, edita ese archivo y vuelve a desplegar.
+
+#### Pausa para atención humana
+
+Para que la pausa sobreviva entre invocaciones de Netlify, aplica la migración
+`supabase/migrations/20261231000100_whatsapp_handoffs.sql` en el SQL Editor de
+Supabase y configura `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en Netlify.
+Si no están configuradas, la pausa funciona solo en memoria mientras la
+instancia de la función siga activa (se puede perder en un arranque en frío).
+
+El botón de opciones usa un mensaje `interactive` tipo `list` porque Cloud API
+solo permite 3 botones de respuesta rápida; la lista admite hasta 10 opciones.
+Si Meta rechaza la lista, el webhook reenvía el menú numerado como texto plano.
 
 ### Número de producción
 

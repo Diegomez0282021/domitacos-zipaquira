@@ -1,19 +1,28 @@
 import {
+  DEFAULT_APP_URL,
   DEFAULT_VERIFY_TOKEN,
   buildBotReply,
   diagnoseWhatsApp,
   extractIncomingMessages,
+  isResumeCommand,
   isValidMetaSignature,
+  sendWhatsAppList,
   sendWhatsAppText,
   tokensMatch,
   verifyWebhookChallenge,
 } from "../lib/whatsapp.mjs";
+import { createHandoffStore } from "../lib/whatsappHandoff.mjs";
 
 const textResponse = (body, status = 200, headers = {}) =>
   new Response(body, {
     status,
     headers: { "Content-Type": "text/plain; charset=utf-8", ...headers },
   });
+
+function readHandoffMinutes(env) {
+  const minutes = Number(env.WHATSAPP_HANDOFF_MINUTES);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 30;
+}
 
 export default async (request) => {
   if (request.method === "GET") {
@@ -64,6 +73,9 @@ export default async (request) => {
     const token = process.env.WHATSAPP_TOKEN;
     const fallbackPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const graphVersion = process.env.WHATSAPP_GRAPH_VERSION || "v21.0";
+    const appUrl = process.env.PUBLIC_APP_URL || DEFAULT_APP_URL;
+    const handoffMinutes = readHandoffMinutes(process.env);
+    const handoffStore = createHandoffStore({ env: process.env });
 
     if (!token || !fallbackPhoneNumberId) {
       console.error(
@@ -75,15 +87,51 @@ export default async (request) => {
     await Promise.allSettled(
       messages.map(async (message) => {
         if (!message.from) return;
-        const reply = buildBotReply();
-        const result = await sendWhatsAppText({
+
+        const pausedForHuman = await handoffStore.isPaused(message.from);
+        if (pausedForHuman) {
+          if (!isResumeCommand(message.text)) return;
+          await handoffStore.resume(message.from);
+        }
+
+        const reply = buildBotReply(message.text, {
+          replyId: message.replyId,
+          appUrl,
+        });
+
+        if (reply.intent === "human") {
+          await handoffStore.pause(message.from, handoffMinutes);
+        }
+
+        const target = {
           to: message.from,
-          text: reply,
           phoneNumberId: message.phoneNumberId || fallbackPhoneNumberId,
           token,
           graphVersion,
           replyToMessageId: message.messageId,
-        });
+        };
+
+        let result;
+        if (reply.type === "list") {
+          result = await sendWhatsAppList({
+            ...target,
+            body: reply.text,
+            buttonText: reply.buttonText,
+            sections: reply.sections,
+          });
+          if (!result.ok) {
+            result = await sendWhatsAppText({
+              ...target,
+              text: reply.fallbackText,
+            });
+          }
+        } else {
+          result = await sendWhatsAppText({
+            ...target,
+            text: reply.text,
+          });
+        }
+
         if (!result.ok) {
           console.error("WhatsApp webhook: error enviando respuesta", result);
         }
