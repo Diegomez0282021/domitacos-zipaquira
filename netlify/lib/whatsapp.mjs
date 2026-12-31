@@ -6,7 +6,7 @@ export const DEFAULT_VERIFY_TOKEN =
   "61b99df9e025976932019a84c312a3b09ae818a1a24893a54abd029e30772d00";
 
 /**
- * Respuesta automática que se envía a cualquier mensaje entrante.
+ * Respuesta automática que se envía como bienvenida a cualquier mensaje entrante.
  */
 export const WELCOME_REPLY = [
   "🌮 ¡Hola! ¡Bienvenido a Tacos Xochimilco! 🇲🇽🔥",
@@ -23,6 +23,104 @@ export const WELCOME_REPLY = [
   "",
   "¡En DomiTacos el antojo se convierte en felicidad! 🌮🔥",
 ].join("\n");
+
+export const BUSINESS_HOURS = {
+  label: "todos los días de 12:00 p. m. a 9:00 p. m.",
+};
+
+const BOGOTA_TIME_ZONE = "America/Bogota";
+const OPENING_MINUTE = 12 * 60;
+const CLOSING_MINUTE = 21 * 60;
+
+const mapsLink = (address) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+export const BRANCHES = [
+  {
+    name: "Sede principal",
+    address: "Calle 4 # 6-12, Zipaquirá",
+    mapsUrl: mapsLink("Calle 4 # 6-12, Zipaquirá"),
+  },
+  {
+    name: "Sede secundaria",
+    address: "Carrera 9 # 12-40, Zipaquirá",
+    mapsUrl: mapsLink("Carrera 9 # 12-40, Zipaquirá"),
+  },
+];
+
+export const MENU_TEXT = [
+  "🌮 ¿En qué te ayudamos?",
+  "",
+  "1. Horarios",
+  "2. Sedes y direcciones",
+  "3. Hacer pedido",
+  "4. Domicilios",
+  "5. Hablar con alguien",
+  "",
+  "Escribe el número o la opción que necesites.",
+].join("\n");
+
+export const BOT_MENU_SECTIONS = [
+  {
+    title: "Opciones",
+    rows: [
+      {
+        id: "hours",
+        title: "Horarios",
+        description: "Abierto o cerrado y horario de atención",
+      },
+      {
+        id: "branches",
+        title: "Sedes",
+        description: "Direcciones y cómo llegar",
+      },
+      {
+        id: "order",
+        title: "Hacer pedido",
+        description: "Menú y pedidos en la página web",
+      },
+      {
+        id: "coverage",
+        title: "Domicilios",
+        description: "Zona de cobertura",
+      },
+      {
+        id: "human",
+        title: "Hablar con alguien",
+        description: "Te atiende una persona del equipo",
+      },
+    ],
+  },
+];
+
+const HUMAN_HANDOFF_REPLY = [
+  "👋 ¡Claro que sí! En un momento una persona de nuestro equipo te atiende por este chat.",
+  "",
+  "El asistente automático queda en pausa mientras te respondemos.",
+].join("\n");
+
+const MENU_INTENT_ORDER = ["hours", "branches", "coverage", "order", "human"];
+const MENU_INTENTS = new Set(MENU_INTENT_ORDER);
+const NUMERIC_MENU = {
+  "1": "hours",
+  "2": "branches",
+  "3": "order",
+  "4": "coverage",
+  "5": "human",
+};
+const RESUME_COMMANDS = new Set(["menu", "opciones", "bot", "inicio", "volver", "reiniciar"]);
+
+const INTENT_PATTERNS = {
+  hours:
+    /\b(horarios?|horas?|abren|abre|cierran|cierra|abiertos?|cerrados?|atienden|jornada)\b/,
+  branches:
+    /\b(sedes?|direccion(es)?|ubicacion(es)?|donde (quedan?|estan?|es|queda|esta|se ubican?|los encuentro|las encuentro)|como llego|llegar|mapa|maps|locales?)\b/,
+  coverage:
+    /\b(domicilios?|envios?|envian?|envia|repartos?|cobertura|zonas?|mandan|traen|llevan|entregan|entrega)\b/,
+  order:
+    /\b(menus?|carta|catalogo|pedir|pedidos?|ordenar|orden|comprar|precios?|link|pagina|web|app|enlace)\b/,
+  human: /\b(hablar con|asesor\w*|humanos?|humanas?|agente|persona|que me atienda|me atiende alguien|comunicarme con)\b/,
+};
 
 function safeCompare(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || !a || !b) {
@@ -88,6 +186,16 @@ function extractMessageText(message) {
   }
 }
 
+function extractReplyId(message) {
+  if (!message || typeof message !== "object") return "";
+  return (
+    message.interactive?.button_reply?.id ??
+    message.interactive?.list_reply?.id ??
+    message.button?.payload ??
+    ""
+  );
+}
+
 /**
  * Extrae los mensajes entrantes del payload de webhooks de WhatsApp.
  */
@@ -113,6 +221,7 @@ export function extractIncomingMessages(payload) {
           from: String(message.from ?? ""),
           name: contacts.get(message.from) ?? "",
           text: extractMessageText(message).trim(),
+          replyId: String(extractReplyId(message) ?? "").trim(),
           messageId: message.id ?? "",
           phoneNumberId,
         });
@@ -123,11 +232,155 @@ export function extractIncomingMessages(payload) {
   return incoming;
 }
 
+export function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9ñ\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isResumeCommand(text) {
+  return RESUME_COMMANDS.has(normalizeText(text));
+}
+
+function detectIntents(normalizedText, replyId) {
+  const id = String(replyId ?? "").trim().toLowerCase();
+  if (MENU_INTENTS.has(id)) return [id];
+
+  const numeric = NUMERIC_MENU[normalizedText];
+  if (numeric) return [numeric];
+
+  const intents = MENU_INTENT_ORDER.filter((intent) =>
+    INTENT_PATTERNS[intent].test(normalizedText),
+  );
+  if (!intents.includes("branches") && normalizedText === "donde") {
+    intents.push("branches");
+  }
+  return intents;
+}
+
+function bogotaMinuteOfDay(now) {
+  const date = now instanceof Date ? now : new Date(now);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: BOGOTA_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  return (hour === 24 ? 0 : hour) * 60 + minute;
+}
+
+function buildHoursReply(now) {
+  const schedule = `🕐 *Horario de atención:* ${BUSINESS_HOURS.label}.`;
+  const minute = bogotaMinuteOfDay(now);
+  if (minute === null) return schedule;
+
+  if (minute >= OPENING_MINUTE && minute < CLOSING_MINUTE) {
+    return `${schedule}\n\n✅ Abierto ahora. ¡Te esperamos!`;
+  }
+  const openingDay = minute < OPENING_MINUTE ? "hoy" : "mañana";
+  return `${schedule}\n\n🔴 Cerrado ahora. Abrimos ${openingDay} a las 12:00 p. m.`;
+}
+
+function buildBranchesReply() {
+  const lines = ["📍 *Nuestras sedes en Zipaquirá:*", ""];
+  for (const branch of BRANCHES) {
+    lines.push(
+      `🏠 *${branch.name}*`,
+      branch.address,
+      `🗺️ ${branch.mapsUrl}`,
+      "",
+    );
+  }
+  lines.pop();
+  return lines.join("\n");
+}
+
+function buildOrderReply(appUrl) {
+  return [
+    "🛒 *¡Mira nuestro menú y haz tu pedido aquí!*",
+    "",
+    `👉 ${appUrl}`,
+    "",
+    "📲 Selecciona tus tacos favoritos, realiza tu pedido y nosotros nos encargamos de llevarlos hasta tu puerta.",
+  ].join("\n");
+}
+
+function buildCoverageReply(appUrl) {
+  return [
+    "🛵 *Domicilios:* por el momento hacemos envíos únicamente dentro de Zipaquirá.",
+    "",
+    "Para conocer el valor del domicilio y hacer tu pedido, entra aquí:",
+    `👉 ${appUrl}`,
+  ].join("\n");
+}
+
+function buildTextReply(intent, { now, appUrl }) {
+  switch (intent) {
+    case "hours":
+      return buildHoursReply(now);
+    case "branches":
+      return buildBranchesReply();
+    case "order":
+      return buildOrderReply(appUrl);
+    case "coverage":
+      return buildCoverageReply(appUrl);
+    default:
+      return "";
+  }
+}
+
 /**
- * Devuelve siempre el mensaje de bienvenida, sin importar el texto recibido.
+ * Arma la respuesta del chatbot según el texto o la opción elegida.
+ * Devuelve `{ type: "text" | "list", intent, text, ... }`.
+ * - Si el mensaje menciona "menú", "pedido", etc. se responde con el enlace a la app.
+ * - Si es un saludo o no se reconoce, se muestra el menú de opciones.
  */
-export function buildBotReply() {
-  return WELCOME_REPLY;
+export function buildBotReply(rawText, options = {}) {
+  const {
+    replyId = "",
+    now = new Date(),
+    appUrl = DEFAULT_APP_URL,
+  } = options;
+  const normalized = normalizeText(rawText);
+  const intents = detectIntents(normalized, replyId);
+
+  if (intents.includes("human")) {
+    return {
+      type: "text",
+      intent: "human",
+      text: HUMAN_HANDOFF_REPLY,
+    };
+  }
+
+  if (intents.length) {
+    const text = intents
+      .map((intent) => buildTextReply(intent, { now, appUrl }))
+      .filter(Boolean)
+      .join("\n\n");
+    return {
+      type: "text",
+      intent: intents.join("+"),
+      text,
+    };
+  }
+
+  return {
+    type: "list",
+    intent: "menu",
+    text: WELCOME_REPLY,
+    fallbackText: `${WELCOME_REPLY}\n\n${MENU_TEXT}`,
+    buttonText: "Ver opciones",
+    sections: BOT_MENU_SECTIONS,
+  };
 }
 
 /**
@@ -188,34 +441,13 @@ export async function diagnoseWhatsApp({ env = process.env, fetchImpl = fetch } 
   return report;
 }
 
-/**
- * Envía una respuesta de texto libre por WhatsApp Cloud API.
- * Válido dentro de la ventana de servicio de 24 horas tras un mensaje entrante.
- */
-export async function sendWhatsAppText({
-  to,
-  text,
+async function postWhatsAppMessage({
+  body,
   phoneNumberId,
   token,
-  graphVersion = "v21.0",
-  replyToMessageId,
-  fetchImpl = fetch,
+  graphVersion,
+  fetchImpl,
 }) {
-  if (!to || !text || !phoneNumberId || !token) {
-    return { ok: false, error: "Faltan datos para enviar el mensaje." };
-  }
-
-  const body = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to,
-    type: "text",
-    text: { preview_url: false, body: text },
-  };
-  if (replyToMessageId) {
-    body.context = { message_id: replyToMessageId };
-  }
-
   const response = await fetchImpl(
     `https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`,
     {
@@ -245,4 +477,99 @@ export async function sendWhatsAppText({
     data = null;
   }
   return { ok: true, data };
+}
+
+/**
+ * Envía una respuesta de texto libre por WhatsApp Cloud API.
+ * Válido dentro de la ventana de servicio de 24 horas tras un mensaje entrante.
+ */
+export async function sendWhatsAppText({
+  to,
+  text,
+  phoneNumberId,
+  token,
+  graphVersion = "v21.0",
+  replyToMessageId,
+  fetchImpl = fetch,
+}) {
+  if (!to || !text || !phoneNumberId || !token) {
+    return { ok: false, error: "Faltan datos para enviar el mensaje." };
+  }
+
+  const body = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "text",
+    text: { preview_url: false, body: text },
+  };
+  if (replyToMessageId) {
+    body.context = { message_id: replyToMessageId };
+  }
+
+  return postWhatsAppMessage({
+    body,
+    phoneNumberId,
+    token,
+    graphVersion,
+    fetchImpl,
+  });
+}
+
+/**
+ * Envía un mensaje interactivo tipo lista (botones de opciones) por Cloud API.
+ * Meta permite hasta 3 botones de respuesta rápida; para 4 o más opciones se
+ * usa una lista desplegable.
+ */
+export async function sendWhatsAppList({
+  to,
+  body,
+  buttonText,
+  sections,
+  headerText,
+  footerText,
+  phoneNumberId,
+  token,
+  graphVersion = "v21.0",
+  replyToMessageId,
+  fetchImpl = fetch,
+}) {
+  if (
+    !to ||
+    !body ||
+    !buttonText ||
+    !Array.isArray(sections) ||
+    !sections.length ||
+    !phoneNumberId ||
+    !token
+  ) {
+    return { ok: false, error: "Faltan datos para enviar la lista." };
+  }
+
+  const interactive = {
+    type: "list",
+    body: { text: body },
+    action: { button: buttonText, sections },
+  };
+  if (headerText) interactive.header = { type: "text", text: headerText };
+  if (footerText) interactive.footer = { text: footerText };
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "interactive",
+    interactive,
+  };
+  if (replyToMessageId) {
+    payload.context = { message_id: replyToMessageId };
+  }
+
+  return postWhatsAppMessage({
+    body: payload,
+    phoneNumberId,
+    token,
+    graphVersion,
+    fetchImpl,
+  });
 }

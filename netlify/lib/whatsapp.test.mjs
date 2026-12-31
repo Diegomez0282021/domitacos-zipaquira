@@ -5,7 +5,9 @@ import {
   buildBotReply,
   diagnoseWhatsApp,
   extractIncomingMessages,
+  isResumeCommand,
   isValidMetaSignature,
+  sendWhatsAppList,
   sendWhatsAppText,
   tokensMatch,
   verifyWebhookChallenge,
@@ -196,7 +198,9 @@ describe("extractIncomingMessages", () => {
                     from: "573001112233",
                     id: "wamid.2",
                     type: "interactive",
-                    interactive: { button_reply: { title: "Menú" } },
+                    interactive: {
+                      button_reply: { id: "order", title: "Hacer pedido" },
+                    },
                   },
                   {
                     from: "573001112233",
@@ -220,8 +224,10 @@ describe("extractIncomingMessages", () => {
       messageId: "wamid.1",
       phoneNumberId: "PHONE_ID",
     });
-    expect(messages[1].text).toBe("Menú");
+    expect(messages[1].text).toBe("Hacer pedido");
+    expect(messages[1].replyId).toBe("order");
     expect(messages[2].text).toBe("");
+    expect(messages[2].replyId).toBe("");
   });
 
   it("ignora payloads que no son de WhatsApp", () => {
@@ -231,21 +237,154 @@ describe("extractIncomingMessages", () => {
 });
 
 describe("buildBotReply", () => {
-  it("responde exactamente el mensaje de bienvenida a cualquier entrada", () => {
-    expect(buildBotReply("hola")).toBe(EXPECTED_WELCOME);
-    expect(buildBotReply("menú")).toBe(EXPECTED_WELCOME);
-    expect(buildBotReply("domicilio")).toBe(EXPECTED_WELCOME);
-    expect(buildBotReply("DT-1049")).toBe(EXPECTED_WELCOME);
-    expect(buildBotReply("")).toBe(EXPECTED_WELCOME);
-    expect(buildBotReply("cualquier cosa")).toBe(EXPECTED_WELCOME);
+  const atBogota = (iso) => new Date(iso);
+  // Bogotá es UTC-5 todo el año.
+  const OPEN_TIME = atBogota("2026-12-31T17:00:00Z"); // 12:00 p. m.
+  const BEFORE_OPENING = atBogota("2026-12-31T16:59:00Z"); // 11:59 a. m.
+  const CLOSING_TIME = atBogota("2027-01-01T02:00:00Z"); // 9:00 p. m.
+
+  it("responde con el menú de opciones a un saludo o texto no reconocido", () => {
+    for (const text of ["hola", "", "cualquier cosa", "DT-1049"]) {
+      const reply = buildBotReply(text);
+      expect(reply).toMatchObject({
+        type: "list",
+        intent: "menu",
+        buttonText: "Ver opciones",
+      });
+      expect(reply.text).toBe(EXPECTED_WELCOME);
+      expect(reply.fallbackText).toContain("1. Horarios");
+      expect(reply.fallbackText).toContain("5. Hablar con alguien");
+      expect(reply.sections[0].rows.map((row) => row.id)).toEqual([
+        "hours",
+        "branches",
+        "order",
+        "coverage",
+        "human",
+      ]);
+    }
   });
 
-  it("incluye el nombre del negocio, el enlace y los emojis solicitados", () => {
-    const reply = buildBotReply("lo que sea");
-    expect(reply).toContain("Tacos Xochimilco");
-    expect(reply).toContain("https://domitacosapp.netlify.app");
-    expect(reply).toContain("🌮");
-    expect(reply).toContain("🇲🇽🔥");
+  it("conserva el mensaje de bienvenida con el enlace y los emojis", () => {
+    const reply = buildBotReply("hola");
+    expect(reply.text).toContain("Tacos Xochimilco");
+    expect(reply.text).toContain("https://domitacosapp.netlify.app");
+    expect(reply.text).toContain("🌮");
+    expect(reply.text).toContain("🇲🇽🔥");
+  });
+
+  it("dirige al enlace de la app cuando piden menú o hacer pedido", () => {
+    for (const text of ["menú", "quiero hacer un pedido", "ver la carta", "precios", "3"]) {
+      const reply = buildBotReply(text, { appUrl: "https://domitacos.test" });
+      expect(reply).toMatchObject({ type: "text", intent: "order" });
+      expect(reply.text).toContain("https://domitacos.test");
+      expect(reply.text).toContain("haz tu pedido");
+    }
+  });
+
+  it("dirige al enlace cuando eligen la opción de pedido desde la lista", () => {
+    const reply = buildBotReply("Hacer pedido", {
+      replyId: "order",
+      appUrl: "https://domitacos.test",
+    });
+    expect(reply).toMatchObject({ type: "text", intent: "order" });
+    expect(reply.text).toContain("https://domitacos.test");
+  });
+
+  it("responde el horario y si está abierto o cerrado", () => {
+    const open = buildBotReply("horario", { now: OPEN_TIME });
+    expect(open.intent).toBe("hours");
+    expect(open.text).toContain("12:00 p. m. a 9:00 p. m.");
+    expect(open.text).toContain("Abierto ahora");
+
+    const before = buildBotReply("a qué hora abren", { now: BEFORE_OPENING });
+    expect(before.text).toContain("Cerrado ahora");
+    expect(before.text).toContain("Abrimos hoy a las 12:00 p. m.");
+
+    const closed = buildBotReply("horario", { now: CLOSING_TIME });
+    expect(closed.text).toContain("Cerrado ahora");
+    expect(closed.text).toContain("Abrimos mañana a las 12:00 p. m.");
+  });
+
+  it("responde las dos sedes con sus direcciones y enlaces de Google Maps", () => {
+    const reply = buildBotReply("dónde quedan las sedes");
+    expect(reply.intent).toBe("branches");
+    expect(reply.text).toContain("Calle 4 # 6-12, Zipaquirá");
+    expect(reply.text).toContain("Carrera 9 # 12-40, Zipaquirá");
+    expect(reply.text).toContain("Calle%204%20%23%206-12");
+    expect(reply.text).toContain("Carrera%209%20%23%2012-40");
+    expect(reply.text).toContain("google.com/maps");
+    expect(reply.text).toContain("Sede principal");
+    expect(reply.text).toContain("Sede secundaria");
+  });
+
+  it("responde la cobertura de domicilios solo en Zipaquirá", () => {
+    const reply = buildBotReply("hacen domicilios", {
+      appUrl: "https://domitacos.test",
+    });
+    expect(reply.intent).toBe("coverage");
+    expect(reply.text).toContain("únicamente dentro de Zipaquirá");
+    expect(reply.text).toContain("https://domitacos.test");
+  });
+
+  it("transfiere a un humano cuando lo solicitan", () => {
+    for (const text of ["hablar con alguien", "quiero un asesor", "5"]) {
+      const reply = buildBotReply(text);
+      expect(reply).toMatchObject({ type: "text", intent: "human" });
+      expect(reply.text).toContain("persona de nuestro equipo");
+    }
+    const byButton = buildBotReply("Hablar con alguien", { replyId: "human" });
+    expect(byButton.intent).toBe("human");
+  });
+
+  it("combina respuestas cuando el mensaje pide varias cosas", () => {
+    const reply = buildBotReply("horario y dirección", { now: OPEN_TIME });
+    expect(reply.intent).toBe("hours+branches");
+    expect(reply.text).toContain("Abierto ahora");
+    expect(reply.text).toContain("Calle 4 # 6-12, Zipaquirá");
+  });
+
+  it("reconoce los comandos para reactivar el bot", () => {
+    expect(isResumeCommand("menú")).toBe(true);
+    expect(isResumeCommand("Opciones")).toBe(true);
+    expect(isResumeCommand("hola")).toBe(false);
+  });
+});
+
+describe("sendWhatsAppList", () => {
+  it("envía una lista interactiva con la Cloud API", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ messages: [{ id: "wamid.2" }] }),
+    });
+    const reply = buildBotReply("hola");
+
+    const result = await sendWhatsAppList({
+      to: "573001112233",
+      body: reply.text,
+      buttonText: reply.buttonText,
+      sections: reply.sections,
+      phoneNumberId: "PHONE_ID",
+      token: "TOKEN",
+      replyToMessageId: "wamid.in",
+      fetchImpl,
+    });
+
+    expect(result.ok).toBe(true);
+    const requestBody = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(requestBody).toMatchObject({
+      messaging_product: "whatsapp",
+      to: "573001112233",
+      type: "interactive",
+      context: { message_id: "wamid.in" },
+    });
+    expect(requestBody.interactive.type).toBe("list");
+    expect(requestBody.interactive.action.button).toBe("Ver opciones");
+    expect(requestBody.interactive.action.sections[0].rows).toHaveLength(5);
+  });
+
+  it("devuelve error cuando faltan datos", async () => {
+    const result = await sendWhatsAppList({ to: "573001112233" });
+    expect(result.ok).toBe(false);
   });
 });
 
