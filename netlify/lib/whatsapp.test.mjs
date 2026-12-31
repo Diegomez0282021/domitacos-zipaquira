@@ -243,25 +243,46 @@ describe("buildBotReply", () => {
   const BEFORE_OPENING = atBogota("2026-12-31T16:59:00Z"); // 11:59 a. m.
   const CLOSING_TIME = atBogota("2027-01-01T02:00:00Z"); // 9:00 p. m.
 
-  it("responde con el menú de opciones a un saludo o texto no reconocido", () => {
-    for (const text of ["hola", "", "cualquier cosa", "DT-1049"]) {
+  it("responde con el menú numerado a un saludo o texto no reconocido", () => {
+    for (const text of ["hola", "", "cualquier cosa", "DT-1049", "opciones", "0"]) {
       const reply = buildBotReply(text);
-      expect(reply).toMatchObject({
-        type: "list",
-        intent: "menu",
-        buttonText: "Ver opciones",
-      });
-      expect(reply.text).toBe(EXPECTED_WELCOME);
-      expect(reply.fallbackText).toContain("1. Horarios");
-      expect(reply.fallbackText).toContain("5. Hablar con alguien");
-      expect(reply.sections[0].rows.map((row) => row.id)).toEqual([
-        "hours",
-        "branches",
-        "order",
-        "coverage",
-        "human",
-      ]);
+      expect(reply).toMatchObject({ type: "text", intent: "menu" });
+      expect(reply.text).toContain(EXPECTED_WELCOME);
+      expect(reply.text).toContain("1. Horarios");
+      expect(reply.text).toContain("2. Sedes y direcciones");
+      expect(reply.text).toContain("3. Hacer pedido");
+      expect(reply.text).toContain("4. Domicilios");
+      expect(reply.text).toContain("5. Hablar con alguien");
+      expect(reply.text).toContain("Escribe el número o la opción que necesites.");
     }
+  });
+
+  it("ejecuta cada opción del menú cuando el usuario responde con el número", () => {
+    const hours = buildBotReply("1", { now: OPEN_TIME });
+    expect(hours.intent).toBe("hours");
+    expect(hours.text).toContain("Horario de atención");
+    expect(hours.text).toContain("Abierto ahora");
+
+    const branches = buildBotReply("2");
+    expect(branches.intent).toBe("branches");
+    expect(branches.text).toContain("Calle 4 # 6-12, Zipaquirá");
+
+    const order = buildBotReply("3", { appUrl: "https://domitacos.test" });
+    expect(order.intent).toBe("order");
+    expect(order.text).toContain("https://domitacos.test");
+
+    const coverage = buildBotReply("4");
+    expect(coverage.intent).toBe("coverage");
+    expect(coverage.text).toContain("únicamente dentro de Zipaquirá");
+
+    const human = buildBotReply("5");
+    expect(human.intent).toBe("human");
+    expect(human.text).toContain("persona de nuestro equipo");
+  });
+
+  it("incluye una ayuda para volver a las opciones después de responder", () => {
+    const reply = buildBotReply("2");
+    expect(reply.text).toContain("Escribe *opciones* para ver el menú de nuevo.");
   });
 
   it("conserva el mensaje de bienvenida con el enlace y los emojis", () => {
@@ -356,13 +377,21 @@ describe("sendWhatsAppList", () => {
       ok: true,
       json: async () => ({ messages: [{ id: "wamid.2" }] }),
     });
-    const reply = buildBotReply("hola");
+    const sections = [
+      {
+        title: "Opciones",
+        rows: [
+          { id: "hours", title: "Horarios", description: "Horario de atención" },
+          { id: "branches", title: "Sedes", description: "Direcciones" },
+        ],
+      },
+    ];
 
     const result = await sendWhatsAppList({
       to: "573001112233",
-      body: reply.text,
-      buttonText: reply.buttonText,
-      sections: reply.sections,
+      body: "¿En qué te ayudamos?",
+      buttonText: "Ver opciones",
+      sections,
       phoneNumberId: "PHONE_ID",
       token: "TOKEN",
       replyToMessageId: "wamid.in",
@@ -379,7 +408,7 @@ describe("sendWhatsAppList", () => {
     });
     expect(requestBody.interactive.type).toBe("list");
     expect(requestBody.interactive.action.button).toBe("Ver opciones");
-    expect(requestBody.interactive.action.sections[0].rows).toHaveLength(5);
+    expect(requestBody.interactive.action.sections[0].rows).toHaveLength(2);
   });
 
   it("devuelve error cuando faltan datos", async () => {

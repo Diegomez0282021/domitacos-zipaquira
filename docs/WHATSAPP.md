@@ -127,16 +127,19 @@ de Graph API: `ok`, número de negocio y error si el token venció o el ID no ex
 
 ### Respuesta del chatbot
 
-El chatbot reconoce saludos, preguntas frecuentes y las opciones del menú
-interactivo (lista desplegable) que envía por WhatsApp Cloud API.
+El chatbot reconoce saludos, preguntas frecuentes y un menú de opciones
+numerado. El cliente responde con el número de la opción (por ejemplo `1`) y el
+bot ejecuta esa opción.
 
-- **Saludo o mensaje no reconocido**: envía el mensaje de bienvenida con el
-  botón **Ver opciones**, que abre la lista:
+- **Saludo o mensaje no reconocido**: envía el mensaje de bienvenida con el menú:
   1. Horarios
-  2. Sedes
+  2. Sedes y direcciones
   3. Hacer pedido
   4. Domicilios
   5. Hablar con alguien
+
+  También se puede volver al menú escribiendo `opciones` (o `0`). Después de
+  cada respuesta se recuerda escribir `opciones` para ver el menú de nuevo.
 - **Menú / hacer pedido / precios / carta**: responde con el enlace a la app
   (`PUBLIC_APP_URL` o `https://domitacosapp.netlify.app`).
 - **Horarios**: todos los días de 12:00 p. m. a 9:00 p. m. (hora de Bogotá).
@@ -166,9 +169,10 @@ Supabase y configura `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en Netlify.
 Si no están configuradas, la pausa funciona solo en memoria mientras la
 instancia de la función siga activa (se puede perder en un arranque en frío).
 
-El botón de opciones usa un mensaje `interactive` tipo `list` porque Cloud API
-solo permite 3 botones de respuesta rápida; la lista admite hasta 10 opciones.
-Si Meta rechaza la lista, el webhook reenvía el menú numerado como texto plano.
+El menú se envía como texto plano numerado para que funcione en cualquier
+teléfono y el cliente pueda responder solo con el número. El webhook conserva
+además soporte para respuestas de botones/listas interactivas (`replyId`) por si
+en el futuro se quiere usar un mensaje `interactive`.
 
 ### Número de producción
 
